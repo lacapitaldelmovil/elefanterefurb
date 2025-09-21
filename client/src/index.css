@@ -1,0 +1,109 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(0, 0%, 98%);
+  --foreground: hsl(240, 10%, 15%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(240, 10%, 15%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(240, 10%, 15%);
+  --primary: hsl(220, 14%, 42%);
+  --primary-foreground: hsl(0, 0%, 98%);
+  --secondary: hsl(25, 95%, 62%);
+  --secondary-foreground: hsl(0, 0%, 98%);
+  --muted: hsl(220, 14%, 96%);
+  --muted-foreground: hsl(220, 9%, 46%);
+  --accent: hsl(217, 91%, 60%);
+  --accent-foreground: hsl(0, 0%, 98%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(0, 0%, 98%);
+  --border: hsl(220, 13%, 91%);
+  --input: hsl(220, 13%, 91%);
+  --ring: hsl(217, 91%, 60%);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: hsl(240, 10%, 8%);
+  --foreground: hsl(0, 0%, 95%);
+  --card: hsl(240, 10%, 12%);
+  --card-foreground: hsl(0, 0%, 95%);
+  --popover: hsl(240, 10%, 12%);
+  --popover-foreground: hsl(0, 0%, 95%);
+  --primary: hsl(220, 14%, 65%);
+  --primary-foreground: hsl(240, 10%, 8%);
+  --secondary: hsl(25, 95%, 45%);
+  --secondary-foreground: hsl(0, 0%, 95%);
+  --muted: hsl(240, 10%, 15%);
+  --muted-foreground: hsl(240, 5%, 65%);
+  --accent: hsl(217, 91%, 70%);
+  --accent-foreground: hsl(240, 10%, 8%);
+  --destructive: hsl(0, 84%, 65%);
+  --destructive-foreground: hsl(0, 0%, 95%);
+  --border: hsl(240, 10%, 20%);
+  --input: hsl(240, 10%, 20%);
+  --ring: hsl(217, 91%, 70%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer utilities {
+  .gradient-hero {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  }
+
+  .condition-a {
+    @apply bg-green-100 text-green-800 border-green-200;
+  }
+
+  .condition-b {
+    @apply bg-yellow-100 text-yellow-800 border-yellow-200;
+  }
+
+  .condition-c {
+    @apply bg-orange-100 text-orange-800 border-orange-200;
+  }
+
+  .phone-card {
+    transition: all 0.3s ease;
+  }
+
+  .phone-card:hover {
+    transform: translateY(-4px);
+  }
+
+  .mobile-menu {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .mobile-menu.open {
+    transform: translateX(0);
+  }
+
+  .cart-drawer {
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+  }
+
+  .cart-drawer.open {
+    transform: translateX(0);
+  }
+}
