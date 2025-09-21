@@ -9,19 +9,19 @@ import Catalog from "@/pages/catalog";
 import ProductDetail from "@/pages/product-detail";
 import TradeIn from "@/pages/trade-in";
 import Cart from "@/pages/cart";
+import AuthPage from "@/pages/auth";
+import Dashboard from "@/pages/dashboard";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import CartDrawer from "@/components/cart/cart-drawer";
+import { AuthProvider } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/lib/protected-route";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/catalog" component={Catalog} />
-      <Route path="/product/:id" component={ProductDetail} />
-      <Route path="/trade-in" component={TradeIn} />
-      <Route path="/cart" component={Cart} />
-      <Route component={NotFound} />
+      <Route path="/auth" component={AuthPage} />
+      <Route path="*" component={AppWithAuth} />
     </Switch>
   );
 }
@@ -29,18 +29,34 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <div className="min-h-screen flex flex-col">
-          <Header />
-          <main className="flex-1">
-            <Router />
-          </main>
-          <Footer />
-          <CartDrawer />
-        </div>
-        <Toaster />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Router />
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
+  );
+}
+
+function AppWithAuth() {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1">
+        <Switch>
+          <Route path="/" component={Home} />
+          <Route path="/catalog" component={Catalog} />
+          <Route path="/product/:id" component={ProductDetail} />
+          <Route path="/trade-in" component={TradeIn} />
+          <Route path="/cart" component={Cart} />
+          <ProtectedRoute path="/dashboard" component={Dashboard} />
+          <Route component={NotFound} />
+        </Switch>
+      </main>
+      <Footer />
+      <CartDrawer />
+    </div>
   );
 }
 

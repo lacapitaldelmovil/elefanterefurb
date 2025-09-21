@@ -1,14 +1,21 @@
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { ShoppingCart, Menu, X } from "lucide-react";
+import { ShoppingCart, Menu, X, User, LogOut } from "lucide-react";
 import { useCartStore } from "@/lib/cart-store";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [location] = useLocation();
   const { getItemCount, toggleCart } = useCartStore();
+  const { user, logoutMutation } = useAuth();
+
+  const handleLogout = () => {
+    logoutMutation.mutate();
+  };
 
   const navigation = [
     { name: "Comprar", href: "/catalog" },
@@ -47,7 +54,7 @@ export default function Header() {
             ))}
           </nav>
 
-          {/* Cart & Mobile Menu */}
+          {/* Cart, User Menu & Mobile Menu */}
           <div className="flex items-center space-x-4">
             <Button
               variant="ghost"
@@ -66,6 +73,37 @@ export default function Header() {
                 </span>
               )}
             </Button>
+            
+            {/* User Authentication */}
+            {user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" data-testid="button-user-menu">
+                    <User className="w-6 h-6" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled>
+                    <User className="mr-2 h-4 w-4" />
+                    {user.firstName} {user.lastName}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard" data-testid="link-dashboard">
+                      Mi Cuenta
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleLogout} data-testid="button-logout">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Cerrar Sesión
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button asChild variant="ghost" size="sm" data-testid="button-login">
+                <Link href="/auth">Iniciar Sesión</Link>
+              </Button>
+            )}
             
             <Button
               variant="ghost"
@@ -98,6 +136,46 @@ export default function Header() {
                 {item.name}
               </Link>
             ))}
+            
+            {/* Mobile User Menu */}
+            {user ? (
+              <>
+                <div className="border-t border-border pt-4">
+                  <div className="text-sm text-muted-foreground mb-2">
+                    {user.firstName} {user.lastName}
+                  </div>
+                  <Link
+                    href="/dashboard"
+                    className="block py-2 text-foreground hover:text-accent transition-colors"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    data-testid="link-mobile-dashboard"
+                  >
+                    Mi Cuenta
+                  </Link>
+                  <button
+                    onClick={() => {
+                      handleLogout();
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="block w-full text-left py-2 text-foreground hover:text-accent transition-colors"
+                    data-testid="button-mobile-logout"
+                  >
+                    Cerrar Sesión
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="border-t border-border pt-4">
+                <Link
+                  href="/auth"
+                  className="block py-2 text-foreground hover:text-accent transition-colors"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  data-testid="link-mobile-auth"
+                >
+                  Iniciar Sesión
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

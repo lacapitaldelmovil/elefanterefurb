@@ -3,6 +3,10 @@ import { users, products, tradeIns, orders, reviews } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt } from "drizzle-orm";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
+import { pool } from "./db";
+import createMemoryStore from "memorystore";
 
 export interface IStorage {
   // Users
@@ -10,6 +14,9 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, user: Partial<User>): Promise<User | undefined>;
+
+  // Session store
+  sessionStore: session.Store;
 
   // Products
   getProducts(filters?: { model?: string; condition?: string; category?: string; priceRange?: string }): Promise<Product[]>;
@@ -36,7 +43,18 @@ export interface IStorage {
   createReview(review: InsertReview): Promise<Review>;
 }
 
+const PostgresSessionStore = connectPg(session);
+
 export class DatabaseStorage implements IStorage {
+  sessionStore: session.Store;
+
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({ 
+      pool, 
+      createTableIfMissing: true 
+    });
+  }
+
   // Users
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -172,8 +190,14 @@ export class MemStorage implements IStorage {
   private tradeIns: Map<string, TradeIn> = new Map();
   private orders: Map<string, Order> = new Map();
   private reviews: Map<string, Review> = new Map();
+  sessionStore: session.Store;
 
   constructor() {
+    // Use in-memory session store for MemStorage
+    const MemoryStore = createMemoryStore(session);
+    this.sessionStore = new MemoryStore({
+      checkPeriod: 86400000, // 24 hours
+    });
     this.seedData();
   }
 
