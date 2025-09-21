@@ -1,7 +1,16 @@
-import { type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq, and, like, gte, lt } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, user: Partial<User>): Promise<User | undefined>;
+
   // Products
   getProducts(filters?: { model?: string; condition?: string; category?: string; priceRange?: string }): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
@@ -13,16 +22,149 @@ export interface IStorage {
   createTradeIn(tradeIn: InsertTradeIn): Promise<TradeIn>;
   updateTradeIn(id: string, tradeIn: Partial<TradeIn>): Promise<TradeIn | undefined>;
   getTradeInByEmail(email: string): Promise<TradeIn[]>;
+  getTradeInsByUser(userId: string): Promise<TradeIn[]>;
 
   // Orders
   getOrder(id: string): Promise<Order | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrder(id: string, order: Partial<Order>): Promise<Order | undefined>;
   getOrdersByEmail(email: string): Promise<Order[]>;
+  getOrdersByUser(userId: string): Promise<Order[]>;
 
   // Reviews
   getReviews(productId?: string): Promise<Review[]>;
   createReview(review: InsertReview): Promise<Review>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // Users
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  // Products
+  async getProducts(filters?: { model?: string; condition?: string; category?: string; priceRange?: string }): Promise<Product[]> {
+    let query = db.select().from(products).where(eq(products.inStock, true));
+    
+    const conditions: any[] = [eq(products.inStock, true)];
+    
+    if (filters?.model) {
+      conditions.push(eq(products.model, filters.model));
+    }
+    if (filters?.condition) {
+      conditions.push(eq(products.condition, filters.condition));
+    }
+    if (filters?.category) {
+      conditions.push(eq(products.category, filters.category));
+    }
+    if (filters?.priceRange) {
+      const priceRanges = {
+        low: [0, 400],
+        mid: [400, 600],
+        high: [600, 99999]
+      };
+      const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
+      if (range) {
+        conditions.push(gte(products.price, range[0].toString()));
+        conditions.push(lt(products.price, range[1].toString()));
+      }
+    }
+    
+    const result = await db.select().from(products).where(and(...conditions));
+    return result;
+  }
+
+  async getProduct(id: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product;
+  }
+
+  async createProduct(insertProduct: InsertProduct): Promise<Product> {
+    const [product] = await db.insert(products).values(insertProduct).returning();
+    return product;
+  }
+
+  async updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined> {
+    const [product] = await db.update(products).set(updates).where(eq(products.id, id)).returning();
+    return product;
+  }
+
+  // Trade-ins
+  async getTradeIn(id: string): Promise<TradeIn | undefined> {
+    const [tradeIn] = await db.select().from(tradeIns).where(eq(tradeIns.id, id));
+    return tradeIn;
+  }
+
+  async createTradeIn(insertTradeIn: InsertTradeIn): Promise<TradeIn> {
+    const [tradeIn] = await db.insert(tradeIns).values(insertTradeIn).returning();
+    return tradeIn;
+  }
+
+  async updateTradeIn(id: string, updates: Partial<TradeIn>): Promise<TradeIn | undefined> {
+    const [tradeIn] = await db.update(tradeIns).set(updates).where(eq(tradeIns.id, id)).returning();
+    return tradeIn;
+  }
+
+  async getTradeInByEmail(email: string): Promise<TradeIn[]> {
+    return db.select().from(tradeIns).where(eq(tradeIns.customerEmail, email));
+  }
+
+  async getTradeInsByUser(userId: string): Promise<TradeIn[]> {
+    return db.select().from(tradeIns).where(eq(tradeIns.userId, userId));
+  }
+
+  // Orders
+  async getOrder(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order;
+  }
+
+  async createOrder(insertOrder: InsertOrder): Promise<Order> {
+    const [order] = await db.insert(orders).values(insertOrder).returning();
+    return order;
+  }
+
+  async updateOrder(id: string, updates: Partial<Order>): Promise<Order | undefined> {
+    const [order] = await db.update(orders).set(updates).where(eq(orders.id, id)).returning();
+    return order;
+  }
+
+  async getOrdersByEmail(email: string): Promise<Order[]> {
+    return db.select().from(orders).where(eq(orders.customerEmail, email));
+  }
+
+  async getOrdersByUser(userId: string): Promise<Order[]> {
+    return db.select().from(orders).where(eq(orders.userId, userId));
+  }
+
+  // Reviews
+  async getReviews(productId?: string): Promise<Review[]> {
+    if (productId) {
+      return db.select().from(reviews).where(eq(reviews.productId, productId));
+    }
+    return db.select().from(reviews).orderBy(reviews.createdAt);
+  }
+
+  async createReview(insertReview: InsertReview): Promise<Review> {
+    const [review] = await db.insert(reviews).values(insertReview).returning();
+    return review;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -251,6 +393,34 @@ export class MemStorage implements IStorage {
     return Array.from(this.tradeIns.values()).filter(t => t.customerEmail === email);
   }
 
+  async getTradeInsByUser(userId: string): Promise<TradeIn[]> {
+    return Array.from(this.tradeIns.values()).filter(t => t.userId === userId);
+  }
+
+  // Users (stubbed for MemStorage)
+  async getUser(id: string): Promise<User | undefined> {
+    return undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    return undefined;
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const newUser: User = {
+      ...user,
+      id,
+      isAdmin: false,
+      createdAt: new Date(),
+    };
+    return newUser;
+  }
+
+  async updateUser(id: string, user: Partial<User>): Promise<User | undefined> {
+    return undefined;
+  }
+
   // Orders
   async getOrder(id: string): Promise<Order | undefined> {
     return this.orders.get(id);
@@ -282,6 +452,10 @@ export class MemStorage implements IStorage {
     return Array.from(this.orders.values()).filter(o => o.customerEmail === email);
   }
 
+  async getOrdersByUser(userId: string): Promise<Order[]> {
+    return Array.from(this.orders.values()).filter(o => o.userId === userId);
+  }
+
   // Reviews
   async getReviews(productId?: string): Promise<Review[]> {
     const reviews = Array.from(this.reviews.values());
@@ -304,4 +478,130 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Seed data function for database
+export async function seedDatabase() {
+  // Check if we already have products
+  const existingProducts = await db.select().from(products).limit(1);
+  if (existingProducts.length > 0) {
+    console.log('Database already seeded');
+    return;
+  }
+
+  console.log('Seeding database...');
+
+  // Seed products
+  const sampleProducts = [
+    {
+      name: "iPhone 14 Pro",
+      model: "iphone-14-pro",
+      storage: "128GB",
+      color: "Space Black",
+      condition: "A",
+      price: "649.00",
+      originalPrice: "999.00",
+      batteryHealth: 95,
+      images: ["https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400"],
+      description: "iPhone 14 Pro reacondicionado en excelente estado con garantía de 12 meses",
+      specs: {
+        display: "6.1 pulgadas Super Retina XDR",
+        chip: "A16 Bionic",
+        camera: "Sistema de cámara Pro de 48MP"
+      },
+      inStock: true,
+      category: "cameras",
+    },
+    {
+      name: "iPhone 13",
+      model: "iphone-13",
+      storage: "256GB",
+      color: "Blue",
+      condition: "B",
+      price: "449.00",
+      originalPrice: "699.00",
+      batteryHealth: 88,
+      images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
+      description: "iPhone 13 reacondicionado en muy buen estado",
+      specs: {
+        display: "6.1 pulgadas Super Retina XDR",
+        chip: "A15 Bionic",
+        camera: "Sistema de cámara dual de 12MP"
+      },
+      inStock: true,
+      category: "budget",
+    },
+    {
+      name: "iPhone 12",
+      model: "iphone-12",
+      storage: "128GB",
+      color: "White",
+      condition: "A",
+      price: "379.00",
+      originalPrice: "599.00",
+      batteryHealth: 92,
+      images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
+      description: "iPhone 12 reacondicionado en excelente estado",
+      specs: {
+        display: "6.1 pulgadas Super Retina XDR",
+        chip: "A14 Bionic",
+        camera: "Sistema de cámara dual de 12MP"
+      },
+      inStock: true,
+      category: "parents",
+    },
+    {
+      name: "iPhone SE",
+      model: "iphone-se",
+      storage: "64GB",
+      color: "Black",
+      condition: "C",
+      price: "249.00",
+      originalPrice: "429.00",
+      batteryHealth: 82,
+      images: ["https://images.unsplash.com/photo-1556656793-08538906a9f8?auto=format&fit=crop&w=400&h=400"],
+      description: "iPhone SE reacondicionado en buen estado",
+      specs: {
+        display: "4.7 pulgadas Retina HD",
+        chip: "A15 Bionic",
+        camera: "Cámara de 12MP"
+      },
+      inStock: true,
+      category: "budget",
+    },
+  ];
+
+  await db.insert(products).values(sampleProducts);
+
+  // Seed reviews  
+  const sampleReviews = [
+    {
+      customerName: "María González",
+      rating: 5,
+      comment: "Excelente servicio. Mi iPhone 13 llegó en perfectas condiciones, exactamente como se describía. El proceso de compra fue muy sencillo y la entrega rapidísima.",
+      productId: null,
+      userId: null,
+      verified: true,
+    },
+    {
+      customerName: "Carlos Ruiz",
+      rating: 5,
+      comment: "Vendí mi iPhone viejo y el proceso fue súper transparente. La valoración fue justa y el pago llegó al día siguiente. Muy recomendable.",
+      productId: null,
+      userId: null,
+      verified: true,
+    },
+    {
+      customerName: "Ana Martínez",
+      rating: 5,
+      comment: "Perfecta relación calidad-precio. Compré un iPhone 12 Pro en grado A y está impecable. La garantía de 12 meses me da mucha tranquilidad.",
+      productId: null,
+      userId: null,
+      verified: true,
+    },
+  ];
+
+  await db.insert(reviews).values(sampleReviews);
+  
+  console.log('Database seeded successfully');
+}
+
+export const storage = new DatabaseStorage();

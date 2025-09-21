@@ -1,7 +1,19 @@
 import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").unique().notNull(),
+  passwordHash: text("password_hash").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone"),
+  isAdmin: boolean("is_admin").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
 
 export const products = pgTable("products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -24,6 +36,7 @@ export const products = pgTable("products", {
 export const tradeIns = pgTable("trade_ins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   customerEmail: text("customer_email"),
+  userId: varchar("user_id").references(() => users.id),
   deviceModel: text("device_model").notNull(),
   deviceStorage: text("device_storage").notNull(),
   deviceCondition: text("device_condition").notNull(), // excellent, good, fair
@@ -47,6 +60,7 @@ export const orders = pgTable("orders", {
   status: text("status").default("pending"), // pending, processing, shipped, delivered, cancelled
   paymentStatus: text("payment_status").default("pending"), // pending, paid, failed, refunded
   tradeInId: varchar("trade_in_id").references(() => tradeIns.id),
+  userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -56,6 +70,7 @@ export const reviews = pgTable("reviews", {
   rating: integer("rating").notNull(),
   comment: text("comment").notNull(),
   productId: varchar("product_id").references(() => products.id),
+  userId: varchar("user_id").references(() => users.id),
   verified: boolean("verified").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -79,11 +94,61 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
   paymentStatus: true,
 });
 
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  isAdmin: true,
+});
+
 export const insertReviewSchema = createInsertSchema(reviews).omit({
   id: true,
   createdAt: true,
   verified: true,
 });
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  orders: many(orders),
+  tradeIns: many(tradeIns),
+  reviews: many(reviews),
+}));
+
+export const ordersRelations = relations(orders, ({ one }) => ({
+  user: one(users, {
+    fields: [orders.userId],
+    references: [users.id],
+  }),
+  tradeIn: one(tradeIns, {
+    fields: [orders.tradeInId],
+    references: [tradeIns.id],
+  }),
+}));
+
+export const tradeInsRelations = relations(tradeIns, ({ one, many }) => ({
+  user: one(users, {
+    fields: [tradeIns.userId],
+    references: [users.id],
+  }),
+  orders: many(orders),
+}));
+
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  product: one(products, {
+    fields: [reviews.productId],
+    references: [products.id],
+  }),
+  user: one(users, {
+    fields: [reviews.userId],
+    references: [users.id],
+  }),
+}));
+
+export const productsRelations = relations(products, ({ many }) => ({
+  reviews: many(reviews),
+}));
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type Product = typeof products.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;
