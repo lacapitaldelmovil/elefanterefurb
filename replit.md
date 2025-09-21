@@ -1,0 +1,51 @@
+# ElefanteRefurb - iPhone Refurbished Store
+
+## Overview
+
+ElefanteRefurb is a full-stack e-commerce application for selling refurbished iPhones. The application features a React frontend with shadcn/ui components, an Express.js backend, and PostgreSQL database integration. It provides functionality for browsing products, managing cart items, processing orders, handling trade-ins, and displaying customer reviews. The application is designed as a modern, responsive e-commerce platform with a focus on user experience and clean design.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript using Vite as the build tool
+- **UI Library**: shadcn/ui components built on Radix UI primitives with Tailwind CSS for styling
+- **Routing**: Wouter for client-side routing with pages for home, catalog, product details, trade-in, and cart
+- **State Management**: Zustand for cart state management with persistence middleware
+- **Data Fetching**: TanStack Query (React Query) for server state management and caching
+- **Forms**: React Hook Form with Zod validation for type-safe form handling
+- **Styling**: Tailwind CSS with CSS variables for theming and responsive design
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript running on Node.js
+- **Database**: PostgreSQL with Drizzle ORM for type-safe database operations
+- **API Design**: RESTful API with route handlers for products, trade-ins, orders, and reviews
+- **Storage Layer**: Abstracted storage interface allowing for both in-memory development storage and PostgreSQL production storage
+- **Development Server**: Vite integration for hot module replacement in development
+- **Session Management**: Express sessions with PostgreSQL session store
+
+### Data Storage Solutions
+- **Primary Database**: PostgreSQL with connection via Neon Database serverless driver
+- **ORM**: Drizzle ORM with schema-first approach and automatic TypeScript type generation
+- **Migration System**: Drizzle Kit for database schema migrations
+- **Session Storage**: PostgreSQL-backed session storage using connect-pg-simple
+- **Development Storage**: In-memory storage implementation for development and testing
+
+### Authentication and Authorization
+- **Session-based Authentication**: Express sessions with secure cookie configuration
+- **Development Mode**: Simplified authentication flow for development
+- **Customer Data**: Email-based customer identification for orders and trade-ins
+- **Data Protection**: Secure session handling with proper cookie configuration
+
+### External Dependencies
+- **Database Hosting**: Neon Database for PostgreSQL hosting
+- **Font Services**: Google Fonts for typography (Inter, DM Sans, Fira Code, Geist Mono, Architects Daughter)
+- **Image Hosting**: Unsplash for product and promotional images
+- **Development Tools**: Replit-specific plugins for development environment integration
+- **Build Tools**: ESBuild for production builds, PostCSS for CSS processing
+- **UI Components**: Extensive Radix UI component library for accessible UI primitives
+- **Validation**: Zod for runtime type validation and schema definition
+- **Date Handling**: date-fns for date manipulation and formatting

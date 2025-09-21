@@ -19,12 +19,21 @@ export default function Catalog() {
     priceRange: searchParams.get('priceRange') || '',
   });
 
+  // Construct query string from filters
+  const queryString = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) queryString.set(key, value);
+  });
+  const apiUrl = `/api/products${queryString.toString() ? '?' + queryString.toString() : ''}`;
+
   const { data: products = [], isLoading } = useQuery<Product[]>({
-    queryKey: ["/api/products", filters],
+    queryKey: [apiUrl],
   });
 
   const updateFilter = (key: string, value: string) => {
-    const newFilters = { ...filters, [key]: value };
+    // Convert "all" back to empty string for filtering
+    const filterValue = value === "all" ? "" : value;
+    const newFilters = { ...filters, [key]: filterValue };
     setFilters(newFilters);
     
     // Update URL
@@ -59,12 +68,12 @@ export default function Catalog() {
           </div>
           
           <div className="flex flex-col sm:flex-row gap-4 mt-6 lg:mt-0">
-            <Select value={filters.model} onValueChange={(value) => updateFilter('model', value)}>
+            <Select value={filters.model || "all"} onValueChange={(value) => updateFilter('model', value)}>
               <SelectTrigger className="w-full sm:w-48" data-testid="select-model-filter">
                 <SelectValue placeholder="Todos los modelos" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todos los modelos</SelectItem>
+                <SelectItem value="all">Todos los modelos</SelectItem>
                 <SelectItem value="iphone-14">iPhone 14</SelectItem>
                 <SelectItem value="iphone-13">iPhone 13</SelectItem>
                 <SelectItem value="iphone-12">iPhone 12</SelectItem>
@@ -72,24 +81,24 @@ export default function Catalog() {
               </SelectContent>
             </Select>
 
-            <Select value={filters.condition} onValueChange={(value) => updateFilter('condition', value)}>
+            <Select value={filters.condition || "all"} onValueChange={(value) => updateFilter('condition', value)}>
               <SelectTrigger className="w-full sm:w-48" data-testid="select-condition-filter">
                 <SelectValue placeholder="Todas las condiciones" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todas las condiciones</SelectItem>
+                <SelectItem value="all">Todas las condiciones</SelectItem>
                 <SelectItem value="A">Grado A - Como nuevo</SelectItem>
                 <SelectItem value="B">Grado B - Muy bueno</SelectItem>
                 <SelectItem value="C">Grado C - Bueno</SelectItem>
               </SelectContent>
             </Select>
 
-            <Select value={filters.priceRange} onValueChange={(value) => updateFilter('priceRange', value)}>
+            <Select value={filters.priceRange || "all"} onValueChange={(value) => updateFilter('priceRange', value)}>
               <SelectTrigger className="w-full sm:w-48" data-testid="select-price-filter">
                 <SelectValue placeholder="Precio" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Precio</SelectItem>
+                <SelectItem value="all">Precio</SelectItem>
                 <SelectItem value="low">€200 - €400</SelectItem>
                 <SelectItem value="mid">€400 - €600</SelectItem>
                 <SelectItem value="high">€600+</SelectItem>

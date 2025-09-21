@@ -8,9 +8,19 @@ interface ReviewCardProps {
 }
 
 export default function ReviewCard({ review }: ReviewCardProps) {
-  const formatDate = (date: Date) => {
+  const formatDate = (date: Date | string | null) => {
+    if (!date) return "fecha no disponible";
+    
+    // Convert to Date object if it's a string
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    
+    // Check if it's a valid date
+    if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) {
+      return "fecha no disponible";
+    }
+    
     const now = new Date();
-    const diff = now.getTime() - date.getTime();
+    const diff = now.getTime() - dateObj.getTime();
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     
     if (days === 0) return "hoy";
@@ -47,7 +57,7 @@ export default function ReviewCard({ review }: ReviewCardProps) {
               {review.customerName}
             </p>
             <p className="text-sm text-muted-foreground" data-testid={`text-review-date-${review.id}`}>
-              {formatDate(review.createdAt || new Date())}
+              {formatDate(review.createdAt)}
             </p>
           </div>
           {review.verified && (
