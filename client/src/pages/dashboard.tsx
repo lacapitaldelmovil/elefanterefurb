@@ -1,11 +1,14 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useOrders } from "@/hooks/use-orders";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { User, ShoppingBag, Smartphone, Settings } from "lucide-react";
+import { User, ShoppingBag, Smartphone, Settings, Package, Eye } from "lucide-react";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { data: orders = [], isLoading: ordersLoading } = useOrders();
 
   return (
     <div className="min-h-screen bg-background">
@@ -66,14 +69,57 @@ export default function Dashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                No tienes pedidos recientes
-              </p>
-              <Button asChild variant="outline" size="sm" data-testid="button-view-orders">
-                <Link href="/catalog">
-                  Explorar Productos
-                </Link>
-              </Button>
+              {ordersLoading ? (
+                <div className="space-y-3">
+                  <div className="h-4 bg-muted rounded animate-pulse" />
+                  <div className="h-4 bg-muted rounded animate-pulse w-2/3" />
+                </div>
+              ) : orders.length === 0 ? (
+                <>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    No tienes pedidos recientes
+                  </p>
+                  <Button asChild variant="outline" size="sm" data-testid="button-view-orders">
+                    <Link href="/catalog">
+                      Explorar Productos
+                    </Link>
+                  </Button>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  {orders.slice(0, 3).map((order) => (
+                    <div key={order.id} className="flex items-center justify-between p-3 border border-border rounded-lg" data-testid={`order-item-${order.id}`}>
+                      <div className="flex items-center gap-3">
+                        <Package className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-sm font-medium">
+                            Pedido #{order.id.slice(-8).toUpperCase()}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(order.createdAt!).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}>
+                          {order.status === 'pending' && 'Pendiente'}
+                          {order.status === 'processing' && 'Procesando'}
+                          {order.status === 'shipped' && 'Enviado'}
+                          {order.status === 'delivered' && 'Entregado'}
+                          {order.status === 'cancelled' && 'Cancelado'}
+                        </Badge>
+                        <p className="text-sm font-medium mt-1">€{order.total}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {orders.length > 3 && (
+                    <Button variant="outline" size="sm" className="w-full" data-testid="button-view-all-orders">
+                      <Eye className="w-4 h-4 mr-2" />
+                      Ver todos los pedidos ({orders.length})
+                    </Button>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
 

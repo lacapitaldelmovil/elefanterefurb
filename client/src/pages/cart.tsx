@@ -13,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/cart-store";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 const shippingSchema = z.object({
@@ -56,23 +56,73 @@ export default function Cart() {
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
-      const response = await apiRequest("POST", "/api/orders", orderData);
-      return response.json();
+      // Create order first
+      const orderResponse = await apiRequest("POST", "/api/orders", orderData);
+      const order = await orderResponse.json();
+      
+      // Then process payment
+      const paymentResponse = await apiRequest("POST", `/api/orders/${order.id}/pay`, { paymentMethod });
+      const paidOrder = await paymentResponse.json();
+      
+      return paidOrder;
     },
     onSuccess: (order) => {
-      // Simulate payment
-      return apiRequest("POST", `/api/orders/${order.id}/pay`, { paymentMethod });
+      // Only succeed after payment is complete
+      setStep('success');
+      clearCart();
+      toast({
+        title: "¡Pedido realizado!",
+        description: "Tu pedido ha sido procesado correctamente",
+      });
+      // Invalidate orders cache to refresh user's order history
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error("Order or payment error:", error);
+      
+      // Handle authentication errors
+      if (error?.status === 401 || error?.message?.includes('Authentication required')) {
+        toast({
+          title: "Sesión expirada",
+          description: "Por favor, inicia sesión para completar tu pedido",
+          variant: "destructive",
+        });
+        // Redirect to login with return path
+        window.location.href = '/auth?redirect=/cart';
+        return;
+      }
+      
+      // Handle payment-specific errors
+      if (error?.message?.includes('payment') || error?.message?.includes('Payment')) {
+        toast({
+          title: "Error en el pago",
+          description: "Hubo un problema al procesar el pago. Tu pedido no ha sido completado.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Handle other errors
+      const errorMessage = error?.message || "Hubo un problema al procesar tu pedido";
       toast({
         title: "Error",
-        description: "Hubo un problema al procesar tu pedido",
+        description: errorMessage,
         variant: "destructive",
       });
     },
   });
 
   const onShippingSubmit = (data: ShippingFormData) => {
+    // Validate payment method is selected
+    if (!paymentMethod) {
+      toast({
+        title: "Método de pago requerido",
+        description: "Por favor, selecciona un método de pago antes de continuar",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const orderData = {
       customerEmail: data.email,
       customerName: `${data.firstName} ${data.lastName}`,
@@ -95,16 +145,7 @@ export default function Cart() {
       total: finalTotal.toFixed(2),
     };
 
-    createOrderMutation.mutate(orderData, {
-      onSuccess: () => {
-        setStep('success');
-        clearCart();
-        toast({
-          title: "¡Pedido realizado!",
-          description: "Tu pedido ha sido procesado correctamente",
-        });
-      },
-    });
+    createOrderMutation.mutate(orderData);
   };
 
   if (items.length === 0 && step === 'cart') {
@@ -188,22 +229,22 @@ export default function Cart() {
         {/* Progress indicator */}
         <div className="mb-8">
           <div className="flex items-center justify-center space-x-4">
-            <div className={`flex items-center ${step === 'cart' ? 'text-primary' : step === 'shipping' || step === 'payment' || step === 'success' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step === 'cart' ? 'bg-primary border-primary text-primary-foreground' : step === 'shipping' || step === 'payment' || step === 'success' ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+            <div className={`flex items-center ${step !== 'cart' ? 'text-primary' : 'text-primary'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step !== 'cart' ? 'bg-primary border-primary text-primary-foreground' : 'bg-primary border-primary text-primary-foreground'}`}>
                 1
               </div>
               <span className="ml-2 font-medium">Carrito</span>
             </div>
-            <div className={`w-12 h-0.5 ${step === 'shipping' || step === 'payment' || step === 'success' ? 'bg-primary' : 'bg-muted-foreground/30'}`}></div>
-            <div className={`flex items-center ${step === 'shipping' ? 'text-primary' : step === 'payment' || step === 'success' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step === 'shipping' ? 'bg-primary border-primary text-primary-foreground' : step === 'payment' || step === 'success' ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+            <div className={`w-12 h-0.5 ${step === 'shipping' || step === 'payment' ? 'bg-primary' : 'bg-muted-foreground/30'}`}></div>
+            <div className={`flex items-center ${step === 'shipping' || step === 'payment' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step === 'shipping' || step === 'payment' ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'}`}>
                 2
               </div>
               <span className="ml-2 font-medium">Envío</span>
             </div>
-            <div className={`w-12 h-0.5 ${step === 'payment' || step === 'success' ? 'bg-primary' : 'bg-muted-foreground/30'}`}></div>
-            <div className={`flex items-center ${step === 'payment' ? 'text-primary' : step === 'success' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step === 'payment' ? 'bg-primary border-primary text-primary-foreground' : step === 'success' ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+            <div className={`w-12 h-0.5 ${step === 'payment' ? 'bg-primary' : 'bg-muted-foreground/30'}`}></div>
+            <div className={`flex items-center ${step === 'payment' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step === 'payment' ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground'}`}>
                 3
               </div>
               <span className="ml-2 font-medium">Pago</span>
