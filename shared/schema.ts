@@ -73,8 +73,22 @@ export const reviews = pgTable("reviews", {
   productId: varchar("product_id").references(() => products.id),
   userId: varchar("user_id").references(() => users.id),
   verified: boolean("verified").default(false),
+  helpfulVotes: integer("helpful_votes").default(0),
+  totalVotes: integer("total_votes").default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+// New table for review helpful votes
+export const reviewVotes = pgTable("review_votes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reviewId: varchar("review_id").notNull().references(() => reviews.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  isHelpful: boolean("is_helpful").notNull(), // true for helpful, false for not helpful
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  // Prevent duplicate votes: one vote per user per review
+  userReviewUnique: unique().on(table.userId, table.reviewId),
+}));
 
 export const wishlist = pgTable("wishlist", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -115,6 +129,13 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
   id: true,
   createdAt: true,
   verified: true,
+  helpfulVotes: true,
+  totalVotes: true,
+});
+
+export const insertReviewVoteSchema = createInsertSchema(reviewVotes).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertWishlistSchema = createInsertSchema(wishlist).omit({
@@ -190,6 +211,9 @@ export type InsertOrder = z.infer<typeof insertOrderSchema>;
 
 export type Review = typeof reviews.$inferSelect;
 export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+export type ReviewVote = typeof reviewVotes.$inferSelect;
+export type InsertReviewVote = z.infer<typeof insertReviewVoteSchema>;
 
 export type Wishlist = typeof wishlist.$inferSelect;
 export type InsertWishlist = z.infer<typeof insertWishlistSchema>;

@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type Wishlist, type InsertWishlist } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, wishlist } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -47,8 +47,23 @@ export interface IStorage {
   getOrdersByUser(userId: string): Promise<Order[]>;
 
   // Reviews
-  getReviews(productId?: string): Promise<Review[]>;
+  getReviews(productId?: string, filters?: { 
+    rating?: number;
+    verified?: boolean;
+    sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
+  }): Promise<Review[]>;
   createReview(review: InsertReview): Promise<Review>;
+  
+  // Review votes
+  voteOnReview(userId: string, reviewId: string, isHelpful: boolean): Promise<void>;
+  getUserVoteOnReview(userId: string, reviewId: string): Promise<{ isHelpful: boolean } | null>;
+  
+  // Review aggregations
+  getReviewStats(productId: string): Promise<{
+    averageRating: number;
+    totalReviews: number;
+    ratingDistribution: Record<number, number>;
+  }>;
 
   // Wishlist
   getWishlistByUser(userId: string): Promise<Wishlist[]>;
@@ -270,16 +285,135 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Reviews
-  async getReviews(productId?: string): Promise<Review[]> {
+  async getReviews(productId?: string, filters?: { 
+    rating?: number;
+    verified?: boolean;
+    sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
+  }): Promise<Review[]> {
+    let query = db.select().from(reviews);
+    
+    const whereConditions = [];
+    
     if (productId) {
-      return db.select().from(reviews).where(eq(reviews.productId, productId));
+      whereConditions.push(eq(reviews.productId, productId));
     }
-    return db.select().from(reviews).orderBy(reviews.createdAt);
+    
+    if (filters?.rating) {
+      whereConditions.push(eq(reviews.rating, filters.rating));
+    }
+    
+    if (filters?.verified !== undefined) {
+      whereConditions.push(eq(reviews.verified, filters.verified));
+    }
+    
+    if (whereConditions.length > 0) {
+      query = query.where(and(...whereConditions));
+    }
+    
+    // Apply sorting
+    switch (filters?.sortBy) {
+      case 'oldest':
+        query = query.orderBy(asc(reviews.createdAt));
+        break;
+      case 'helpful':
+        query = query.orderBy(desc(reviews.helpfulVotes));
+        break;
+      case 'rating-high':
+        query = query.orderBy(desc(reviews.rating));
+        break;
+      case 'rating-low':
+        query = query.orderBy(asc(reviews.rating));
+        break;
+      case 'newest':
+      default:
+        query = query.orderBy(desc(reviews.createdAt));
+        break;
+    }
+    
+    return query;
   }
 
   async createReview(insertReview: InsertReview): Promise<Review> {
     const [review] = await db.insert(reviews).values(insertReview).returning();
     return review;
+  }
+
+  // Review votes
+  async voteOnReview(userId: string, reviewId: string, isHelpful: boolean): Promise<void> {
+    // First, check if user already voted
+    const existingVote = await this.getUserVoteOnReview(userId, reviewId);
+    
+    if (existingVote) {
+      // Update existing vote
+      await db.update(reviewVotes)
+        .set({ isHelpful })
+        .where(and(eq(reviewVotes.userId, userId), eq(reviewVotes.reviewId, reviewId)));
+    } else {
+      // Create new vote
+      await db.insert(reviewVotes).values({
+        userId,
+        reviewId,
+        isHelpful
+      });
+    }
+    
+    // Update review helpful vote counts
+    const allVotes = await db.select()
+      .from(reviewVotes)
+      .where(eq(reviewVotes.reviewId, reviewId));
+    
+    const helpfulCount = allVotes.filter(v => v.isHelpful).length;
+    const totalCount = allVotes.length;
+    
+    await db.update(reviews)
+      .set({ 
+        helpfulVotes: helpfulCount,
+        totalVotes: totalCount
+      })
+      .where(eq(reviews.id, reviewId));
+  }
+
+  async getUserVoteOnReview(userId: string, reviewId: string): Promise<{ isHelpful: boolean } | null> {
+    const [vote] = await db.select()
+      .from(reviewVotes)
+      .where(and(eq(reviewVotes.userId, userId), eq(reviewVotes.reviewId, reviewId)));
+    
+    return vote ? { isHelpful: vote.isHelpful } : null;
+  }
+
+  // Review aggregations
+  async getReviewStats(productId: string): Promise<{
+    averageRating: number;
+    totalReviews: number;
+    ratingDistribution: Record<number, number>;
+  }> {
+    const productReviews = await db.select()
+      .from(reviews)
+      .where(eq(reviews.productId, productId));
+    
+    const totalReviews = productReviews.length;
+    
+    if (totalReviews === 0) {
+      return {
+        averageRating: 0,
+        totalReviews: 0,
+        ratingDistribution: {}
+      };
+    }
+    
+    const totalRating = productReviews.reduce((sum, review) => sum + review.rating, 0);
+    const averageRating = Math.round((totalRating / totalReviews) * 10) / 10;
+    
+    const ratingDistribution: Record<number, number> = {};
+    for (let rating = 1; rating <= 5; rating++) {
+      ratingDistribution[rating] = productReviews.filter(r => r.rating === rating).length;
+    }
+    
+    return {
+      averageRating,
+      totalReviews,
+      ratingDistribution
+    };
   }
 
   // Wishlist
@@ -380,6 +514,7 @@ export class MemStorage implements IStorage {
   private tradeIns: Map<string, TradeIn> = new Map();
   private orders: Map<string, Order> = new Map();
   private reviews: Map<string, Review> = new Map();
+  private reviewVotes: Map<string, ReviewVote> = new Map();
   private wishlist: Map<string, Wishlist> = new Map();
   sessionStore: session.Store;
 
@@ -672,12 +807,47 @@ export class MemStorage implements IStorage {
   }
 
   // Reviews
-  async getReviews(productId?: string): Promise<Review[]> {
-    const reviews = Array.from(this.reviews.values());
+  async getReviews(productId?: string, filters?: { 
+    rating?: number;
+    verified?: boolean;
+    sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
+  }): Promise<Review[]> {
+    let reviews = Array.from(this.reviews.values());
+    
+    // Apply filters
     if (productId) {
-      return reviews.filter(r => r.productId === productId);
+      reviews = reviews.filter(r => r.productId === productId);
     }
-    return reviews.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    
+    if (filters?.rating) {
+      reviews = reviews.filter(r => r.rating === filters.rating);
+    }
+    
+    if (filters?.verified !== undefined) {
+      reviews = reviews.filter(r => r.verified === filters.verified);
+    }
+    
+    // Apply sorting
+    switch (filters?.sortBy) {
+      case 'oldest':
+        reviews.sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
+        break;
+      case 'helpful':
+        reviews.sort((a, b) => (b.helpfulVotes || 0) - (a.helpfulVotes || 0));
+        break;
+      case 'rating-high':
+        reviews.sort((a, b) => b.rating - a.rating);
+        break;
+      case 'rating-low':
+        reviews.sort((a, b) => a.rating - b.rating);
+        break;
+      case 'newest':
+      default:
+        reviews.sort((a, b) => b.createdAt!.getTime() - a.createdAt!.getTime());
+        break;
+    }
+    
+    return reviews;
   }
 
   async createReview(insertReview: InsertReview): Promise<Review> {
@@ -686,10 +856,94 @@ export class MemStorage implements IStorage {
       ...insertReview,
       id,
       verified: false,
+      helpfulVotes: 0,
+      totalVotes: 0,
       createdAt: new Date(),
     };
     this.reviews.set(id, review);
     return review;
+  }
+
+  // Review votes
+  async voteOnReview(userId: string, reviewId: string, isHelpful: boolean): Promise<void> {
+    // First, check if user already voted
+    const existingVote = await this.getUserVoteOnReview(userId, reviewId);
+    
+    const voteKey = `${userId}-${reviewId}`;
+    
+    if (existingVote) {
+      // Update existing vote
+      const vote = Array.from(this.reviewVotes.values()).find(v => 
+        v.userId === userId && v.reviewId === reviewId
+      );
+      if (vote) {
+        vote.isHelpful = isHelpful;
+        this.reviewVotes.set(vote.id, vote);
+      }
+    } else {
+      // Create new vote
+      const voteId = randomUUID();
+      const vote: ReviewVote = {
+        id: voteId,
+        userId,
+        reviewId,
+        isHelpful,
+        createdAt: new Date(),
+      };
+      this.reviewVotes.set(voteId, vote);
+    }
+    
+    // Update review helpful vote counts
+    const allVotes = Array.from(this.reviewVotes.values()).filter(v => v.reviewId === reviewId);
+    const helpfulCount = allVotes.filter(v => v.isHelpful).length;
+    const totalCount = allVotes.length;
+    
+    const review = this.reviews.get(reviewId);
+    if (review) {
+      review.helpfulVotes = helpfulCount;
+      review.totalVotes = totalCount;
+      this.reviews.set(reviewId, review);
+    }
+  }
+
+  async getUserVoteOnReview(userId: string, reviewId: string): Promise<{ isHelpful: boolean } | null> {
+    const vote = Array.from(this.reviewVotes.values()).find(v => 
+      v.userId === userId && v.reviewId === reviewId
+    );
+    
+    return vote ? { isHelpful: vote.isHelpful } : null;
+  }
+
+  // Review aggregations
+  async getReviewStats(productId: string): Promise<{
+    averageRating: number;
+    totalReviews: number;
+    ratingDistribution: Record<number, number>;
+  }> {
+    const productReviews = Array.from(this.reviews.values()).filter(r => r.productId === productId);
+    const totalReviews = productReviews.length;
+    
+    if (totalReviews === 0) {
+      return {
+        averageRating: 0,
+        totalReviews: 0,
+        ratingDistribution: {}
+      };
+    }
+    
+    const totalRating = productReviews.reduce((sum, review) => sum + review.rating, 0);
+    const averageRating = Math.round((totalRating / totalReviews) * 10) / 10;
+    
+    const ratingDistribution: Record<number, number> = {};
+    for (let rating = 1; rating <= 5; rating++) {
+      ratingDistribution[rating] = productReviews.filter(r => r.rating === rating).length;
+    }
+    
+    return {
+      averageRating,
+      totalReviews,
+      ratingDistribution
+    };
   }
 
   // Wishlist

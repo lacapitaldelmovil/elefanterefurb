@@ -616,8 +616,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Reviews routes
   app.get("/api/reviews", async (req, res) => {
     try {
-      const { productId } = req.query;
-      const reviews = await storage.getReviews(productId as string);
+      const { productId, rating, verified, sortBy } = req.query;
+      
+      const filters = {
+        rating: rating ? parseInt(rating as string) : undefined,
+        verified: verified === 'true' ? true : verified === 'false' ? false : undefined,
+        sortBy: sortBy as 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low' | undefined,
+      };
+      
+      // Remove undefined values
+      const cleanFilters = Object.fromEntries(
+        Object.entries(filters).filter(([_, v]) => v !== undefined)
+      );
+      
+      const reviews = await storage.getReviews(productId as string, cleanFilters);
       res.json(reviews);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch reviews" });
@@ -626,7 +638,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/reviews", async (req, res) => {
     try {
-      const reviewData = insertReviewSchema.parse(req.body);
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      // SECURITY: Use server-side user identity, ignore client userId
+      const reviewData = insertReviewSchema.parse({
+        ...req.body,
+        userId: req.user!.id, // Override any client-provided userId
+        customerName: `${req.user!.firstName} ${req.user!.lastName}` // Use authenticated user's name
+      });
+
+      // Validate that product exists
+      if (reviewData.productId) {
+        const product = await storage.getProduct(reviewData.productId);
+        if (!product) {
+          return res.status(404).json({ message: "Product not found" });
+        }
+      }
+
       const review = await storage.createReview(reviewData);
       res.json(review);
     } catch (error) {
@@ -634,6 +669,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid review data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Review voting routes
+  app.post("/api/reviews/:reviewId/vote", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { reviewId } = req.params;
+      const { isHelpful } = req.body;
+      const userId = req.user!.id;
+
+      // Validate vote data with Zod
+      const voteData = z.object({ isHelpful: z.boolean() }).parse({ isHelpful });
+      
+      // Verify review exists
+      const existingReview = await storage.getReviews(undefined, {});
+      const reviewExists = existingReview.find(r => r.id === reviewId);
+      if (!reviewExists) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      await storage.voteOnReview(userId, reviewId, isHelpful);
+      res.json({ message: "Vote recorded successfully" });
+    } catch (error) {
+      console.error("Review voting error:", error);
+      res.status(500).json({ message: "Failed to record vote" });
+    }
+  });
+
+  app.get("/api/reviews/:reviewId/vote", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const { reviewId } = req.params;
+      const userId = req.user!.id;
+
+      const vote = await storage.getUserVoteOnReview(userId, reviewId);
+      res.json(vote);
+    } catch (error) {
+      console.error("Get user vote error:", error);
+      res.status(500).json({ message: "Failed to get vote" });
+    }
+  });
+
+  // Review stats route
+  app.get("/api/products/:productId/review-stats", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const stats = await storage.getReviewStats(productId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Review stats error:", error);
+      res.status(500).json({ message: "Failed to get review stats" });
     }
   });
 

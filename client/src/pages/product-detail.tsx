@@ -241,7 +241,7 @@ export default function ProductDetail() {
                     {Object.entries(product.specs as Record<string, any>).map(([key, value]) => (
                       <div key={key} className="flex items-center justify-between">
                         <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                        <span className="font-medium" data-testid={`text-spec-${key}`}>{value}</span>
+                        <span className="font-medium" data-testid={`text-spec-${key}`}>{String(value)}</span>
                       </div>
                     ))}
                   </div>
