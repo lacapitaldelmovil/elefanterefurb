@@ -4,6 +4,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, Minus, Plus, Trash2, CreditCard, Truck, Shield, Check } from "lucide-react";
+import { Elements } from '@stripe/react-stripe-js';
+import { stripePromise, publishableKey } from "@/lib/stripe";
+import { StripePaymentForm } from "@/components/payment/stripe-payment-form";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -32,7 +36,8 @@ type ShippingFormData = z.infer<typeof shippingSchema>;
 export default function Cart() {
   const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
   const [step, setStep] = useState<'cart' | 'shipping' | 'payment' | 'success'>('cart');
-  const [paymentMethod, setPaymentMethod] = useState('');
+  const [clientSecret, setClientSecret] = useState<string>("");
+  const [currentOrderId, setCurrentOrderId] = useState<string>("");
   const { toast } = useToast();
 
   const form = useForm<ShippingFormData>({
@@ -60,22 +65,22 @@ export default function Cart() {
       const orderResponse = await apiRequest("POST", "/api/orders", orderData);
       const order = await orderResponse.json();
       
-      // Then process payment
-      const paymentResponse = await apiRequest("POST", `/api/orders/${order.id}/pay`, { paymentMethod });
-      const paidOrder = await paymentResponse.json();
+      // Create payment intent for the order
+      const paymentIntentResponse = await apiRequest("POST", `/api/orders/${order.id}/create-payment-intent`, {});
+      const paymentIntent = await paymentIntentResponse.json();
       
-      return paidOrder;
+      return { order, paymentIntent };
     },
-    onSuccess: (order) => {
-      // Only succeed after payment is complete
-      setStep('success');
-      clearCart();
+    onSuccess: (data) => {
+      // Store the client secret and order ID for payment
+      setClientSecret(data.paymentIntent.clientSecret);
+      setCurrentOrderId(data.order.id);
+      setStep('payment');
+      
       toast({
-        title: "¡Pedido realizado!",
-        description: "Tu pedido ha sido procesado correctamente",
+        title: "Pedido creado",
+        description: "Procede con el pago para completar tu pedido",
       });
-      // Invalidate orders cache to refresh user's order history
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     },
     onError: (error: any) => {
       console.error("Order or payment error:", error);
@@ -112,17 +117,43 @@ export default function Cart() {
     },
   });
 
-  const onShippingSubmit = (data: ShippingFormData) => {
-    // Validate payment method is selected
-    if (!paymentMethod) {
+  // Handlers for Stripe payment
+  const handlePaymentSuccess = async (paymentIntentId: string) => {
+    try {
+      // Confirm payment with backend
+      const confirmResponse = await apiRequest("POST", `/api/orders/${currentOrderId}/pay`, {
+        paymentIntentId
+      });
+      const paidOrder = await confirmResponse.json();
+      
+      setStep('success');
+      clearCart();
       toast({
-        title: "Método de pago requerido",
-        description: "Por favor, selecciona un método de pago antes de continuar",
+        title: "¡Pago completado!",
+        description: "Tu pedido ha sido procesado correctamente",
+      });
+      
+      // Invalidate orders cache to refresh user's order history
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    } catch (error) {
+      console.error("Error confirming payment:", error);
+      toast({
+        title: "Error confirmando pago",
+        description: "El pago se procesó pero hubo un error confirmando el pedido",
         variant: "destructive",
       });
-      return;
     }
+  };
 
+  const handlePaymentError = (errorMessage: string) => {
+    toast({
+      title: "Error en el pago",
+      description: errorMessage,
+      variant: "destructive",
+    });
+  };
+
+  const onShippingSubmit = (data: ShippingFormData) => {
     const orderData = {
       customerEmail: data.email,
       customerName: `${data.firstName} ${data.lastName}`,
@@ -511,81 +542,40 @@ export default function Cart() {
               </Card>
             )}
 
-            {step === 'payment' && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Método de pago</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <div 
-                      className={`border rounded-lg p-4 cursor-pointer transition-colors ${paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-border'}`}
-                      onClick={() => setPaymentMethod('card')}
-                      data-testid="payment-option-card"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <CreditCard className="w-5 h-5" />
-                        <div>
-                          <h3 className="font-medium">Tarjeta de crédito/débito</h3>
-                          <p className="text-sm text-muted-foreground">Visa, Mastercard, American Express</p>
-                        </div>
-                      </div>
-                    </div>
+            {step === 'payment' && clientSecret && (
+              <div className="space-y-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setStep('shipping')}
+                    className="w-auto"
+                    data-testid="button-back-to-shipping"
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Volver al envío
+                  </Button>
+                </div>
 
-                    <div 
-                      className={`border rounded-lg p-4 cursor-pointer transition-colors ${paymentMethod === 'paypal' ? 'border-primary bg-primary/5' : 'border-border'}`}
-                      onClick={() => setPaymentMethod('paypal')}
-                      data-testid="payment-option-paypal"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-5 h-5 bg-blue-600 rounded flex items-center justify-center">
-                          <span className="text-white text-xs font-bold">P</span>
-                        </div>
-                        <div>
-                          <h3 className="font-medium">PayPal</h3>
-                          <p className="text-sm text-muted-foreground">Paga de forma segura con tu cuenta PayPal</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div 
-                      className={`border rounded-lg p-4 cursor-pointer transition-colors ${paymentMethod === 'transfer' ? 'border-primary bg-primary/5' : 'border-border'}`}
-                      onClick={() => setPaymentMethod('transfer')}
-                      data-testid="payment-option-transfer"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-5 h-5 bg-green-600 rounded flex items-center justify-center">
-                          <span className="text-white text-xs font-bold">€</span>
-                        </div>
-                        <div>
-                          <h3 className="font-medium">Transferencia bancaria</h3>
-                          <p className="text-sm text-muted-foreground">Pago por transferencia SEPA</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={() => setStep('shipping')}
-                      className="sm:w-auto"
-                      data-testid="button-back-to-shipping"
-                    >
-                      Volver al envío
-                    </Button>
-                    <Button 
-                      onClick={form.handleSubmit(onShippingSubmit)}
-                      disabled={!paymentMethod || createOrderMutation.isPending}
-                      className="sm:flex-1"
-                      data-testid="button-complete-order"
-                    >
-                      {createOrderMutation.isPending ? 'Procesando...' : 'Completar pedido'}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                {!publishableKey ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      <strong>Error de configuración:</strong> Las claves de Stripe no están configuradas. 
+                      Contacta al administrador para habilitar los pagos.
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Elements stripe={stripePromise} options={{ clientSecret }}>
+                    <StripePaymentForm
+                      clientSecret={clientSecret}
+                      onPaymentSuccess={handlePaymentSuccess}
+                      onPaymentError={handlePaymentError}
+                      isProcessing={false}
+                      orderTotal={finalTotal}
+                    />
+                  </Elements>
+                )}
+              </div>
             )}
           </div>
 

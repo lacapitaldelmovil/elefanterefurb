@@ -1,9 +1,11 @@
 import type { Express } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth } from "./auth";
+import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 
 // CSRF Protection: Validate Origin/Referer for state-changing endpoints
 function validateOrigin(req: any, res: any): boolean {
@@ -363,7 +365,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Simulate payment processing
+  // Create Stripe Payment Intent for an order
+  app.post("/api/orders/:id/create-payment-intent", async (req, res) => {
+    try {
+      // SECURITY: Require authentication
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // SECURITY: Verify order ownership
+      if (order.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Check if payment intent already exists
+      if (order.stripePaymentIntentId) {
+        try {
+          const existingPaymentIntent = await StripeService.getPaymentIntent(order.stripePaymentIntentId);
+          
+          // If payment intent exists and is not succeeded/canceled, return it
+          if (!['succeeded', 'canceled'].includes(existingPaymentIntent.status)) {
+            return res.json({
+              clientSecret: existingPaymentIntent.client_secret,
+              paymentIntentId: existingPaymentIntent.id,
+            });
+          }
+        } catch (error) {
+          console.log(`Existing payment intent ${order.stripePaymentIntentId} not found, creating new one`);
+        }
+      }
+
+      // Create new payment intent
+      const paymentIntent = await StripeService.createPaymentIntent({
+        amount: parseFloat(order.total),
+        currency: "eur",
+        orderId: order.id,
+        metadata: {
+          customerEmail: order.customerEmail || "",
+          customerName: order.customerName || "",
+        },
+      });
+
+      // Update order with payment intent ID
+      await storage.updateOrder(order.id, {
+        stripePaymentIntentId: paymentIntent.id,
+      });
+
+      console.log(`Payment intent ${paymentIntent.id} created for order ${order.id}`);
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+      });
+    } catch (error) {
+      console.error("Error creating payment intent:", error);
+      res.status(500).json({ message: "Failed to create payment intent" });
+    }
+  });
+
+  // Process Stripe payment confirmation
   app.post("/api/orders/:id/pay", async (req, res) => {
     try {
       // SECURITY: Require authentication
@@ -376,10 +445,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      const { paymentMethod } = req.body;
+      const { paymentIntentId } = req.body;
       
-      if (!paymentMethod) {
-        return res.status(400).json({ message: "Payment method required" });
+      if (!paymentIntentId) {
+        return res.status(400).json({ message: "Payment Intent ID required" });
       }
 
       const order = await storage.getOrder(req.params.id);
@@ -405,18 +474,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Simulate payment processing
-      const updatedOrder = await storage.updateOrder(req.params.id, {
-        paymentStatus: "paid",
-        status: "processing"
-      });
-
-      if (!updatedOrder) {
-        return res.status(500).json({ message: "Failed to update order after payment" });
+      // Verify the payment intent with Stripe
+      const paymentIntent = await StripeService.getPaymentIntent(paymentIntentId);
+      
+      // SECURITY: Strict verification of payment intent
+      if (paymentIntent.metadata.orderId !== order.id) {
+        return res.status(400).json({ message: "Payment Intent does not match this order" });
+      }
+      
+      // Verify payment intent ID matches what's stored in order
+      if (order.stripePaymentIntentId && order.stripePaymentIntentId !== paymentIntentId) {
+        return res.status(400).json({ message: "Payment Intent ID mismatch" });
+      }
+      
+      // Verify amount matches order total (Stripe amounts are in cents)
+      const expectedAmountInCents = Math.round(parseFloat(order.total) * 100);
+      if (paymentIntent.amount !== expectedAmountInCents) {
+        return res.status(400).json({ message: "Payment amount does not match order total" });
+      }
+      
+      // Verify currency
+      if (paymentIntent.currency !== "eur") {
+        return res.status(400).json({ message: "Payment currency does not match expected currency" });
       }
 
-      console.log(`Payment processed for order ${req.params.id} by user ${req.user!.id} via ${paymentMethod}`);
-      res.json(updatedOrder);
+      // Check payment status
+      if (paymentIntent.status === "succeeded") {
+        // Payment succeeded, update order
+        const updatedOrder = await storage.updateOrder(req.params.id, {
+          paymentStatus: "paid",
+          status: "processing",
+          stripePaymentIntentId: paymentIntent.id,
+        });
+
+        if (!updatedOrder) {
+          return res.status(500).json({ message: "Failed to update order after payment" });
+        }
+
+        console.log(`Stripe payment confirmed for order ${req.params.id} - Payment Intent: ${paymentIntent.id}`);
+        res.json(updatedOrder);
+      } else if (paymentIntent.status === "requires_action" || paymentIntent.status === "requires_payment_method") {
+        // Payment requires additional action
+        res.status(400).json({ 
+          message: "Payment requires additional action",
+          requiresAction: true,
+          clientSecret: paymentIntent.client_secret,
+        });
+      } else {
+        // Payment failed or in other state
+        const updatedOrder = await storage.updateOrder(req.params.id, {
+          paymentStatus: "failed",
+        });
+        
+        res.status(400).json({ 
+          message: `Payment failed. Status: ${paymentIntent.status}`,
+          paymentStatus: paymentIntent.status,
+        });
+      }
     } catch (error) {
       console.error("Payment processing error:", error);
       res.status(500).json({ message: "Payment failed" });
@@ -444,6 +558,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid review data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Stripe webhook endpoint for secure payment confirmation
+  // Note: This needs to be configured with express.raw() middleware for signature verification
+  app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+      const signature = req.get("stripe-signature");
+      const payload = req.body;
+
+      if (!signature) {
+        return res.status(400).json({ message: "Missing stripe-signature header" });
+      }
+
+      // Webhook secret should be configured in production
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+      
+      let event;
+      if (webhookSecret) {
+        try {
+          // Verify webhook signature in production
+          event = StripeService.validateWebhookSignature(payload.toString(), signature, webhookSecret);
+          console.log(`Stripe webhook verified: ${event.type}`);
+        } catch (error) {
+          console.error("Webhook signature verification failed:", error);
+          return res.status(400).json({ message: "Invalid signature" });
+        }
+      } else {
+        // In development without webhook secret, parse the body directly
+        console.warn("STRIPE_WEBHOOK_SECRET not configured - webhook signature verification disabled");
+        try {
+          event = JSON.parse(payload.toString());
+          console.log(`Stripe webhook received (unverified): ${event.type}`);
+        } catch (parseError) {
+          console.error("Failed to parse webhook payload:", parseError);
+          return res.status(400).json({ message: "Invalid JSON payload" });
+        }
+      }
+      
+      // Handle webhook events
+      if (event.type === "payment_intent.succeeded") {
+        const paymentIntent = event.data.object;
+        const orderId = paymentIntent.metadata?.orderId;
+        
+        if (orderId) {
+          // Update order status to paid
+          const updatedOrder = await storage.updateOrder(orderId, {
+            paymentStatus: "paid",
+            status: "processing",
+          });
+          
+          if (updatedOrder) {
+            console.log(`Webhook: Order ${orderId} marked as paid via payment intent ${paymentIntent.id}`);
+          } else {
+            console.error(`Webhook: Failed to update order ${orderId}`);
+          }
+        } else {
+          console.warn("Webhook: payment_intent.succeeded event missing orderId in metadata");
+        }
+      } else if (event.type === "payment_intent.payment_failed") {
+        const paymentIntent = event.data.object;
+        const orderId = paymentIntent.metadata?.orderId;
+        
+        if (orderId) {
+          // Update order status to failed
+          const updatedOrder = await storage.updateOrder(orderId, {
+            paymentStatus: "failed",
+          });
+          
+          if (updatedOrder) {
+            console.log(`Webhook: Order ${orderId} marked as payment failed`);
+          } else {
+            console.error(`Webhook: Failed to update order ${orderId} to failed status`);
+          }
+        } else {
+          console.warn("Webhook: payment_intent.payment_failed event missing orderId in metadata");
+        }
+      } else {
+        console.log(`Webhook: Unhandled event type ${event.type}`);
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Webhook error:", error);
+      res.status(500).json({ message: "Webhook processing failed" });
     }
   });
 

@@ -59,6 +59,7 @@ export const orders = pgTable("orders", {
   total: decimal("total", { precision: 10, scale: 2 }).notNull(),
   status: text("status").default("pending"), // pending, processing, shipped, delivered, cancelled
   paymentStatus: text("payment_status").default("pending"), // pending, paid, failed, refunded
+  stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 100 }),
   tradeInId: varchar("trade_in_id").references(() => tradeIns.id),
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
