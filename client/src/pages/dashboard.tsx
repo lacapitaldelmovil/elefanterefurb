@@ -113,9 +113,11 @@ export default function Dashboard() {
                     </div>
                   ))}
                   {orders.length > 3 && (
-                    <Button variant="outline" size="sm" className="w-full" data-testid="button-view-all-orders">
-                      <Eye className="w-4 h-4 mr-2" />
-                      Ver todos los pedidos ({orders.length})
+                    <Button asChild variant="outline" size="sm" className="w-full" data-testid="button-view-all-orders">
+                      <Link href="/orders">
+                        <Eye className="w-4 h-4 mr-2" />
+                        Ver todos los pedidos ({orders.length})
+                      </Link>
                     </Button>
                   )}
                 </div>
