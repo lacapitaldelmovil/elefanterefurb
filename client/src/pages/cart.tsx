@@ -596,13 +596,23 @@ export default function Cart() {
                 <CardTitle>Resumen del pedido</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {items.map((item) => (
-                    <div key={item.product.id} className="flex justify-between text-sm">
-                      <span className="text-muted-foreground" data-testid={`summary-item-${item.product.id}`}>
-                        {item.product.name} x{item.quantity}
-                      </span>
-                      <span data-testid={`summary-price-${item.product.id}`}>
+                    <div key={item.product.id} className="flex items-center space-x-3" data-testid={`summary-item-${item.product.id}`}>
+                      <img
+                        src={item.product.images[0]}
+                        alt={item.product.name}
+                        className="w-12 h-12 object-cover rounded-lg"
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {item.product.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Cantidad: {item.quantity}
+                        </p>
+                      </div>
+                      <span className="text-sm font-medium" data-testid={`summary-price-${item.product.id}`}>
                         €{(parseFloat(item.product.price) * item.quantity).toFixed(2)}
                       </span>
                     </div>
@@ -611,7 +621,7 @@ export default function Cart() {
 
                 <Separator />
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
                     <span data-testid="text-subtotal">€{subtotal.toFixed(2)}</span>
@@ -620,32 +630,73 @@ export default function Cart() {
                     <span className="text-muted-foreground">IVA (21%)</span>
                     <span data-testid="text-tax">€{tax.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Envío</span>
+                  <div className="flex justify-between items-center" data-testid="text-shipping">
+                    <div className="flex items-center space-x-2">
+                      <Truck className="w-4 h-4 text-green-600" />
+                      <span className="text-muted-foreground">Envío</span>
+                    </div>
                     <span className="text-green-600 font-medium">Gratis</span>
+                  </div>
+                  <div className="bg-green-50 dark:bg-green-950/30 p-3 rounded-lg">
+                    <div className="flex items-center space-x-2 text-sm">
+                      <Truck className="w-4 h-4 text-green-600" />
+                      <span className="text-green-700 dark:text-green-300 font-medium">
+                        Envío siempre gratuito
+                      </span>
+                    </div>
+                    <p className="text-xs text-green-600 dark:text-green-400 mt-1 ml-6" data-testid="text-delivery-estimate">
+                      Entrega estimada: 24-48 horas laborables
+                    </p>
                   </div>
                 </div>
 
                 <Separator />
 
-                <div className="flex justify-between text-lg font-semibold">
-                  <span>Total</span>
-                  <span data-testid="text-final-total">€{finalTotal.toFixed(2)}</span>
+                <div className="bg-primary/5 p-4 rounded-lg">
+                  <div className="flex justify-between items-center">
+                    <span className="text-lg font-semibold text-foreground">Total</span>
+                    <span className="text-2xl font-bold text-primary" data-testid="text-final-total">
+                      €{finalTotal.toFixed(2)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    IVA incluido • Precio final
+                  </p>
                 </div>
 
                 {/* Trust indicators */}
-                <div className="space-y-3 pt-4">
-                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                    <Shield className="w-4 h-4 text-green-600" />
-                    <span>Compra 100% segura</span>
+                <div className="space-y-3 pt-2">
+                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                    Garantías incluidas
                   </div>
-                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                    <Truck className="w-4 h-4 text-blue-600" />
-                    <span>Envío gratuito incluido</span>
-                  </div>
-                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                    <Check className="w-4 h-4 text-green-600" />
-                    <span>Garantía de 12 meses</span>
+                  <div className="space-y-2">
+                    <div className="flex items-center space-x-3 text-sm">
+                      <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+                        <Shield className="w-4 h-4 text-green-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">Compra 100% segura</p>
+                        <p className="text-xs text-muted-foreground">Pago protegido y cifrado</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3 text-sm">
+                      <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+                        <CreditCard className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">Pago fácil y seguro</p>
+                        <p className="text-xs text-muted-foreground">Múltiples métodos de pago</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3 text-sm">
+                      <div className="w-8 h-8 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
+                        <Check className="w-4 h-4 text-amber-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">Garantía extendida</p>
+                        <p className="text-xs text-muted-foreground">12 meses de cobertura completa</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </CardContent>
