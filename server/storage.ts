@@ -55,6 +55,23 @@ export interface IStorage {
   addToWishlist(item: InsertWishlist): Promise<Wishlist>;
   removeFromWishlist(userId: string, productId: string): Promise<boolean>;
   isInWishlist(userId: string, productId: string): Promise<boolean>;
+
+  // Admin functions
+  getUserById(id: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  getAllOrders(): Promise<Order[]>;
+  getAllTradeIns(): Promise<TradeIn[]>;
+  deleteProduct(id: string): Promise<boolean>;
+  getOrderStats(): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    pendingOrders: number;
+    completedOrders: number;
+  }>;
+  getUserStats(): Promise<{
+    totalUsers: number;
+    newUsersThisMonth: number;
+  }>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -242,6 +259,75 @@ export class DatabaseStorage implements IStorage {
       .from(wishlist)
       .where(and(eq(wishlist.userId, userId), eq(wishlist.productId, productId)));
     return !!item;
+  }
+
+  // Admin functions
+  async getUserById(id: string): Promise<User | undefined> {
+    return this.getUser(id);
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    const allUsers = await db.select().from(users);
+    return allUsers;
+  }
+
+  async getAllOrders(): Promise<Order[]> {
+    const allOrders = await db.select().from(orders);
+    return allOrders;
+  }
+
+  async getAllTradeIns(): Promise<TradeIn[]> {
+    const allTradeIns = await db.select().from(tradeIns);
+    return allTradeIns;
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const result = await db.delete(products).where(eq(products.id, id));
+    return result.rowCount > 0;
+  }
+
+  async getOrderStats(): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    pendingOrders: number;
+    completedOrders: number;
+  }> {
+    const allOrders = await db.select().from(orders);
+    
+    const totalOrders = allOrders.length;
+    const totalRevenue = allOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    const pendingOrders = allOrders.filter(order => order.status === 'pending').length;
+    const completedOrders = allOrders.filter(order => order.status === 'delivered').length;
+
+    return {
+      totalOrders,
+      totalRevenue: Math.round(totalRevenue * 100) / 100,
+      pendingOrders,
+      completedOrders,
+    };
+  }
+
+  async getUserStats(): Promise<{
+    totalUsers: number;
+    newUsersThisMonth: number;
+  }> {
+    const allUsers = await db.select().from(users);
+    
+    const totalUsers = allUsers.length;
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
+    
+    const newUsersThisMonth = allUsers.filter(user => {
+      if (!user.createdAt) return false;
+      const userDate = new Date(user.createdAt);
+      return !isNaN(userDate.getTime()) && userDate >= currentMonth;
+    }).length;
+
+    return {
+      totalUsers,
+      newUsersThisMonth,
+    };
   }
 }
 

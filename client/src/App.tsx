@@ -12,6 +12,7 @@ import Cart from "@/pages/cart";
 import Wishlist from "@/pages/wishlist";
 import AuthPage from "@/pages/auth";
 import Dashboard from "@/pages/dashboard";
+import AdminDashboard from "@/pages/admin";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import CartDrawer from "@/components/cart/cart-drawer";
@@ -53,6 +54,7 @@ function AppWithAuth() {
           <Route path="/cart" component={Cart} />
           <Route path="/wishlist" component={Wishlist} />
           <ProtectedRoute path="/dashboard" component={Dashboard} />
+          <ProtectedRoute path="/admin" component={AdminDashboard} />
           <Route component={NotFound} />
         </Switch>
       </main>
