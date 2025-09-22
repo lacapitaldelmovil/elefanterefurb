@@ -1,11 +1,13 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft } from "lucide-react";
+import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { useCartStore } from "@/lib/cart-store";
 import { Product, Review } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
@@ -15,6 +17,11 @@ export default function ProductDetail() {
   const { id } = useParams();
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [reviewFilters, setReviewFilters] = useState({
+    rating: "",
+    verified: "",
+    sortBy: "newest"
+  });
   const { addItem } = useCartStore();
 
   const { data: product, isLoading } = useQuery<Product>({
@@ -22,9 +29,24 @@ export default function ProductDetail() {
     enabled: !!id,
   });
 
+  // Build query params for filtering
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    if (id) params.set('productId', id);
+    if (reviewFilters.rating) params.set('rating', reviewFilters.rating);
+    if (reviewFilters.verified) params.set('verified', reviewFilters.verified);
+    if (reviewFilters.sortBy) params.set('sortBy', reviewFilters.sortBy);
+    return params.toString();
+  };
+
   const { data: reviews = [] } = useQuery<Review[]>({
-    queryKey: ["/api/reviews"],
-    select: (data) => data.filter(review => review.productId === id),
+    queryKey: [`/api/reviews?${buildQueryParams()}`],
+    enabled: !!id,
+  });
+
+  // Get review stats for this product
+  const { data: reviewStats } = useQuery<{ averageRating: number; totalReviews: number; ratingDistribution: Record<string, number> }>({
+    queryKey: [`/api/products/${id}/review-stats`],
     enabled: !!id,
   });
 
@@ -300,18 +322,131 @@ export default function ProductDetail() {
         </div>
 
         {/* Reviews Section */}
-        {reviews.length > 0 && (
-          <div className="mt-16">
-            <h2 className="text-2xl font-bold text-foreground mb-8" data-testid="text-reviews-title">
+        <div className="mt-16">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-2xl font-bold text-foreground" data-testid="text-reviews-title">
               Reseñas de clientes ({reviews.length})
             </h2>
+            {reviewStats && (
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-1">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <Star
+                      key={i}
+                      className={`w-4 h-4 ${
+                        i < Math.round(reviewStats.averageRating || 0) ? "text-yellow-400 fill-current" : "text-gray-300"
+                      }`}
+                    />
+                  ))}
+                  <span className="ml-2 font-medium" data-testid="text-average-rating">
+                    {reviewStats.averageRating?.toFixed(1) || "0.0"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Filter Controls */}
+          <Card className="mb-8">
+            <CardContent className="p-6">
+              <div className="flex items-center space-x-4 mb-4">
+                <Filter className="w-5 h-5 text-muted-foreground" />
+                <span className="font-medium">Filtrar reseñas</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Rating Filter */}
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Calificación
+                  </label>
+                  <Select
+                    value={reviewFilters.rating}
+                    onValueChange={(value) => setReviewFilters(prev => ({ ...prev, rating: value }))}
+                  >
+                    <SelectTrigger data-testid="select-rating-filter">
+                      <SelectValue placeholder="Todas las calificaciones" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Todas las calificaciones</SelectItem>
+                      <SelectItem value="5">5 estrellas</SelectItem>
+                      <SelectItem value="4">4 estrellas</SelectItem>
+                      <SelectItem value="3">3 estrellas</SelectItem>
+                      <SelectItem value="2">2 estrellas</SelectItem>
+                      <SelectItem value="1">1 estrella</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Verified Filter */}
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Verificación
+                  </label>
+                  <Select
+                    value={reviewFilters.verified}
+                    onValueChange={(value) => setReviewFilters(prev => ({ ...prev, verified: value }))}
+                  >
+                    <SelectTrigger data-testid="select-verified-filter">
+                      <SelectValue placeholder="Todas las reseñas" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Todas las reseñas</SelectItem>
+                      <SelectItem value="true">Solo verificadas</SelectItem>
+                      <SelectItem value="false">No verificadas</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Sort Filter */}
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                    Ordenar por
+                  </label>
+                  <Select
+                    value={reviewFilters.sortBy}
+                    onValueChange={(value) => setReviewFilters(prev => ({ ...prev, sortBy: value }))}
+                  >
+                    <SelectTrigger data-testid="select-sort-filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="newest">Más recientes</SelectItem>
+                      <SelectItem value="oldest">Más antiguas</SelectItem>
+                      <SelectItem value="helpful">Más útiles</SelectItem>
+                      <SelectItem value="rating-high">Calificación alta</SelectItem>
+                      <SelectItem value="rating-low">Calificación baja</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Reviews Grid */}
+          {reviews.length > 0 ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {reviews.map((review) => (
                 <ReviewCard key={review.id} review={review} />
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <div className="space-y-4">
+                  <div className="w-16 h-16 mx-auto bg-muted rounded-full flex items-center justify-center">
+                    <Star className="w-8 h-8 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-foreground mb-2">No hay reseñas</h3>
+                    <p className="text-muted-foreground">
+                      No se encontraron reseñas con los filtros seleccionados.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

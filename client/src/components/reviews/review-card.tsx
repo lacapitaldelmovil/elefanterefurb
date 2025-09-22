@@ -28,11 +28,7 @@ export default function ReviewCard({ review, showVoting = true }: ReviewCardProp
   // Vote mutation
   const voteMutation = useMutation({
     mutationFn: async (isHelpful: boolean) => {
-      return apiRequest(`/api/reviews/${review.id}/vote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isHelpful }),
-      });
+      return apiRequest("POST", `/api/reviews/${review.id}/vote`, { isHelpful });
     },
     onSuccess: () => {
       // Invalidate user vote query to refresh
