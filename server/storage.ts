@@ -116,6 +116,10 @@ export class DatabaseStorage implements IStorage {
     search?: string;
     storage?: string;
     color?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    sortBy?: string;
+    sortOrder?: string;
   }): Promise<Product[]> {
     const conditions: any[] = [eq(products.inStock, true)];
     
@@ -144,6 +148,7 @@ export class DatabaseStorage implements IStorage {
         )
       );
     }
+    // Handle price filtering - either legacy priceRange or new minPrice/maxPrice
     if (filters?.priceRange) {
       const priceRanges = {
         low: [0, 400],
@@ -152,13 +157,52 @@ export class DatabaseStorage implements IStorage {
       };
       const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
       if (range) {
-        // Cast price to numeric for proper comparison
         conditions.push(gte(sql`CAST(${products.price} AS DECIMAL)`, range[0]));
         conditions.push(lt(sql`CAST(${products.price} AS DECIMAL)`, range[1]));
       }
+    } else {
+      // New dynamic price range filtering
+      if (filters?.minPrice !== undefined) {
+        conditions.push(gte(sql`CAST(${products.price} AS DECIMAL)`, filters.minPrice));
+      }
+      if (filters?.maxPrice !== undefined) {
+        conditions.push(lte(sql`CAST(${products.price} AS DECIMAL)`, filters.maxPrice));
+      }
     }
     
-    const result = await db.select().from(products).where(and(...conditions));
+    let query = db.select().from(products).where(and(...conditions));
+    
+    // Add sorting
+    if (filters?.sortBy) {
+      switch (filters.sortBy) {
+        case 'price-asc':
+          query = query.orderBy(asc(sql`CAST(${products.price} AS DECIMAL)`));
+          break;
+        case 'price-desc':
+          query = query.orderBy(desc(sql`CAST(${products.price} AS DECIMAL)`));
+          break;
+        case 'name':
+          query = query.orderBy(asc(products.name));
+          break;
+        case 'condition':
+          // Order by condition A, B, C (best to worst)
+          query = query.orderBy(asc(products.condition));
+          break;
+        case 'battery':
+          query = query.orderBy(desc(products.batteryHealth));
+          break;
+        case 'relevance':
+        default:
+          // Default relevance order - by creation date or no specific order
+          query = query.orderBy(desc(products.createdAt));
+          break;
+      }
+    } else {
+      // Default order when no sorting specified
+      query = query.orderBy(desc(products.createdAt));
+    }
+    
+    const result = await query;
     return result;
   }
 

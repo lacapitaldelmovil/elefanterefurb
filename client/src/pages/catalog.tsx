@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Filter, Search, X } from "lucide-react";
+import { Filter, Search, X, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import ProductCard from "@/components/product/product-card";
+import { MobileFilters } from "@/components/catalog/mobile-filters";
+import { PriceRangeFilter } from "@/components/catalog/price-range-filter";
 import { Product } from "@shared/schema";
 
 export default function Catalog() {
@@ -22,6 +24,10 @@ export default function Catalog() {
     storage: searchParams.get('storage') || '',
     color: searchParams.get('color') || '',
     priceRange: searchParams.get('priceRange') || '',
+    minPrice: parseInt(searchParams.get('minPrice') || '100'),
+    maxPrice: parseInt(searchParams.get('maxPrice') || '1000'),
+    sortBy: searchParams.get('sortBy') || '',
+    sortOrder: searchParams.get('sortOrder') || 'asc',
   });
 
   const [searchInput, setSearchInput] = useState(filters.search);
@@ -48,7 +54,7 @@ export default function Catalog() {
     queryKey: [apiUrl],
   });
 
-  const updateFilter = (key: string, value: string) => {
+  const updateFilter = (key: string, value: string | number) => {
     // Convert "all" back to empty string for filtering
     const filterValue = value === "all" ? "" : value;
     const newFilters = { ...filters, [key]: filterValue };
@@ -57,7 +63,7 @@ export default function Catalog() {
     // Update URL
     const params = new URLSearchParams();
     Object.entries(newFilters).forEach(([k, v]) => {
-      if (v) params.set(k, v);
+      if (v && v !== '') params.set(k, String(v));
     });
     navigate(`/catalog${params.toString() ? '?' + params.toString() : ''}`);
   };
@@ -71,13 +77,19 @@ export default function Catalog() {
       storage: '',
       color: '',
       priceRange: '',
+      minPrice: 100,
+      maxPrice: 1000,
+      sortBy: '',
+      sortOrder: 'asc',
     };
     setFilters(newFilters);
     setSearchInput('');
     navigate('/catalog');
   };
 
-  const activeFiltersCount = Object.values(filters).filter(Boolean).length;
+  const activeFiltersCount = Object.entries(filters)
+    .filter(([key, value]) => value && value !== '' && key !== 'sortBy' && key !== 'sortOrder' && !(key === 'minPrice' && value === 100) && !(key === 'maxPrice' && value === 1000))
+    .length;
 
   const removeFilter = (key: string) => {
     updateFilter(key, '');
@@ -96,8 +108,19 @@ export default function Catalog() {
           </p>
         </div>
 
-        {/* Search Bar */}
-        <div className="mb-8">
+        {/* Mobile Filters */}
+        <MobileFilters
+          filters={filters}
+          onFilterChange={updateFilter}
+          onClearFilters={clearFilters}
+          activeFiltersCount={activeFiltersCount}
+          productsCount={products.length}
+          searchInput={searchInput}
+          onSearchInputChange={(value: string) => setSearchInput(value)}
+        />
+
+        {/* Desktop Search Bar */}
+        <div className="hidden lg:block mb-8">
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input
@@ -105,14 +128,14 @@ export default function Catalog() {
               placeholder="Buscar por modelo, nombre o características..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-10 pr-4"
-              data-testid="input-search"
+              className="pl-10 pr-4 py-3 w-full"
+              data-testid="input-search-desktop"
             />
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="mb-8">
+        {/* Desktop Filters */}
+        <div className="hidden lg:block mb-8">
           <div className="flex items-center gap-4 mb-4">
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-muted-foreground" />
@@ -134,6 +157,24 @@ export default function Catalog() {
                 Limpiar todo
               </Button>
             )}
+            
+            {/* Sorting - Desktop */}
+            <div className="ml-auto flex items-center gap-2">
+              <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
+              <Select value={filters.sortBy || "relevance"} onValueChange={(value) => updateFilter('sortBy', value)}>
+                <SelectTrigger className="w-48" data-testid="select-desktop-sort">
+                  <SelectValue placeholder="Ordenar por" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="relevance">Relevancia</SelectItem>
+                  <SelectItem value="price-asc">Precio: Menor a Mayor</SelectItem>
+                  <SelectItem value="price-desc">Precio: Mayor a Menor</SelectItem>
+                  <SelectItem value="name">Nombre A-Z</SelectItem>
+                  <SelectItem value="condition">Mejor Condición</SelectItem>
+                  <SelectItem value="battery">Mejor Batería</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -215,6 +256,16 @@ export default function Catalog() {
                 <SelectItem value="parents">Para padres</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Price Range Filter - Desktop */}
+          <div className="mt-6">
+            <PriceRangeFilter
+              minPrice={filters.minPrice || 100}
+              maxPrice={filters.maxPrice || 1000}
+              onPriceChange={handlePriceRangeChange}
+              disabled={isLoading}
+            />
           </div>
         </div>
 

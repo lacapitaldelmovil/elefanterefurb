@@ -73,7 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Products routes
   app.get("/api/products", async (req, res) => {
     try {
-      const { model, condition, category, priceRange, search, storage: storageParam, color } = req.query;
+      const { model, condition, category, priceRange, search, storage: storageParam, color, minPrice, maxPrice, sortBy, sortOrder } = req.query;
       const filters = {
         model: model as string,
         condition: condition as string,
@@ -82,6 +82,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         search: search as string,
         storage: storageParam as string,
         color: color as string,
+        minPrice: minPrice ? parseInt(minPrice as string) : undefined,
+        maxPrice: maxPrice ? parseInt(maxPrice as string) : undefined,
+        sortBy: sortBy as string,
+        sortOrder: sortOrder as string,
       };
       
       // Remove undefined values
