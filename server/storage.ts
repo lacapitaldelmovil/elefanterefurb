@@ -105,7 +105,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   private getCacheKey(method: string, params: any): string {
-    return `${method}:${JSON.stringify(params)}`;
+    // Optimize cache key generation - avoid expensive JSON.stringify for large objects
+    if (!params) return method;
+    
+    // Create deterministic key from simple params
+    const keyParts = [method];
+    if (typeof params === 'object') {
+      const sortedKeys = Object.keys(params).sort();
+      for (const key of sortedKeys) {
+        if (params[key] !== undefined) {
+          keyParts.push(`${key}:${params[key]}`);
+        }
+      }
+    } else {
+      keyParts.push(String(params));
+    }
+    
+    return keyParts.join('|');
   }
 
   private getFromCache<T>(key: string): T | null {
