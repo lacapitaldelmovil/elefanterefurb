@@ -96,6 +96,7 @@ const PostgresSessionStore = connectPg(session);
 export class DatabaseStorage implements IStorage {
   sessionStore: session.Store;
   private cache = new Map<string, { data: any; timestamp: number; ttl: number }>();
+  private readonly MAX_CACHE_SIZE = 1000; // Memory cap to prevent memory issues
 
   constructor() {
     this.sessionStore = new PostgresSessionStore({ 
@@ -136,6 +137,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   private setCache(key: string, data: any, ttlMs = 30000): void {
+    // Enforce memory cap - remove oldest entries if cache is full
+    if (this.cache.size >= this.MAX_CACHE_SIZE) {
+      const oldestKeys = Array.from(this.cache.entries())
+        .sort(([,a], [,b]) => a.timestamp - b.timestamp)
+        .slice(0, 100) // Remove oldest 100 entries
+        .map(([key]) => key);
+      
+      oldestKeys.forEach(key => this.cache.delete(key));
+      console.log(`[CACHE] Evicted ${oldestKeys.length} old entries (size: ${this.cache.size})`);
+    }
+    
     this.cache.set(key, { data, timestamp: Date.now(), ttl: ttlMs });
   }
 
@@ -274,6 +286,11 @@ export class DatabaseStorage implements IStorage {
     const queryTime = Date.now() - startTime;
     
     console.log(`[PERF] getProducts: ${queryTime}ms CACHE MISS (${result.length} rows)`);
+    
+    // Regression alert for slow queries
+    if (queryTime > 500) {
+      console.warn(`[ALERT] Slow query detected - getProducts: ${queryTime}ms (threshold: 500ms)`);
+    }
     
     this.setCache(cacheKey, result);
     return result;
@@ -425,6 +442,11 @@ export class DatabaseStorage implements IStorage {
     
     console.log(`[PERF] getReviews: ${queryTime}ms CACHE MISS (${result.data.length} rows, ${result.total} total)`);
     
+    // Regression alert for slow queries
+    if (queryTime > 500) {
+      console.warn(`[ALERT] Slow query detected - getReviews: ${queryTime}ms (threshold: 500ms)`);
+    }
+    
     this.setCache(cacheKey, result);
     return result;
   }
@@ -468,6 +490,9 @@ export class DatabaseStorage implements IStorage {
         totalVotes: totalCount
       })
       .where(eq(reviews.id, reviewId));
+    
+    // Invalidate reviews cache since helpful counts changed
+    this.invalidateCache('getReviews');
   }
 
   async getUserVoteOnReview(userId: string, reviewId: string): Promise<{ isHelpful: boolean } | null> {
