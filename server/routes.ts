@@ -616,21 +616,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Reviews routes
   app.get("/api/reviews", async (req, res) => {
     try {
-      const { productId, rating, verified, sortBy } = req.query;
+      const { productId, rating, verified, sortBy, page, pageSize } = req.query;
       
       const filters = {
         rating: rating ? parseInt(rating as string) : undefined,
         verified: verified === 'true' ? true : verified === 'false' ? false : undefined,
         sortBy: sortBy as 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low' | undefined,
+        page: page ? parseInt(page as string) : 1,
+        pageSize: pageSize ? parseInt(pageSize as string) : 10,
       };
       
-      // Remove undefined values
+      // Remove undefined values (but keep page and pageSize defaults)
       const cleanFilters = Object.fromEntries(
-        Object.entries(filters).filter(([_, v]) => v !== undefined)
+        Object.entries(filters).filter(([key, v]) => v !== undefined || key === 'page' || key === 'pageSize')
       );
       
-      const reviews = await storage.getReviews(productId as string, cleanFilters);
-      res.json(reviews);
+      const result = await storage.getReviews(productId as string, cleanFilters);
+      
+      // Backward compatibility: return array format if no pagination requested
+      if (!req.query.page && !req.query.pageSize) {
+        res.json(result.data);
+      } else {
+        res.json(result);
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch reviews" });
     }

@@ -51,7 +51,9 @@ export interface IStorage {
     rating?: number;
     verified?: boolean;
     sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
-  }): Promise<Review[]>;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: Review[]; total: number }>;
   createReview(review: InsertReview): Promise<Review>;
   
   // Review votes
@@ -93,12 +95,40 @@ const PostgresSessionStore = connectPg(session);
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.Store;
+  private cache = new Map<string, { data: any; timestamp: number; ttl: number }>();
 
   constructor() {
     this.sessionStore = new PostgresSessionStore({ 
       pool, 
       createTableIfMissing: true 
     });
+  }
+
+  private getCacheKey(method: string, params: any): string {
+    return `${method}:${JSON.stringify(params)}`;
+  }
+
+  private getFromCache<T>(key: string): T | null {
+    const cached = this.cache.get(key);
+    if (cached && Date.now() - cached.timestamp < cached.ttl) {
+      return cached.data;
+    }
+    if (cached) {
+      this.cache.delete(key); // Expired
+    }
+    return null;
+  }
+
+  private setCache(key: string, data: any, ttlMs = 30000): void {
+    this.cache.set(key, { data, timestamp: Date.now(), ttl: ttlMs });
+  }
+
+  private invalidateCache(pattern: string): void {
+    const keysToDelete = Array.from(this.cache.keys()).filter(key => key.includes(pattern));
+    keysToDelete.forEach(key => this.cache.delete(key));
+    if (keysToDelete.length > 0) {
+      console.log(`[CACHE] Invalidated ${keysToDelete.length} entries matching: ${pattern}`);
+    }
   }
 
   // Users
@@ -136,6 +166,14 @@ export class DatabaseStorage implements IStorage {
     sortBy?: string;
     sortOrder?: string;
   }): Promise<Product[]> {
+    const cacheKey = this.getCacheKey('getProducts', filters);
+    const cached = this.getFromCache<Product[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getProducts: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+    
     const conditions: any[] = [eq(products.inStock, true)];
     
     if (filters?.model) {
@@ -172,52 +210,56 @@ export class DatabaseStorage implements IStorage {
       };
       const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
       if (range) {
-        conditions.push(gte(sql`CAST(${products.price} AS DECIMAL)`, range[0]));
-        conditions.push(lt(sql`CAST(${products.price} AS DECIMAL)`, range[1]));
+        conditions.push(gte(products.price, String(range[0])));
+        conditions.push(lt(products.price, String(range[1])));
       }
     } else {
       // New dynamic price range filtering
       if (filters?.minPrice !== undefined) {
-        conditions.push(gte(sql`CAST(${products.price} AS DECIMAL)`, filters.minPrice));
+        conditions.push(gte(products.price, String(filters.minPrice)));
       }
       if (filters?.maxPrice !== undefined) {
-        conditions.push(lte(sql`CAST(${products.price} AS DECIMAL)`, filters.maxPrice));
+        conditions.push(lte(products.price, String(filters.maxPrice)));
       }
     }
     
-    let query = db.select().from(products).where(and(...conditions));
-    
-    // Add sorting
+    // Build orderBy clause based on sorting
+    let orderByClause;
     if (filters?.sortBy) {
       switch (filters.sortBy) {
         case 'price-asc':
-          query = query.orderBy(asc(sql`CAST(${products.price} AS DECIMAL)`));
+          orderByClause = asc(products.price);
           break;
         case 'price-desc':
-          query = query.orderBy(desc(sql`CAST(${products.price} AS DECIMAL)`));
+          orderByClause = desc(products.price);
           break;
         case 'name':
-          query = query.orderBy(asc(products.name));
+          orderByClause = asc(products.name);
           break;
         case 'condition':
-          // Order by condition A, B, C (best to worst)
-          query = query.orderBy(asc(products.condition));
+          orderByClause = asc(products.condition);
           break;
         case 'battery':
-          query = query.orderBy(desc(products.batteryHealth));
+          orderByClause = desc(products.batteryHealth);
           break;
         case 'relevance':
         default:
-          // Default relevance order - by creation date or no specific order
-          query = query.orderBy(desc(products.createdAt));
+          orderByClause = desc(products.createdAt);
           break;
       }
     } else {
-      // Default order when no sorting specified
-      query = query.orderBy(desc(products.createdAt));
+      orderByClause = desc(products.createdAt);
     }
     
+    const query = db.select().from(products).where(and(...conditions)).orderBy(orderByClause);
+    
+    const startTime = Date.now();
     const result = await query;
+    const queryTime = Date.now() - startTime;
+    
+    console.log(`[PERF] getProducts: ${queryTime}ms CACHE MISS (${result.length} rows)`);
+    
+    this.setCache(cacheKey, result);
     return result;
   }
 
@@ -228,11 +270,13 @@ export class DatabaseStorage implements IStorage {
 
   async createProduct(insertProduct: InsertProduct): Promise<Product> {
     const [product] = await db.insert(products).values(insertProduct).returning();
+    this.invalidateCache('getProducts'); // Invalidate all product queries
     return product;
   }
 
   async updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined> {
     const [product] = await db.update(products).set(updates).where(eq(products.id, id)).returning();
+    this.invalidateCache('getProducts'); // Invalidate all product queries
     return product;
   }
 
@@ -289,8 +333,16 @@ export class DatabaseStorage implements IStorage {
     rating?: number;
     verified?: boolean;
     sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
-  }): Promise<Review[]> {
-    let query = db.select().from(reviews);
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: Review[]; total: number }> {
+    const cacheKey = this.getCacheKey('getReviews', { productId, ...filters });
+    const cached = this.getFromCache<{ data: Review[]; total: number }>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getReviews: CACHE HIT (${cached.data.length} rows, ${cached.total} total)`);
+      return cached;
+    }
     
     const whereConditions = [];
     
@@ -306,35 +358,64 @@ export class DatabaseStorage implements IStorage {
       whereConditions.push(eq(reviews.verified, filters.verified));
     }
     
-    if (whereConditions.length > 0) {
-      query = query.where(and(...whereConditions));
-    }
-    
-    // Apply sorting
+    // Build orderBy clause
+    let orderByClause;
     switch (filters?.sortBy) {
       case 'oldest':
-        query = query.orderBy(asc(reviews.createdAt));
+        orderByClause = asc(reviews.createdAt);
         break;
       case 'helpful':
-        query = query.orderBy(desc(reviews.helpfulVotes));
+        orderByClause = desc(reviews.helpfulVotes);
         break;
       case 'rating-high':
-        query = query.orderBy(desc(reviews.rating));
+        orderByClause = desc(reviews.rating);
         break;
       case 'rating-low':
-        query = query.orderBy(asc(reviews.rating));
+        orderByClause = asc(reviews.rating);
         break;
       case 'newest':
       default:
-        query = query.orderBy(desc(reviews.createdAt));
+        orderByClause = desc(reviews.createdAt);
         break;
     }
     
-    return query;
+    // Apply pagination
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 10;
+    const offset = (page - 1) * pageSize;
+    
+    // Build count query for total
+    const countQuery = whereConditions.length > 0
+      ? db.select({ count: sql<number>`count(*)` }).from(reviews).where(and(...whereConditions))
+      : db.select({ count: sql<number>`count(*)` }).from(reviews);
+    
+    // Build data query with pagination
+    const dataQuery = whereConditions.length > 0 
+      ? db.select().from(reviews).where(and(...whereConditions)).orderBy(orderByClause).limit(pageSize).offset(offset)
+      : db.select().from(reviews).orderBy(orderByClause).limit(pageSize).offset(offset);
+    
+    // Execute both queries in parallel with timing
+    const startTime = Date.now();
+    const [countResult, dataResult] = await Promise.all([
+      countQuery,
+      dataQuery
+    ]);
+    const queryTime = Date.now() - startTime;
+    
+    const result = {
+      data: dataResult,
+      total: Number(countResult[0].count)
+    };
+    
+    console.log(`[PERF] getReviews: ${queryTime}ms CACHE MISS (${result.data.length} rows, ${result.total} total)`);
+    
+    this.setCache(cacheKey, result);
+    return result;
   }
 
   async createReview(insertReview: InsertReview): Promise<Review> {
     const [review] = await db.insert(reviews).values(insertReview).returning();
+    this.invalidateCache('getReviews'); // Invalidate all review queries
     return review;
   }
 
@@ -429,7 +510,7 @@ export class DatabaseStorage implements IStorage {
   async removeFromWishlist(userId: string, productId: string): Promise<boolean> {
     const result = await db.delete(wishlist)
       .where(and(eq(wishlist.userId, userId), eq(wishlist.productId, productId)));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   async isInWishlist(userId: string, productId: string): Promise<boolean> {
@@ -461,7 +542,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProduct(id: string): Promise<boolean> {
     const result = await db.delete(products).where(eq(products.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   async getOrderStats(): Promise<{
@@ -628,7 +709,10 @@ export class MemStorage implements IStorage {
         rating: 5,
         comment: "Excelente servicio. Mi iPhone 13 llegó en perfectas condiciones, exactamente como se describía. El proceso de compra fue muy sencillo y la entrega rapidísima.",
         productId: "2",
+        userId: null,
         verified: true,
+        helpfulVotes: 0,
+        totalVotes: 0,
         createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
       },
       {
@@ -637,7 +721,10 @@ export class MemStorage implements IStorage {
         rating: 5,
         comment: "Vendí mi iPhone viejo y el proceso fue súper transparente. La valoración fue justa y el pago llegó al día siguiente. Muy recomendable.",
         productId: null,
+        userId: null,
         verified: true,
+        helpfulVotes: 0,
+        totalVotes: 0,
         createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
       },
       {
@@ -646,7 +733,10 @@ export class MemStorage implements IStorage {
         rating: 5,
         comment: "Perfecta relación calidad-precio. Compré un iPhone 12 Pro en grado A y está impecable. La garantía de 12 meses me da mucha tranquilidad.",
         productId: "3",
+        userId: null,
         verified: true,
+        helpfulVotes: 0,
+        totalVotes: 0,
         createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
       },
     ];
@@ -811,7 +901,9 @@ export class MemStorage implements IStorage {
     rating?: number;
     verified?: boolean;
     sortBy?: 'newest' | 'oldest' | 'helpful' | 'rating-high' | 'rating-low';
-  }): Promise<Review[]> {
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: Review[]; total: number }> {
     let reviews = Array.from(this.reviews.values());
     
     // Apply filters
@@ -847,7 +939,14 @@ export class MemStorage implements IStorage {
         break;
     }
     
-    return reviews;
+    // Apply pagination
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 10;
+    const offset = (page - 1) * pageSize;
+    const total = reviews.length;
+    const data = reviews.slice(offset, offset + pageSize);
+    
+    return { data, total };
   }
 
   async createReview(insertReview: InsertReview): Promise<Review> {
@@ -980,6 +1079,61 @@ export class MemStorage implements IStorage {
   async isInWishlist(userId: string, productId: string): Promise<boolean> {
     const items = Array.from(this.wishlist.values());
     return items.some(item => item.userId === userId && item.productId === productId);
+  }
+
+  // Admin functions
+  async getUserById(id: string): Promise<User | undefined> {
+    // MemStorage doesn't have users - return undefined
+    return undefined;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    // MemStorage doesn't have users - return empty array
+    return [];
+  }
+
+  async getAllOrders(): Promise<Order[]> {
+    return Array.from(this.orders.values());
+  }
+
+  async getAllTradeIns(): Promise<TradeIn[]> {
+    return Array.from(this.tradeIns.values());
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    return this.products.delete(id);
+  }
+
+  async getOrderStats(): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    pendingOrders: number;
+    completedOrders: number;
+  }> {
+    const allOrders = Array.from(this.orders.values());
+    
+    const totalOrders = allOrders.length;
+    const totalRevenue = allOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    const pendingOrders = allOrders.filter(order => order.status === 'pending').length;
+    const completedOrders = allOrders.filter(order => order.status === 'delivered').length;
+
+    return {
+      totalOrders,
+      totalRevenue: Math.round(totalRevenue * 100) / 100,
+      pendingOrders,
+      completedOrders,
+    };
+  }
+
+  async getUserStats(): Promise<{
+    totalUsers: number;
+    newUsersThisMonth: number;
+  }> {
+    // MemStorage doesn't have users
+    return {
+      totalUsers: 0,
+      newUsersThisMonth: 0,
+    };
   }
 }
 
