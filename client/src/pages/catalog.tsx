@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Filter } from "lucide-react";
+import { Filter, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import ProductCard from "@/components/product/product-card";
 import { Product } from "@shared/schema";
 
@@ -13,11 +15,27 @@ export default function Catalog() {
   const searchParams = new URLSearchParams(location.split('?')[1] || '');
   
   const [filters, setFilters] = useState({
+    search: searchParams.get('search') || '',
     model: searchParams.get('model') || '',
     condition: searchParams.get('condition') || '',
     category: searchParams.get('category') || '',
+    storage: searchParams.get('storage') || '',
+    color: searchParams.get('color') || '',
     priceRange: searchParams.get('priceRange') || '',
   });
+
+  const [searchInput, setSearchInput] = useState(filters.search);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== filters.search) {
+        updateFilter('search', searchInput);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Construct query string from filters
   const queryString = new URLSearchParams();
@@ -45,32 +63,83 @@ export default function Catalog() {
   };
 
   const clearFilters = () => {
-    setFilters({
+    const newFilters = {
+      search: '',
       model: '',
       condition: '',
       category: '',
+      storage: '',
+      color: '',
       priceRange: '',
-    });
+    };
+    setFilters(newFilters);
+    setSearchInput('');
     navigate('/catalog');
+  };
+
+  const activeFiltersCount = Object.values(filters).filter(Boolean).length;
+
+  const removeFilter = (key: string) => {
+    updateFilter(key, '');
   };
 
   return (
     <div className="min-h-screen bg-muted">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-4" data-testid="text-catalog-title">
-              Catálogo de iPhones
-            </h1>
-            <p className="text-lg text-muted-foreground">
-              Todos los modelos disponibles con diferentes condiciones
-            </p>
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-foreground mb-4" data-testid="text-catalog-title">
+            Catálogo de iPhones
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Todos los modelos disponibles con diferentes condiciones
+          </p>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mb-8">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <Input
+              type="text"
+              placeholder="Buscar por modelo, nombre o características..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="pl-10 pr-4"
+              data-testid="input-search"
+            />
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="mb-8">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-medium text-muted-foreground">Filtros</span>
+              {activeFiltersCount > 0 && (
+                <Badge variant="secondary" className="text-xs">
+                  {activeFiltersCount}
+                </Badge>
+              )}
+            </div>
+            {activeFiltersCount > 0 && (
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={clearFilters}
+                data-testid="button-clear-all-filters"
+                className="text-xs"
+              >
+                Limpiar todo
+              </Button>
+            )}
           </div>
           
-          <div className="flex flex-col sm:flex-row gap-4 mt-6 lg:mt-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <Select value={filters.model || "all"} onValueChange={(value) => updateFilter('model', value)}>
-              <SelectTrigger className="w-full sm:w-48" data-testid="select-model-filter">
-                <SelectValue placeholder="Todos los modelos" />
+              <SelectTrigger data-testid="select-model-filter">
+                <SelectValue placeholder="Modelo" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos los modelos</SelectItem>
@@ -81,41 +150,171 @@ export default function Catalog() {
               </SelectContent>
             </Select>
 
-            <Select value={filters.condition || "all"} onValueChange={(value) => updateFilter('condition', value)}>
-              <SelectTrigger className="w-full sm:w-48" data-testid="select-condition-filter">
-                <SelectValue placeholder="Todas las condiciones" />
+            <Select value={filters.storage || "all"} onValueChange={(value) => updateFilter('storage', value)}>
+              <SelectTrigger data-testid="select-storage-filter">
+                <SelectValue placeholder="Almacenamiento" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas las condiciones</SelectItem>
-                <SelectItem value="A">Grado A - Como nuevo</SelectItem>
-                <SelectItem value="B">Grado B - Muy bueno</SelectItem>
-                <SelectItem value="C">Grado C - Bueno</SelectItem>
+                <SelectItem value="all">Cualquier capacidad</SelectItem>
+                <SelectItem value="64GB">64GB</SelectItem>
+                <SelectItem value="128GB">128GB</SelectItem>
+                <SelectItem value="256GB">256GB</SelectItem>
+                <SelectItem value="512GB">512GB</SelectItem>
+                <SelectItem value="1TB">1TB</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.color || "all"} onValueChange={(value) => updateFilter('color', value)}>
+              <SelectTrigger data-testid="select-color-filter">
+                <SelectValue placeholder="Color" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los colores</SelectItem>
+                <SelectItem value="Negro">Negro</SelectItem>
+                <SelectItem value="Blanco">Blanco</SelectItem>
+                <SelectItem value="Azul">Azul</SelectItem>
+                <SelectItem value="Rosa">Rosa</SelectItem>
+                <SelectItem value="Morado">Morado</SelectItem>
+                <SelectItem value="Rojo">Rojo</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.condition || "all"} onValueChange={(value) => updateFilter('condition', value)}>
+              <SelectTrigger data-testid="select-condition-filter">
+                <SelectValue placeholder="Condición" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                <SelectItem value="A">Grado A</SelectItem>
+                <SelectItem value="B">Grado B</SelectItem>
+                <SelectItem value="C">Grado C</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={filters.priceRange || "all"} onValueChange={(value) => updateFilter('priceRange', value)}>
-              <SelectTrigger className="w-full sm:w-48" data-testid="select-price-filter">
+              <SelectTrigger data-testid="select-price-filter">
                 <SelectValue placeholder="Precio" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Precio</SelectItem>
+                <SelectItem value="all">Cualquier precio</SelectItem>
                 <SelectItem value="low">€200 - €400</SelectItem>
                 <SelectItem value="mid">€400 - €600</SelectItem>
                 <SelectItem value="high">€600+</SelectItem>
               </SelectContent>
             </Select>
 
-            {(filters.model || filters.condition || filters.category || filters.priceRange) && (
-              <Button 
-                variant="outline" 
-                onClick={clearFilters}
-                data-testid="button-clear-filters"
-              >
-                Limpiar filtros
-              </Button>
-            )}
+            <Select value={filters.category || "all"} onValueChange={(value) => updateFilter('category', value)}>
+              <SelectTrigger data-testid="select-category-filter">
+                <SelectValue placeholder="Categoría" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                <SelectItem value="budget">Económicos</SelectItem>
+                <SelectItem value="cameras">Cámaras</SelectItem>
+                <SelectItem value="storage">Almacenamiento</SelectItem>
+                <SelectItem value="parents">Para padres</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
+
+        {/* Active Filters Tags */}
+        {activeFiltersCount > 0 && (
+          <div className="mb-6">
+            <div className="flex flex-wrap gap-2">
+              {filters.search && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  <Search className="w-3 h-3" />
+                  "{filters.search}"
+                  <button
+                    onClick={() => removeFilter('search')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-search-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.model && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  {filters.model}
+                  <button
+                    onClick={() => removeFilter('model')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-model-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.storage && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  {filters.storage}
+                  <button
+                    onClick={() => removeFilter('storage')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-storage-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.color && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  {filters.color}
+                  <button
+                    onClick={() => removeFilter('color')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-color-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.condition && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  Grado {filters.condition}
+                  <button
+                    onClick={() => removeFilter('condition')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-condition-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.priceRange && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  {filters.priceRange === 'low' && '€200-€400'}
+                  {filters.priceRange === 'mid' && '€400-€600'}
+                  {filters.priceRange === 'high' && '€600+'}
+                  <button
+                    onClick={() => removeFilter('priceRange')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-price-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filters.category && (
+                <Badge variant="outline" className="flex items-center gap-1">
+                  {filters.category === 'budget' && 'Económicos'}
+                  {filters.category === 'cameras' && 'Cámaras'}
+                  {filters.category === 'storage' && 'Almacenamiento'}
+                  {filters.category === 'parents' && 'Para padres'}
+                  <button
+                    onClick={() => removeFilter('category')}
+                    className="ml-1 hover:bg-muted rounded-sm"
+                    data-testid="remove-category-filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Results count */}
         <div className="mb-6">

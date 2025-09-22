@@ -2,7 +2,7 @@ import { type User, type InsertUser, type Product, type InsertProduct, type Trad
 import { users, products, tradeIns, orders, reviews } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, like, gte, lt } from "drizzle-orm";
+import { eq, and, like, gte, lt, or, ilike, sql } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -19,7 +19,15 @@ export interface IStorage {
   sessionStore: session.Store;
 
   // Products
-  getProducts(filters?: { model?: string; condition?: string; category?: string; priceRange?: string }): Promise<Product[]>;
+  getProducts(filters?: { 
+    model?: string; 
+    condition?: string; 
+    category?: string; 
+    priceRange?: string;
+    search?: string;
+    storage?: string;
+    color?: string;
+  }): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product | undefined>;
@@ -77,9 +85,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Products
-  async getProducts(filters?: { model?: string; condition?: string; category?: string; priceRange?: string }): Promise<Product[]> {
-    let query = db.select().from(products).where(eq(products.inStock, true));
-    
+  async getProducts(filters?: { 
+    model?: string; 
+    condition?: string; 
+    category?: string; 
+    priceRange?: string;
+    search?: string;
+    storage?: string;
+    color?: string;
+  }): Promise<Product[]> {
     const conditions: any[] = [eq(products.inStock, true)];
     
     if (filters?.model) {
@@ -91,6 +105,22 @@ export class DatabaseStorage implements IStorage {
     if (filters?.category) {
       conditions.push(eq(products.category, filters.category));
     }
+    if (filters?.storage) {
+      conditions.push(eq(products.storage, filters.storage));
+    }
+    if (filters?.color) {
+      conditions.push(eq(products.color, filters.color));
+    }
+    if (filters?.search) {
+      // Search in name, model, and description (case insensitive)
+      conditions.push(
+        or(
+          ilike(products.name, `%${filters.search}%`),
+          ilike(products.model, `%${filters.search}%`),
+          ilike(products.description, `%${filters.search}%`)
+        )
+      );
+    }
     if (filters?.priceRange) {
       const priceRanges = {
         low: [0, 400],
@@ -99,8 +129,9 @@ export class DatabaseStorage implements IStorage {
       };
       const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
       if (range) {
-        conditions.push(gte(products.price, range[0].toString()));
-        conditions.push(lt(products.price, range[1].toString()));
+        // Cast price to numeric for proper comparison
+        conditions.push(gte(sql`CAST(${products.price} AS DECIMAL)`, range[0]));
+        conditions.push(lt(sql`CAST(${products.price} AS DECIMAL)`, range[1]));
       }
     }
     
