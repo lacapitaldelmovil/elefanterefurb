@@ -11,10 +11,17 @@ import ProductCard from "@/components/product/product-card";
 import { MobileFilters } from "@/components/catalog/mobile-filters";
 import { PriceRangeFilter } from "@/components/catalog/price-range-filter";
 import { Product } from "@shared/schema";
+import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 export default function Catalog() {
   const [location, navigate] = useLocation();
   const searchParams = new URLSearchParams(location.split('?')[1] || '');
+  
+  // SEO optimization for catalog page
+  useSEO(SEOTemplates.catalog({ 
+    search: searchParams.get('search') || undefined,
+    model: searchParams.get('model') || undefined 
+  }));
   
   const [filters, setFilters] = useState({
     search: searchParams.get('search') || '',
@@ -46,7 +53,7 @@ export default function Catalog() {
   // Construct query string from filters
   const queryString = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {
-    if (value) queryString.set(key, value);
+    if (value) queryString.set(key, String(value));
   });
   const apiUrl = `/api/products${queryString.toString() ? '?' + queryString.toString() : ''}`;
 

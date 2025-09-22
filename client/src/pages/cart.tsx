@@ -19,6 +19,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 const shippingSchema = z.object({
   email: z.string().email("Introduce un email válido"),
@@ -34,6 +35,9 @@ const shippingSchema = z.object({
 type ShippingFormData = z.infer<typeof shippingSchema>;
 
 export default function Cart() {
+  // SEO optimization for cart page
+  useSEO(SEOTemplates.cart());
+
   const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
   const [step, setStep] = useState<'cart' | 'shipping' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");

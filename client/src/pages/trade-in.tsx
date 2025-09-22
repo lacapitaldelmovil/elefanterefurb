@@ -2,8 +2,12 @@ import { Link } from "wouter";
 import ValuationForm from "@/components/trade-in/valuation-form";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, ArrowLeft } from "lucide-react";
+import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 export default function TradeIn() {
+  // SEO optimization for trade-in page
+  useSEO(SEOTemplates.tradeIn());
+
   const steps = [
     {
       number: 1,

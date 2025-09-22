@@ -6,8 +6,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import ProductCard from "@/components/product/product-card";
 import ReviewCard from "@/components/reviews/review-card";
 import { Product, Review } from "@shared/schema";
+import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 export default function Home() {
+  // SEO optimization for homepage
+  useSEO(SEOTemplates.home());
+
   const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
   });

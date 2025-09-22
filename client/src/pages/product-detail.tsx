@@ -1,7 +1,7 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { Product, Review } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
 import { cn } from "@/lib/utils";
+import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -28,6 +29,24 @@ export default function ProductDetail() {
     queryKey: ["/api/products", id],
     enabled: !!id,
   });
+
+  // Dynamic SEO configuration (computed safely)
+  const seoConfig = useMemo(() => {
+    if (product && !isLoading) {
+      return SEOTemplates.product({
+        name: product.name,
+        price: product.price,
+        condition: product.condition,
+        storage: product.storage,
+        description: product.description || `iPhone ${product.name} reacondicionado en estado ${product.condition}`
+      });
+    }
+    // Fallback to default SEO while loading
+    return SEOTemplates.home();
+  }, [product, isLoading]);
+
+  // Apply SEO at top level (React Hooks rule compliance)
+  useSEO(seoConfig);
 
   // Build query params for filtering
   const buildQueryParams = () => {
