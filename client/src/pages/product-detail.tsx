@@ -18,8 +18,8 @@ export default function ProductDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [reviewFilters, setReviewFilters] = useState({
-    rating: "",
-    verified: "",
+    rating: "all",
+    verified: "all",
     sortBy: "newest"
   });
   const { addItem } = useCartStore();
@@ -33,8 +33,8 @@ export default function ProductDetail() {
   const buildQueryParams = () => {
     const params = new URLSearchParams();
     if (id) params.set('productId', id);
-    if (reviewFilters.rating) params.set('rating', reviewFilters.rating);
-    if (reviewFilters.verified) params.set('verified', reviewFilters.verified);
+    if (reviewFilters.rating && reviewFilters.rating !== 'all') params.set('rating', reviewFilters.rating);
+    if (reviewFilters.verified && reviewFilters.verified !== 'all') params.set('verified', reviewFilters.verified);
     if (reviewFilters.sortBy) params.set('sortBy', reviewFilters.sortBy);
     return params.toString();
   };
@@ -250,7 +250,7 @@ export default function ProductDetail() {
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Descripción</h3>
                   <p className="text-muted-foreground" data-testid="text-description">
-                    {product.description}
+                    {String(product.description)}
                   </p>
                 </div>
               )}
@@ -367,7 +367,7 @@ export default function ProductDetail() {
                       <SelectValue placeholder="Todas las calificaciones" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Todas las calificaciones</SelectItem>
+                      <SelectItem value="all">Todas las calificaciones</SelectItem>
                       <SelectItem value="5">5 estrellas</SelectItem>
                       <SelectItem value="4">4 estrellas</SelectItem>
                       <SelectItem value="3">3 estrellas</SelectItem>
@@ -390,7 +390,7 @@ export default function ProductDetail() {
                       <SelectValue placeholder="Todas las reseñas" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Todas las reseñas</SelectItem>
+                      <SelectItem value="all">Todas las reseñas</SelectItem>
                       <SelectItem value="true">Solo verificadas</SelectItem>
                       <SelectItem value="false">No verificadas</SelectItem>
                     </SelectContent>
