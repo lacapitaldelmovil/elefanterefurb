@@ -87,6 +87,11 @@ export default function Catalog() {
     navigate('/catalog');
   };
 
+  const handlePriceRangeChange = (minPrice: number, maxPrice: number) => {
+    updateFilter('minPrice', minPrice);
+    updateFilter('maxPrice', maxPrice);
+  };
+
   const activeFiltersCount = Object.entries(filters)
     .filter(([key, value]) => value && value !== '' && key !== 'sortBy' && key !== 'sortOrder' && !(key === 'minPrice' && value === 100) && !(key === 'maxPrice' && value === 1000))
     .length;

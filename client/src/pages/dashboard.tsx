@@ -1,171 +1,461 @@
-import { useAuth } from "@/hooks/use-auth";
-import { useOrders } from "@/hooks/use-orders";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { User, Order, TradeIn, Wishlist } from "@shared/schema";
+import { UserIcon, ShoppingBag, Package, Heart, Settings, Mail, Phone, Calendar, Shield, Eye, Smartphone } from "lucide-react";
 import { Link } from "wouter";
-import { User, ShoppingBag, Smartphone, Settings, Package, Eye } from "lucide-react";
+
+// Profile edit form schema
+const profileFormSchema = z.object({
+  firstName: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
+  lastName: z.string().min(2, "El apellido debe tener al menos 2 caracteres"),
+  phone: z.string().optional(),
+  email: z.string().email("Introduce un email válido"),
+});
+
+type ProfileFormData = z.infer<typeof profileFormSchema>;
 
 export default function Dashboard() {
-  const { user } = useAuth();
-  const { data: orders = [], isLoading: ordersLoading } = useOrders();
+  const { toast } = useToast();
+
+  // Fetch user data
+  const { data: user, isLoading: userLoading } = useQuery<User>({
+    queryKey: ['/api/user'],
+  });
+
+  // Fetch user orders
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<Order[]>({
+    queryKey: ['/api/orders'],
+  });
+
+  // Fetch user trade-ins
+  const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery<TradeIn[]>({
+    queryKey: ['/api/trade-ins'],
+  });
+
+  // Fetch user wishlist
+  const { data: wishlist = [], isLoading: wishlistLoading } = useQuery<Wishlist[]>({
+    queryKey: ['/api/wishlist'],
+  });
+
+  // Profile update mutation
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: ProfileFormData) => {
+      return apiRequest('/api/user/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({
+        title: "Perfil actualizado",
+        description: "Tus datos han sido actualizados correctamente.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el perfil. Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Form setup
+  const form = useForm<ProfileFormData>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      firstName: user?.firstName || "",
+      lastName: user?.lastName || "",
+      phone: user?.phone || "",
+      email: user?.email || "",
+    },
+  });
+
+  // Update form when user data loads
+  if (user && !form.formState.isDirty) {
+    form.reset({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone || "",
+      email: user.email,
+    });
+  }
+
+  const onSubmit = (data: ProfileFormData) => {
+    updateProfileMutation.mutate(data);
+  };
+
+  if (userLoading) {
+    return (
+      <div className="min-h-screen bg-muted flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Cargando tu dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-muted flex items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <CardTitle>Acceso requerido</CardTitle>
+            <CardDescription>
+              Necesitas iniciar sesión para acceder a tu dashboard
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <Link href="/auth">
+                <Button className="w-full" data-testid="button-login">
+                  Iniciar Sesión
+                </Button>
+              </Link>
+              <Link href="/auth">
+                <Button variant="outline" className="w-full" data-testid="button-register">
+                  Registrarse
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-muted">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground" data-testid="text-dashboard-title">
-            Mi Cuenta
-          </h1>
-          <p className="text-muted-foreground mt-2" data-testid="text-welcome-message">
-            Bienvenido, {user?.firstName} {user?.lastName}
+          <div className="flex items-center gap-3 mb-4">
+            <UserIcon className="w-8 h-8 text-primary" />
+            <h1 className="text-3xl font-bold text-foreground" data-testid="text-dashboard-title">
+              Mi Dashboard
+            </h1>
+            {user.isAdmin && (
+              <Badge variant="secondary" className="ml-auto">
+                <Shield className="w-3 h-3 mr-1" />
+                Admin
+              </Badge>
+            )}
+          </div>
+          <p className="text-lg text-muted-foreground" data-testid="text-welcome-message">
+            Bienvenido/a de vuelta, {user.firstName}
           </p>
         </div>
 
-        {/* Dashboard Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Account Info Card */}
-          <Card data-testid="card-account-info">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="w-5 h-5" />
-                Información Personal
-              </CardTitle>
-              <CardDescription>
-                Gestiona tu información de cuenta
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div>
-                  <strong>Email:</strong> {user?.email}
-                </div>
-                <div>
-                  <strong>Nombre:</strong> {user?.firstName} {user?.lastName}
-                </div>
-                {user?.phone && (
-                  <div>
-                    <strong>Teléfono:</strong> {user.phone}
-                  </div>
-                )}
-              </div>
-              <Button variant="outline" size="sm" className="mt-4" data-testid="button-edit-profile">
-                <Settings className="w-4 h-4 mr-2" />
-                Editar Perfil
-              </Button>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Left Column - Profile & Settings */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Profile Information */}
+            <Card data-testid="card-profile-edit">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="w-5 h-5" />
+                  Información Personal
+                </CardTitle>
+                <CardDescription>
+                  Actualiza tu información de contacto y preferencias
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="firstName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Nombre</FormLabel>
+                            <FormControl>
+                              <Input 
+                                {...field} 
+                                data-testid="input-first-name"
+                                placeholder="Tu nombre"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Apellido</FormLabel>
+                            <FormControl>
+                              <Input 
+                                {...field} 
+                                data-testid="input-last-name"
+                                placeholder="Tu apellido"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input 
+                              {...field} 
+                              data-testid="input-email"
+                              type="email"
+                              placeholder="tu@email.com"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Teléfono (opcional)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              {...field} 
+                              data-testid="input-phone"
+                              type="tel"
+                              placeholder="+34 123 456 789"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button 
+                      type="submit" 
+                      disabled={updateProfileMutation.isPending}
+                      data-testid="button-update-profile"
+                    >
+                      {updateProfileMutation.isPending ? "Actualizando..." : "Actualizar Perfil"}
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
 
-          {/* Orders Card */}
-          <Card data-testid="card-orders">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShoppingBag className="w-5 h-5" />
-                Mis Pedidos
-              </CardTitle>
-              <CardDescription>
-                Revisa el estado de tus pedidos
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {ordersLoading ? (
-                <div className="space-y-3">
-                  <div className="h-4 bg-muted rounded animate-pulse" />
-                  <div className="h-4 bg-muted rounded animate-pulse w-2/3" />
-                </div>
-              ) : orders.length === 0 ? (
-                <>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    No tienes pedidos recientes
-                  </p>
-                  <Button asChild variant="outline" size="sm" data-testid="button-view-orders">
-                    <Link href="/catalog">
-                      Explorar Productos
-                    </Link>
-                  </Button>
-                </>
-              ) : (
+            {/* Account Information */}
+            <Card data-testid="card-account-info">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserIcon className="w-5 h-5" />
+                  Información de Cuenta
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
                 <div className="space-y-4">
-                  {orders.slice(0, 3).map((order) => (
-                    <div key={order.id} className="flex items-center justify-between p-3 border border-border rounded-lg" data-testid={`order-item-${order.id}`}>
-                      <div className="flex items-center gap-3">
-                        <Package className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">
-                            Pedido #{order.id.slice(-8).toUpperCase()}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(order.createdAt!).toLocaleDateString()}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}>
-                          {order.status === 'pending' && 'Pendiente'}
-                          {order.status === 'processing' && 'Procesando'}
-                          {order.status === 'shipped' && 'Enviado'}
-                          {order.status === 'delivered' && 'Entregado'}
-                          {order.status === 'cancelled' && 'Cancelado'}
-                        </Badge>
-                        <p className="text-sm font-medium mt-1">€{order.total}</p>
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                    <Mail className="w-4 h-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm font-medium">Email de cuenta</p>
+                      <p className="text-sm text-muted-foreground" data-testid="text-account-email">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  {user.phone && (
+                    <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                      <Phone className="w-4 h-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-sm font-medium">Teléfono</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-account-phone">
+                          {user.phone}
+                        </p>
                       </div>
                     </div>
-                  ))}
-                  {orders.length > 3 && (
-                    <Button asChild variant="outline" size="sm" className="w-full" data-testid="button-view-all-orders">
-                      <Link href="/orders">
-                        <Eye className="w-4 h-4 mr-2" />
-                        Ver todos los pedidos ({orders.length})
+                  )}
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                    <Calendar className="w-4 h-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm font-medium">Miembro desde</p>
+                      <p className="text-sm text-muted-foreground" data-testid="text-member-since">
+                        {new Date(user.createdAt).toLocaleDateString('es-ES', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Recent Orders */}
+            <Card data-testid="card-orders">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ShoppingBag className="w-5 h-5" />
+                  Pedidos Recientes
+                </CardTitle>
+                <CardDescription>
+                  Tus últimas compras y su estado
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {ordersLoading ? (
+                  <div className="space-y-3">
+                    <div className="h-4 bg-muted rounded animate-pulse" />
+                    <div className="h-4 bg-muted rounded animate-pulse w-2/3" />
+                  </div>
+                ) : orders.length === 0 ? (
+                  <>
+                    <p className="text-sm text-muted-foreground mb-4">
+                      No tienes pedidos recientes
+                    </p>
+                    <Button asChild variant="outline" size="sm" data-testid="button-browse-catalog">
+                      <Link href="/catalog">
+                        Explorar Productos
                       </Link>
                     </Button>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                  </>
+                ) : (
+                  <div className="space-y-4">
+                    {orders.slice(0, 3).map((order) => (
+                      <div key={order.id} className="flex items-center justify-between p-3 border border-border rounded-lg" data-testid={`order-item-${order.id}`}>
+                        <div className="flex items-center gap-3">
+                          <Package className="w-4 h-4 text-muted-foreground" />
+                          <div>
+                            <p className="text-sm font-medium">
+                              Pedido #{order.id.slice(-8).toUpperCase()}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(order.createdAt!).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}>
+                            {order.status === 'pending' && 'Pendiente'}
+                            {order.status === 'processing' && 'Procesando'}
+                            {order.status === 'shipped' && 'Enviado'}
+                            {order.status === 'delivered' && 'Entregado'}
+                            {order.status === 'cancelled' && 'Cancelado'}
+                          </Badge>
+                          <p className="text-sm font-medium mt-1">€{order.total}</p>
+                        </div>
+                      </div>
+                    ))}
+                    {orders.length > 3 && (
+                      <Button asChild variant="outline" size="sm" className="w-full" data-testid="button-view-all-orders">
+                        <Link href="/orders">
+                          <Eye className="w-4 h-4 mr-2" />
+                          Ver todos los pedidos ({orders.length})
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
 
-          {/* Trade-ins Card */}
-          <Card data-testid="card-trade-ins">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Smartphone className="w-5 h-5" />
-                Intercambios
-              </CardTitle>
-              <CardDescription>
-                Gestiona tus dispositivos de intercambio
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                No tienes intercambios activos
-              </p>
-              <Button asChild variant="outline" size="sm" data-testid="button-start-trade-in">
-                <Link href="/trade-in">
-                  Iniciar Intercambio
+          {/* Right Column - Quick Stats & Actions */}
+          <div className="space-y-6">
+            {/* Quick Stats */}
+            <Card data-testid="card-activity-summary">
+              <CardHeader>
+                <CardTitle>Resumen de Actividad</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Link href="/orders">
+                  <div className="flex items-center justify-between p-3 bg-muted rounded-lg hover:bg-muted/80 transition-colors cursor-pointer" data-testid="link-orders-summary">
+                    <div className="flex items-center gap-3">
+                      <ShoppingBag className="w-5 h-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Órdenes</p>
+                        <p className="text-sm text-muted-foreground">Ver historial</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" data-testid="badge-orders-count">
+                      {ordersLoading ? "..." : orders.length}
+                    </Badge>
+                  </div>
                 </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* Quick Actions */}
-        <div className="mt-12">
-          <h2 className="text-xl font-semibold mb-6">Acciones Rápidas</h2>
-          <div className="flex flex-wrap gap-4">
-            <Button asChild data-testid="button-browse-products">
-              <Link href="/catalog">
-                Explorar iPhones
-              </Link>
-            </Button>
-            <Button asChild variant="outline" data-testid="button-trade-in">
-              <Link href="/trade-in">
-                Intercambiar Dispositivo
-              </Link>
-            </Button>
-            <Button variant="outline" disabled data-testid="button-support">
-              Contactar Soporte
-            </Button>
+                <Link href="/trade-in">
+                  <div className="flex items-center justify-between p-3 bg-muted rounded-lg hover:bg-muted/80 transition-colors cursor-pointer" data-testid="link-tradein-summary">
+                    <div className="flex items-center gap-3">
+                      <Smartphone className="w-5 h-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Trade-ins</p>
+                        <p className="text-sm text-muted-foreground">Dispositivos enviados</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" data-testid="badge-tradein-count">
+                      {tradeInsLoading ? "..." : tradeIns.length}
+                    </Badge>
+                  </div>
+                </Link>
+
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg" data-testid="div-wishlist-summary">
+                  <div className="flex items-center gap-3">
+                    <Heart className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="font-medium">Lista de Deseos</p>
+                      <p className="text-sm text-muted-foreground">Productos guardados</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" data-testid="badge-wishlist-count">
+                    {wishlistLoading ? "..." : wishlist.length}
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Actions */}
+            <Card data-testid="card-quick-actions">
+              <CardHeader>
+                <CardTitle>Acciones Rápidas</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Link href="/catalog">
+                  <Button className="w-full justify-start" variant="outline" data-testid="button-browse-products">
+                    <ShoppingBag className="w-4 h-4 mr-2" />
+                    Explorar Productos
+                  </Button>
+                </Link>
+                <Link href="/trade-in">
+                  <Button className="w-full justify-start" variant="outline" data-testid="button-start-tradein">
+                    <Smartphone className="w-4 h-4 mr-2" />
+                    Nuevo Trade-in
+                  </Button>
+                </Link>
+                {user.isAdmin && (
+                  <Link href="/admin">
+                    <Button className="w-full justify-start" variant="outline" data-testid="button-admin-panel">
+                      <Shield className="w-4 h-4 mr-2" />
+                      Panel de Admin
+                    </Button>
+                  </Link>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>

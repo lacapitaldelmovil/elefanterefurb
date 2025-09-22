@@ -70,6 +70,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes - from javascript_auth_all_persistance integration
   setupAuth(app);
 
+  // User routes
+  app.get("/api/user", (req, res) => {
+    if (req.user) {
+      res.json(req.user);
+    } else {
+      res.status(401).json({ message: "Authentication required" });
+    }
+  });
+
+  app.patch("/api/user/profile", async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // CSRF Protection for profile updates
+    if (!validateOrigin(req, res)) {
+      return;
+    }
+
+    try {
+      const updateData = req.body;
+      
+      // Validate the update data
+      const allowedFields = ['firstName', 'lastName', 'phone', 'email'];
+      const filteredData: any = {};
+      
+      for (const [key, value] of Object.entries(updateData)) {
+        if (allowedFields.includes(key) && value !== undefined) {
+          filteredData[key] = value;
+        }
+      }
+
+      if (Object.keys(filteredData).length === 0) {
+        return res.status(400).json({ message: "No valid fields to update" });
+      }
+
+      // Check if email is already taken by another user
+      if (filteredData.email && filteredData.email !== req.user.email) {
+        const existingUser = await storage.getUserByEmail(filteredData.email);
+        if (existingUser && existingUser.id !== req.user.id) {
+          return res.status(400).json({ message: "Email already in use" });
+        }
+      }
+
+      const updatedUser = await storage.updateUser(req.user.id, filteredData);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json(updatedUser);
+    } catch (error) {
+      console.error('Error updating user profile:', error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // Products routes
   app.get("/api/products", async (req, res) => {
     try {
@@ -142,6 +199,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid trade-in data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create trade-in" });
+    }
+  });
+
+  // Get all trade-ins for current user
+  app.get("/api/trade-ins", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const tradeIns = await storage.getTradeInsByUser(req.user!.id);
+      res.json(tradeIns);
+    } catch (error) {
+      console.error("Error fetching user trade-ins:", error);
+      res.status(500).json({ message: "Failed to fetch trade-ins" });
     }
   });
 

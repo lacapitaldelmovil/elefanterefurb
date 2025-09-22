@@ -2,7 +2,7 @@ import { type User, type InsertUser, type Product, type InsertProduct, type Trad
 import { users, products, tradeIns, orders, reviews, wishlist } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, like, gte, lt, or, ilike, sql } from "drizzle-orm";
+import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -227,6 +227,10 @@ export class DatabaseStorage implements IStorage {
     return tradeIn;
   }
 
+  async getTradeInsByUser(userId: string): Promise<TradeIn[]> {
+    return await db.select().from(tradeIns).where(eq(tradeIns.userId, userId)).orderBy(desc(tradeIns.createdAt));
+  }
+
   async createTradeIn(insertTradeIn: InsertTradeIn): Promise<TradeIn> {
     const [tradeIn] = await db.insert(tradeIns).values(insertTradeIn).returning();
     return tradeIn;
@@ -239,10 +243,6 @@ export class DatabaseStorage implements IStorage {
 
   async getTradeInByEmail(email: string): Promise<TradeIn[]> {
     return db.select().from(tradeIns).where(eq(tradeIns.customerEmail, email));
-  }
-
-  async getTradeInsByUser(userId: string): Promise<TradeIn[]> {
-    return db.select().from(tradeIns).where(eq(tradeIns.userId, userId));
   }
 
   // Orders
