@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type Wishlist, type InsertWishlist } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, wishlist } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, or, ilike, sql } from "drizzle-orm";
@@ -49,6 +49,12 @@ export interface IStorage {
   // Reviews
   getReviews(productId?: string): Promise<Review[]>;
   createReview(review: InsertReview): Promise<Review>;
+
+  // Wishlist
+  getWishlistByUser(userId: string): Promise<Wishlist[]>;
+  addToWishlist(item: InsertWishlist): Promise<Wishlist>;
+  removeFromWishlist(userId: string, productId: string): Promise<boolean>;
+  isInWishlist(userId: string, productId: string): Promise<boolean>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -214,6 +220,29 @@ export class DatabaseStorage implements IStorage {
     const [review] = await db.insert(reviews).values(insertReview).returning();
     return review;
   }
+
+  // Wishlist
+  async getWishlistByUser(userId: string): Promise<Wishlist[]> {
+    return db.select().from(wishlist).where(eq(wishlist.userId, userId)).orderBy(wishlist.createdAt);
+  }
+
+  async addToWishlist(item: InsertWishlist): Promise<Wishlist> {
+    const [wishlistItem] = await db.insert(wishlist).values(item).returning();
+    return wishlistItem;
+  }
+
+  async removeFromWishlist(userId: string, productId: string): Promise<boolean> {
+    const result = await db.delete(wishlist)
+      .where(and(eq(wishlist.userId, userId), eq(wishlist.productId, productId)));
+    return result.rowCount > 0;
+  }
+
+  async isInWishlist(userId: string, productId: string): Promise<boolean> {
+    const [item] = await db.select()
+      .from(wishlist)
+      .where(and(eq(wishlist.userId, userId), eq(wishlist.productId, productId)));
+    return !!item;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -221,6 +250,7 @@ export class MemStorage implements IStorage {
   private tradeIns: Map<string, TradeIn> = new Map();
   private orders: Map<string, Order> = new Map();
   private reviews: Map<string, Review> = new Map();
+  private wishlist: Map<string, Wishlist> = new Map();
   sessionStore: session.Store;
 
   constructor() {
@@ -530,6 +560,42 @@ export class MemStorage implements IStorage {
     };
     this.reviews.set(id, review);
     return review;
+  }
+
+  // Wishlist
+  async getWishlistByUser(userId: string): Promise<Wishlist[]> {
+    const items = Array.from(this.wishlist.values());
+    return items
+      .filter(item => item.userId === userId)
+      .sort((a, b) => b.createdAt!.getTime() - a.createdAt!.getTime());
+  }
+
+  async addToWishlist(item: InsertWishlist): Promise<Wishlist> {
+    const id = randomUUID();
+    const wishlistItem: Wishlist = {
+      ...item,
+      id,
+      createdAt: new Date(),
+    };
+    this.wishlist.set(id, wishlistItem);
+    return wishlistItem;
+  }
+
+  async removeFromWishlist(userId: string, productId: string): Promise<boolean> {
+    const items = Array.from(this.wishlist.entries());
+    const itemToRemove = items.find(([_, item]) => 
+      item.userId === userId && item.productId === productId
+    );
+    if (itemToRemove) {
+      this.wishlist.delete(itemToRemove[0]);
+      return true;
+    }
+    return false;
+  }
+
+  async isInWishlist(userId: string, productId: string): Promise<boolean> {
+    const items = Array.from(this.wishlist.values());
+    return items.some(item => item.userId === userId && item.productId === productId);
   }
 }
 

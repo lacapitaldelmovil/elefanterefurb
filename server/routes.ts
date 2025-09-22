@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema } from "@shared/schema";
+import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth } from "./auth";
 
@@ -444,6 +444,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid review data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Wishlist routes
+  app.get("/api/wishlist", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const wishlistItems = await storage.getWishlistByUser(req.user!.id);
+      res.json(wishlistItems);
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      res.status(500).json({ message: "Failed to fetch wishlist" });
+    }
+  });
+
+  app.post("/api/wishlist", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      // Validate request body with Zod
+      const validatedData = insertWishlistSchema.parse({
+        userId: req.user!.id,
+        productId: req.body.productId,
+      });
+      
+      if (!validatedData.productId) {
+        return res.status(400).json({ message: "Product ID is required" });
+      }
+
+      // Check if product exists
+      const product = await storage.getProduct(validatedData.productId);
+      if (!product) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+
+      // Check if already in wishlist
+      const isAlreadyInWishlist = await storage.isInWishlist(req.user!.id, validatedData.productId);
+      if (isAlreadyInWishlist) {
+        return res.status(409).json({ message: "Product already in wishlist" });
+      }
+
+      const wishlistItem = await storage.addToWishlist(validatedData);
+
+      console.log(`User ${req.user!.id} added product ${validatedData.productId} to wishlist`);
+      res.status(201).json(wishlistItem);
+    } catch (error) {
+      console.error("Error adding to wishlist:", error);
+      res.status(500).json({ message: "Failed to add to wishlist" });
+    }
+  });
+
+  app.delete("/api/wishlist/:productId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { productId } = req.params;
+
+      const removed = await storage.removeFromWishlist(req.user!.id, productId);
+      
+      if (!removed) {
+        return res.status(404).json({ message: "Product not found in wishlist" });
+      }
+
+      console.log(`User ${req.user!.id} removed product ${productId} from wishlist`);
+      res.json({ message: "Product removed from wishlist" });
+    } catch (error) {
+      console.error("Error removing from wishlist:", error);
+      res.status(500).json({ message: "Failed to remove from wishlist" });
     }
   });
 

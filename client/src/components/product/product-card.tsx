@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/cart-store";
+import { WishlistButton } from "@/components/ui/wishlist-button";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 
@@ -68,18 +69,14 @@ export default function ProductCard({ product }: ProductCardProps) {
             </Badge>
           </div>
           <div className="absolute top-3 right-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="bg-card/80 hover:bg-card p-2 rounded-full"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              data-testid={`button-favorite-${product.id}`}
-            >
-              <Heart className="w-5 h-5 text-muted-foreground" />
-            </Button>
+            <div className="bg-card/80 hover:bg-card rounded-full backdrop-blur-sm">
+              <WishlistButton 
+                productId={product.id}
+                variant="ghost"
+                size="sm"
+                className="p-2 rounded-full"
+              />
+            </div>
           </div>
         </div>
         
