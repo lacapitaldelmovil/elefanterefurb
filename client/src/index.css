@@ -1,52 +1,68 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: hsl(0, 0%, 98%);
-  --foreground: hsl(240, 10%, 15%);
+  --background: hsl(0, 0%, 99%);
+  --foreground: hsl(240, 10%, 8%);
   --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(240, 10%, 15%);
+  --card-foreground: hsl(240, 10%, 12%);
   --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(240, 10%, 15%);
-  --primary: hsl(220, 14%, 42%);
+  --popover-foreground: hsl(240, 10%, 12%);
+  --primary: hsl(240, 8%, 12%);
   --primary-foreground: hsl(0, 0%, 98%);
-  --secondary: hsl(25, 95%, 62%);
-  --secondary-foreground: hsl(0, 0%, 98%);
-  --muted: hsl(220, 14%, 96%);
-  --muted-foreground: hsl(220, 9%, 46%);
+  --secondary: hsl(35, 84%, 58%);
+  --secondary-foreground: hsl(240, 10%, 8%);
+  --muted: hsl(240, 5%, 96%);
+  --muted-foreground: hsl(240, 4%, 46%);
   --accent: hsl(217, 91%, 60%);
   --accent-foreground: hsl(0, 0%, 98%);
   --destructive: hsl(0, 84%, 60%);
   --destructive-foreground: hsl(0, 0%, 98%);
-  --border: hsl(220, 13%, 91%);
-  --input: hsl(220, 13%, 91%);
-  --ring: hsl(217, 91%, 60%);
-  --radius: 0.5rem;
+  --border: hsl(240, 6%, 90%);
+  --input: hsl(240, 6%, 90%);
+  --ring: hsl(240, 8%, 12%);
+  --radius: 0.75rem;
+  
+  /* Enhanced color palette for premium feel */
+  --success: hsl(142, 76%, 36%);
+  --success-foreground: hsl(0, 0%, 98%);
+  --warning: hsl(43, 96%, 56%);
+  --warning-foreground: hsl(240, 10%, 8%);
+  --info: hsl(217, 91%, 60%);
+  --info-foreground: hsl(0, 0%, 98%);
 }
 
 .dark {
-  --background: hsl(240, 10%, 8%);
+  --background: hsl(240, 10%, 4%);
   --foreground: hsl(0, 0%, 95%);
-  --card: hsl(240, 10%, 12%);
+  --card: hsl(240, 10%, 8%);
   --card-foreground: hsl(0, 0%, 95%);
-  --popover: hsl(240, 10%, 12%);
+  --popover: hsl(240, 10%, 8%);
   --popover-foreground: hsl(0, 0%, 95%);
-  --primary: hsl(220, 14%, 65%);
+  --primary: hsl(0, 0%, 95%);
   --primary-foreground: hsl(240, 10%, 8%);
-  --secondary: hsl(25, 95%, 45%);
-  --secondary-foreground: hsl(0, 0%, 95%);
-  --muted: hsl(240, 10%, 15%);
+  --secondary: hsl(35, 84%, 55%);
+  --secondary-foreground: hsl(240, 10%, 8%);
+  --muted: hsl(240, 10%, 12%);
   --muted-foreground: hsl(240, 5%, 65%);
   --accent: hsl(217, 91%, 70%);
   --accent-foreground: hsl(240, 10%, 8%);
   --destructive: hsl(0, 84%, 65%);
   --destructive-foreground: hsl(0, 0%, 95%);
-  --border: hsl(240, 10%, 20%);
-  --input: hsl(240, 10%, 20%);
-  --ring: hsl(217, 91%, 70%);
+  --border: hsl(240, 10%, 18%);
+  --input: hsl(240, 10%, 18%);
+  --ring: hsl(0, 0%, 95%);
+  
+  /* Enhanced color palette for premium feel */
+  --success: hsl(142, 76%, 45%);
+  --success-foreground: hsl(240, 10%, 8%);
+  --warning: hsl(43, 96%, 65%);
+  --warning-foreground: hsl(240, 10%, 8%);
+  --info: hsl(217, 91%, 70%);
+  --info-foreground: hsl(240, 10%, 8%);
 }
 
 @layer base {
@@ -63,12 +79,85 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+
+  h2 {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    line-height: 1.6;
+  }
+
+  .text-body-lg {
+    font-size: 1.125rem;
+    line-height: 1.7;
+  }
+
+  .text-body {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .text-body-sm {
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 }
 
 @layer utilities {
   .gradient-hero {
     background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  }
+
+  /* Enhanced visual utilities */
+  .card-elevated {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  }
+
+  .card-elevated:hover {
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    transform: translateY(-2px);
+  }
+
+  .button-primary {
+    background: linear-gradient(135deg, var(--primary) 0%, hsl(240, 8%, 8%) 100%);
+    box-shadow: 0 4px 14px 0 rgb(0 0 0 / 0.15);
+    transition: all 0.2s ease;
+  }
+
+  .button-primary:hover {
+    box-shadow: 0 6px 20px 0 rgb(0 0 0 / 0.25);
+    transform: translateY(-1px);
+  }
+
+  .text-gradient {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    /* Fallback for better accessibility - ensures readable text if gradient fails */
+    color: var(--primary);
   }
 
   .condition-a {
@@ -107,5 +196,72 @@
 
   .cart-drawer.open {
     transform: translateX(0);
+  }
+
+  /* Accessibility and Performance Optimizations */
+  
+  /* Enhanced secondary button contrast for better WCAG AA compliance */
+  .dark {
+    --secondary: hsl(35, 84%, 60%); /* Slightly lighter amber for better dark mode contrast */
+    --secondary-foreground: hsl(240, 12%, 4%); /* Darker text for improved contrast ratio */
+  }
+  
+  /* Prefers reduced motion - disable intensive animations and effects */
+  @media (prefers-reduced-motion: reduce) {
+    .card-elevated,
+    .button-primary,
+    .phone-card,
+    .mobile-menu,
+    .cart-drawer {
+      transition: none;
+    }
+    
+    .card-elevated:hover,
+    .button-primary:hover,
+    .phone-card:hover {
+      transform: none;
+      box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.1);
+    }
+    
+    /* Reduce backdrop-blur intensity for better performance */
+    .backdrop-blur-md {
+      backdrop-filter: blur(2px);
+    }
+    
+    .backdrop-blur-sm {
+      backdrop-filter: blur(1px);
+    }
+    
+    /* Disable scale animations */
+    [class*="group-hover:scale"],
+    [class*="hover:scale"] {
+      transform: none !important;
+    }
+    
+    /* Reduce shadow complexity for low-end devices */
+    .shadow-xl {
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1) !important;
+    }
+    
+    .shadow-2xl {
+      box-shadow: 0 8px 15px -3px rgb(0 0 0 / 0.1) !important;
+    }
+  }
+  
+  /* Performance optimization for low-end mobile devices */
+  @media (max-width: 768px) and (hover: none) {
+    /* Simplify shadows on touch devices for better performance */
+    .card-elevated {
+      box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.1);
+    }
+    
+    /* Reduce backdrop-blur on mobile for performance */
+    .backdrop-blur-md {
+      backdrop-filter: blur(4px);
+    }
+    
+    .backdrop-blur-sm {
+      backdrop-filter: blur(2px);
+    }
   }
 }

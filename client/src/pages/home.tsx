@@ -57,35 +57,42 @@ export default function Home() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="gradient-hero text-primary-foreground">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2 text-primary-foreground/80">
-                  <span className="inline-block w-2 h-2 bg-secondary rounded-full"></span>
-                  <span className="text-sm font-medium">Reacondicionados por ElefanteRefurb</span>
+      <section className="gradient-hero text-primary-foreground relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5"></div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28 relative">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <div className="space-y-8">
+              <div className="space-y-4">
+                <div className="flex items-center space-x-3 text-primary-foreground/90">
+                  <span className="inline-block w-2.5 h-2.5 bg-secondary rounded-full animate-pulse"></span>
+                  <span className="text-sm font-semibold tracking-wide uppercase">Reacondicionados por ElefanteRefurb</span>
                 </div>
-                <h1 className="text-4xl lg:text-6xl font-bold leading-tight" data-testid="text-hero-title">
-                  iPhones reacondicionados para momentos duraderos
+                <h1 className="text-4xl lg:text-7xl font-bold leading-[0.9] tracking-tight" data-testid="text-hero-title">
+                  <span className="block">iPhones</span>
+                  <span className="block text-gradient">reacondicionados</span>
+                  <span className="block">para momentos</span>
+                  <span className="block">duraderos</span>
                 </h1>
               </div>
-              <p className="text-xl text-primary-foreground/90 max-w-2xl" data-testid="text-hero-description">
+              <p className="text-xl lg:text-2xl text-primary-foreground/80 max-w-2xl leading-relaxed" data-testid="text-hero-description">
                 iPhones reacondicionados con baterías de larga duración, probados por ElefanteRefurb con garantía de 12 meses.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex flex-col sm:flex-row gap-6 pt-4">
                 <Link href="/catalog">
                   <Button 
-                    className="bg-secondary hover:bg-secondary/90 text-secondary-foreground px-8 py-4 rounded-lg font-semibold transition-colors"
+                    size="lg"
+                    className="bg-secondary hover:bg-secondary/90 text-secondary-foreground px-10 py-4 text-base font-bold shadow-2xl hover:shadow-2xl/50"
                     data-testid="button-shop-now"
                   >
                     Compra tu próximo teléfono
+                    <ArrowRight className="w-5 h-5 ml-2" />
                   </Button>
                 </Link>
                 <Link href="/trade-in">
                   <Button 
                     variant="outline"
-                    className="border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground px-8 py-4 rounded-lg font-semibold transition-colors"
+                    size="lg"
+                    className="border-2 border-primary-foreground/30 hover:bg-primary-foreground/10 text-primary-foreground px-10 py-4 text-base font-bold backdrop-blur-sm"
                     data-testid="button-trade-in"
                   >
                     Intercambia el tuyo
@@ -93,60 +100,69 @@ export default function Home() {
                 </Link>
               </div>
               
-              <div className="flex items-center space-x-6 pt-4">
-                <div className="flex items-center space-x-2">
-                  <Shield className="w-5 h-5 text-secondary" />
-                  <span className="text-sm">Garantía 12 meses</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8">
+                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
+                  <Shield className="w-6 h-6 text-secondary flex-shrink-0" />
+                  <span className="text-sm font-semibold">Garantía 12 meses</span>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Check className="w-5 h-5 text-secondary" />
-                  <span className="text-sm">Funciona como nuevo</span>
+                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
+                  <Check className="w-6 h-6 text-secondary flex-shrink-0" />
+                  <span className="text-sm font-semibold">Funciona como nuevo</span>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <svg className="w-5 h-5 text-secondary" fill="currentColor" viewBox="0 0 20 20">
+                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
+                  <svg className="w-6 h-6 text-secondary flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"></path>
                   </svg>
-                  <span className="text-sm">Envío gratis</span>
+                  <span className="text-sm font-semibold">Envío gratis</span>
                 </div>
               </div>
             </div>
 
-            <div className="relative">
-              <img
-                src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&h=800"
-                alt="iPhone lineup showcasing refurbished quality"
-                className="rounded-2xl shadow-2xl w-full h-auto"
-                data-testid="img-hero"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent rounded-2xl"></div>
+            <div className="relative lg:pl-8">
+              <div className="relative">
+                <img
+                  src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&h=800"
+                  alt="iPhone lineup showcasing refurbished quality"
+                  className="rounded-3xl shadow-2xl w-full h-auto transform hover:scale-105 transition-transform duration-500"
+                  data-testid="img-hero"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent rounded-3xl"></div>
+                <div className="absolute -bottom-4 -right-4 w-32 h-32 bg-secondary/20 rounded-full blur-3xl"></div>
+                <div className="absolute -top-4 -left-4 w-24 h-24 bg-accent/20 rounded-full blur-2xl"></div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Popular Models */}
-      <section className="py-12 bg-muted">
+      <section className="py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold text-foreground mb-2">Modelos Populares</h2>
-            <p className="text-muted-foreground">Encuentra el iPhone perfecto para ti</p>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-4">Modelos Populares</h2>
+            <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+              Encuentra el iPhone perfecto para ti con nuestros modelos más demandados
+            </p>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {popularModels.map((model) => (
               <Link key={model.id} href={`/catalog?model=${model.id}`}>
-                <Card className="text-center hover:shadow-lg transition-shadow cursor-pointer" data-testid={`card-model-${model.id}`}>
-                  <CardContent className="p-6">
+                <Card className="card-elevated text-center cursor-pointer group border-0 overflow-hidden" data-testid={`card-model-${model.id}`}>
+                  <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/50 p-8">
                     <img
                       src={model.image}
                       alt={model.name}
-                      className="w-20 h-20 mx-auto mb-4 object-contain"
+                      className="w-24 h-24 mx-auto mb-6 object-contain transition-transform duration-300 group-hover:scale-110 filter drop-shadow-xl"
                       data-testid={`img-model-${model.id}`}
                     />
-                    <h3 className="font-semibold text-foreground" data-testid={`text-model-name-${model.id}`}>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                  </div>
+                  <CardContent className="p-6 bg-card">
+                    <h3 className="font-bold text-lg text-foreground mb-2 group-hover:text-accent transition-colors duration-200" data-testid={`text-model-name-${model.id}`}>
                       {model.name}
                     </h3>
-                    <p className="text-sm text-muted-foreground" data-testid={`text-model-price-${model.id}`}>
+                    <p className="text-base text-accent font-semibold" data-testid={`text-model-price-${model.id}`}>
                       {model.price}
                     </p>
                   </CardContent>
@@ -158,37 +174,41 @@ export default function Home() {
       </section>
 
       {/* Categories */}
-      <section className="py-16 bg-background">
+      <section className="py-20 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-foreground mb-4">Descubre nuestras categorías</h2>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Encuentre el iPhone perfecto según sus necesidades específicas
+          <div className="text-center mb-16">
+            <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-6">Descubre nuestras categorías</h2>
+            <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+              Encuentre el iPhone perfecto según sus necesidades específicas y presupuesto
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {categories.map((category) => (
               <Link key={category.id} href={`/catalog?category=${category.id}`}>
-                <Card className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow cursor-pointer" data-testid={`card-category-${category.id}`}>
-                  <img
-                    src={category.image}
-                    alt={category.name}
-                    className="w-full h-48 object-cover"
-                    data-testid={`img-category-${category.id}`}
-                  />
-                  <CardContent className="p-6">
-                    <h3 className="text-xl font-semibold text-foreground mb-2" data-testid={`text-category-name-${category.id}`}>
-                      {category.name}
-                    </h3>
-                    <p className="text-muted-foreground mb-4" data-testid={`text-category-desc-${category.id}`}>
-                      {category.description}
-                    </p>
-                    <div className="flex items-center text-accent">
-                      <span className="text-sm font-medium">Ver productos</span>
-                      <ArrowRight className="w-4 h-4 ml-2" />
+                <Card className="card-elevated overflow-hidden cursor-pointer group border-0" data-testid={`card-category-${category.id}`}>
+                  <div className="relative overflow-hidden">
+                    <img
+                      src={category.image}
+                      alt={category.name}
+                      className="w-full h-52 object-cover transition-transform duration-500 group-hover:scale-110"
+                      data-testid={`img-category-${category.id}`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent group-hover:from-black/70 transition-all duration-300"></div>
+                    <div className="absolute bottom-4 left-4 right-4">
+                      <h3 className="text-xl font-bold text-white mb-1 drop-shadow-lg" data-testid={`text-category-name-${category.id}`}>
+                        {category.name}
+                      </h3>
+                      <p className="text-white/90 text-sm drop-shadow-lg line-clamp-2" data-testid={`text-category-desc-${category.id}`}>
+                        {category.description}
+                      </p>
                     </div>
-                  </CardContent>
+                    <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <div className="bg-white/90 backdrop-blur-sm rounded-full p-2 shadow-lg">
+                        <ArrowRight className="w-5 h-5 text-primary" />
+                      </div>
+                    </div>
+                  </div>
                 </Card>
               </Link>
             ))}
@@ -197,17 +217,17 @@ export default function Home() {
       </section>
 
       {/* Featured Products */}
-      <section className="py-16 bg-muted">
+      <section className="py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-12">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-16">
             <div>
-              <h2 className="text-3xl font-bold text-foreground mb-4">Productos destacados</h2>
-              <p className="text-lg text-muted-foreground">Los mejores iPhones reacondicionados del momento</p>
+              <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-4">Productos destacados</h2>
+              <p className="text-xl text-muted-foreground leading-relaxed">Los mejores iPhones reacondicionados del momento con garantía y calidad certificada</p>
             </div>
             <Link href="/catalog">
-              <Button variant="outline" className="mt-6 lg:mt-0" data-testid="button-view-all">
+              <Button size="lg" className="mt-8 lg:mt-0 shadow-lg" data-testid="button-view-all">
                 Ver todo el catálogo
-                <ArrowRight className="w-4 h-4 ml-2" />
+                <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </Link>
           </div>

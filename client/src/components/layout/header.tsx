@@ -28,26 +28,26 @@ export default function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-card border-b border-border">
+    <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-md border-b border-border shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link href="/" className="flex items-center space-x-2" data-testid="link-home">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-lg">🐘</span>
+          <Link href="/" className="flex items-center space-x-3 group" data-testid="link-home">
+            <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all duration-200 group-hover:scale-105">
+              <span className="text-primary-foreground font-bold text-xl">🐘</span>
             </div>
-            <span className="text-xl font-bold text-foreground">ElefanteRefurb</span>
+            <span className="text-2xl font-bold text-foreground tracking-tight">ElefanteRefurb</span>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
+          <nav className="hidden md:flex items-center space-x-1">
             {navigation.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
                 className={cn(
-                  "text-foreground hover:text-accent transition-colors",
-                  location === item.href && "text-accent font-medium"
+                  "px-4 py-2 rounded-xl font-semibold transition-all duration-200 hover:bg-accent/10 hover:text-accent",
+                  location === item.href && "text-accent bg-accent/10 font-semibold shadow-sm"
                 )}
                 data-testid={`link-${item.name.toLowerCase()}`}
               >
@@ -57,18 +57,18 @@ export default function Header() {
           </nav>
 
           {/* Cart, Comparison, User Menu & Mobile Menu */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2">
             <Button
               variant="ghost"
               size="sm"
-              className="relative"
+              className="relative rounded-xl hover:bg-accent/10 hover:shadow-sm transition-all duration-200"
               onClick={toggleCart}
               data-testid="button-cart"
             >
-              <ShoppingCart className="w-6 h-6" />
+              <ShoppingCart className="w-5 h-5" />
               {getItemCount() > 0 && (
                 <span 
-                  className="absolute -top-1 -right-1 bg-secondary text-secondary-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center"
+                  className="absolute -top-1 -right-1 bg-secondary text-secondary-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold shadow-lg"
                   data-testid="text-cart-count"
                 >
                   {getItemCount()}

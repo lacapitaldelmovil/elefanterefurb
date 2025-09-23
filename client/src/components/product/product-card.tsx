@@ -3,6 +3,7 @@ import { Heart, Star, Shield, Package, GitCompareArrows, Check, ShoppingCart, Pl
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ToastAction } from "@/components/ui/toast";
 import { useCartStore } from "@/lib/cart-store";
 import { useComparisonStore } from "@/lib/comparison-store";
 import { WishlistButton } from "@/components/ui/wishlist-button";
@@ -119,17 +120,21 @@ export default function ProductCard({ product }: ProductCardProps) {
       const toastResponse = toast({
         title: "¡Agregado al carrito!",
         description: `${product.name} se agregó al carrito`,
-        action: {
-          altText: "Deshacer",
-          onClick: () => {
-            // Real undo functionality - actually remove the item from cart
-            removeItem(product.id);
-            toast({
-              title: "Producto eliminado",
-              description: `${product.name} se eliminó del carrito`,
-            });
-          },
-        },
+        action: (
+          <ToastAction
+            altText="Deshacer"
+            onClick={() => {
+              // Real undo functionality - actually remove the item from cart
+              removeItem(product.id);
+              toast({
+                title: "Producto eliminado",
+                description: `${product.name} se eliminó del carrito`,
+              });
+            }}
+          >
+            Deshacer
+          </ToastAction>
+        ),
       });
       setUndoToastId(toastResponse.id);
     } else {
@@ -159,7 +164,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   // Setup swipe gesture
-  const { ref: swipeRef } = useSwipeGesture({
+  const { ref: swipeRef } = useSwipeGesture<HTMLDivElement>({
     onSwipeLeft: handleSwipeLeft,
     onSwipeRight: handleSwipeRight,
     minDistance: 80,
