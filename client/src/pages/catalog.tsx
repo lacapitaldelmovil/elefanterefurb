@@ -12,8 +12,10 @@ import { EnhancedSearchBar } from "@/components/search/enhanced-search-bar";
 import { SearchResults } from "@/components/search/search-results";
 import { MobileFilters } from "@/components/catalog/mobile-filters";
 import { PriceRangeFilter } from "@/components/catalog/price-range-filter";
+import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { Product, SearchResult, SearchFilters, SearchSuggestion } from "@shared/schema";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { queryClient } from "@/lib/queryClient";
 
 export default function Catalog() {
   const [location, navigate] = useLocation();
@@ -155,6 +157,27 @@ export default function Catalog() {
         break;
     }
   };
+
+  // Pull-to-refresh handler for cache invalidation
+  const handleRefresh = useCallback(async () => {
+    try {
+      // Use predicate function to match string-based query keys
+      await queryClient.invalidateQueries({
+        predicate: (query) => {
+          const queryKey = query.queryKey[0];
+          return typeof queryKey === 'string' && 
+            (queryKey.startsWith('/api/products') || queryKey.startsWith('/api/search'));
+        }
+      });
+      
+      // Force refetch the current query immediately
+      await queryClient.refetchQueries({
+        queryKey: [apiUrl],
+      });
+    } catch (error) {
+      console.error('Failed to refresh catalog data:', error);
+    }
+  }, [apiUrl]);
 
   return (
     <div className="min-h-screen bg-muted">
@@ -428,16 +451,38 @@ export default function Catalog() {
           </div>
         )}
 
-        {/* Enhanced Search Results */}
-        <SearchResults
-          searchResult={searchResult}
-          searchQuery={filters.search}
-          filters={filters}
-          onFilterChange={updateFilter}
-          onClearFilters={clearFilters}
-          onRemoveFilter={removeFilter}
-          isLoading={isLoading}
-        />
+        {/* Enhanced Search Results with Pull-to-Refresh */}
+        <PullToRefresh
+          onRefresh={handleRefresh}
+          threshold={60}
+          resistance={2.5}
+          disabled={isLoading}
+          className="md:hidden" // Only enable on mobile devices
+          data-testid="pull-to-refresh-catalog"
+        >
+          <SearchResults
+            searchResult={searchResult}
+            searchQuery={filters.search}
+            filters={filters}
+            onFilterChange={updateFilter}
+            onClearFilters={clearFilters}
+            onRemoveFilter={removeFilter}
+            isLoading={isLoading}
+          />
+        </PullToRefresh>
+        
+        {/* Desktop version without pull-to-refresh */}
+        <div className="hidden md:block">
+          <SearchResults
+            searchResult={searchResult}
+            searchQuery={filters.search}
+            filters={filters}
+            onFilterChange={updateFilter}
+            onClearFilters={clearFilters}
+            onRemoveFilter={removeFilter}
+            isLoading={isLoading}
+          />
+        </div>
       </div>
     </div>
   );
