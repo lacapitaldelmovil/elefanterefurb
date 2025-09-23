@@ -448,14 +448,14 @@ export default function ProductDetail() {
               </div>
 
               {/* Description */}
-              {product.description ? (
+              {product.description && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Descripción</h3>
                   <p className="text-muted-foreground" data-testid="text-description">
                     {product.description}
                   </p>
                 </div>
-              ) : null}
+              )}
 
               {/* Specs */}
               {product.specs && typeof product.specs === 'object' && product.specs !== null && (

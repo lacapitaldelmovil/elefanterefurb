@@ -228,7 +228,7 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  private getCacheKey(method: string, params: any): string {
+  protected getCacheKey(method: string, params: any): string {
     // Optimize cache key generation - avoid expensive JSON.stringify for large objects
     if (!params) return method;
     
@@ -248,7 +248,7 @@ export class DatabaseStorage implements IStorage {
     return keyParts.join('|');
   }
 
-  private getFromCache<T>(key: string): T | null {
+  protected getFromCache<T>(key: string): T | null {
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.timestamp < cached.ttl) {
       return cached.data;
@@ -259,7 +259,7 @@ export class DatabaseStorage implements IStorage {
     return null;
   }
 
-  private setCache(key: string, data: any, ttlMs = 30000): void {
+  protected setCache(key: string, data: any, ttlMs = 30000): void {
     // Enforce memory cap - remove oldest entries if cache is full
     if (this.cache.size >= this.MAX_CACHE_SIZE) {
       const oldestKeys = Array.from(this.cache.entries())
@@ -454,10 +454,9 @@ export class DatabaseStorage implements IStorage {
       const searchTerm = filters.search.trim();
       
       try {
-        // PostgreSQL full-text search using indexed search_vector column
-        // This provides better performance and ranking than inline to_tsvector
+        // Full-text search using proper text columns since search_vector doesn't exist
         const searchCondition = sql`(
-          ${products.search_vector} @@ plainto_tsquery('spanish', ${searchTerm})
+          to_tsvector('spanish', ${products.name} || ' ' || ${products.model} || ' ' || COALESCE(${products.description}, '')) @@ plainto_tsquery('spanish', ${searchTerm})
           OR ${products.name} ILIKE ${`%${searchTerm}%`}
           OR ${products.model} ILIKE ${`%${searchTerm}%`}
           OR ${products.storage} ILIKE ${`%${searchTerm}%`}
@@ -734,7 +733,7 @@ export class DatabaseStorage implements IStorage {
       eq(searchAnalytics.searchType, 'search')
     ))
     .groupBy(searchAnalytics.searchTerm)
-    .orderBy(desc(sql`count(*)`),desc(searchAnalytics.createdAt))
+    .orderBy(desc(sql`count(*)`))
     .limit(limit);
     
     const formattedResult = result.map(item => ({
@@ -771,7 +770,7 @@ export class DatabaseStorage implements IStorage {
         ilike(products.description, `%${searchTerm}%`),
         ilike(products.storage, `%${searchTerm}%`),
         ilike(products.color, `%${searchTerm}%`)
-      ));
+      ) as any);
     }
     
     // Get facets in parallel
@@ -814,7 +813,7 @@ export class DatabaseStorage implements IStorage {
       .from(products)
       .where(and(...baseConditions, filters?.condition ? sql`1=0` : sql`1=1`)) // Exclude current condition filter
       .groupBy(products.condition)
-      .orderBy(desc(sql`count(*`))
+      .orderBy(desc(sql`count(*)`))
     ]);
     
     const facets = {
@@ -2637,6 +2636,133 @@ export class MemStorage implements IStorage {
     }
   }
 
+  // Enhanced Search Methods (MemStorage implementations)
+  async searchProducts(filters: SearchFilters): Promise<SearchResult> {
+    let products = Array.from(this.products.values()).filter(p => p.inStock);
+    
+    // Apply search filter
+    if (filters.search && filters.search.trim()) {
+      const searchTerm = filters.search.trim().toLowerCase();
+      products = products.filter(p => 
+        p.name.toLowerCase().includes(searchTerm) ||
+        p.model.toLowerCase().includes(searchTerm) ||
+        (p.description && p.description.toLowerCase().includes(searchTerm)) ||
+        p.storage.toLowerCase().includes(searchTerm) ||
+        p.color.toLowerCase().includes(searchTerm)
+      );
+    }
+    
+    // Apply other filters
+    if (filters.model) products = products.filter(p => p.model === filters.model);
+    if (filters.condition) products = products.filter(p => p.condition === filters.condition);
+    if (filters.category) products = products.filter(p => p.category === filters.category);
+    if (filters.storage) products = products.filter(p => p.storage === filters.storage);
+    if (filters.color) products = products.filter(p => p.color === filters.color);
+    
+    // Price filtering
+    if (filters.minPrice !== undefined) {
+      products = products.filter(p => parseFloat(p.price) >= filters.minPrice!);
+    }
+    if (filters.maxPrice !== undefined) {
+      products = products.filter(p => parseFloat(p.price) <= filters.maxPrice!);
+    }
+    
+    // Generate facets
+    const facets = await this.getSearchFacets(filters);
+    
+    return {
+      products,
+      totalCount: products.length,
+      facets,
+      searchTime: 0
+    };
+  }
+
+  async getSearchSuggestions(query: string, limit: number = 10): Promise<SearchSuggestion[]> {
+    if (query.length < 2) return [];
+    
+    const suggestions: SearchSuggestion[] = [];
+    const queryLower = query.toLowerCase();
+    const products = Array.from(this.products.values());
+    
+    // Get model suggestions
+    const models = Array.from(new Set(products.map(p => p.model)))
+      .filter(model => model.toLowerCase().includes(queryLower))
+      .slice(0, 3)
+      .map(model => ({ value: model, type: 'model' as const }));
+    
+    // Get storage suggestions
+    const storage = Array.from(new Set(products.map(p => p.storage)))
+      .filter(storage => storage.toLowerCase().includes(queryLower))
+      .slice(0, 3)
+      .map(storage => ({ value: storage, type: 'storage' as const }));
+    
+    // Get color suggestions
+    const colors = Array.from(new Set(products.map(p => p.color)))
+      .filter(color => color.toLowerCase().includes(queryLower))
+      .slice(0, 3)
+      .map(color => ({ value: color, type: 'color' as const }));
+    
+    suggestions.push(...models, ...storage, ...colors);
+    return suggestions.slice(0, limit);
+  }
+
+  async getPopularSearchTerms(limit: number = 10): Promise<Array<{ term: string; count: number }>> {
+    // MemStorage doesn't track search analytics, return empty array
+    return [];
+  }
+
+  async trackSearchAnalytics(analytics: InsertSearchAnalytics): Promise<SearchAnalytics> {
+    // MemStorage doesn't persist search analytics, return a mock response
+    const id = randomUUID();
+    return {
+      ...analytics,
+      id,
+      createdAt: new Date(),
+      userId: analytics.userId ?? null,
+      clickedProductId: analytics.clickedProductId ?? null,
+      sessionId: analytics.sessionId ?? null,
+      filters: analytics.filters ?? null,
+      searchType: analytics.searchType ?? "search",
+      responseTime: analytics.responseTime ?? null,
+      resultsCount: analytics.resultsCount ?? 0,
+    };
+  }
+
+  async getSearchFacets(filters?: SearchFilters): Promise<SearchResult['facets']> {
+    const products = Array.from(this.products.values()).filter(p => p.inStock);
+    
+    return {
+      models: Array.from(new Set(products.map(p => p.model))).map(value => ({ value, count: products.filter(p => p.model === value).length })),
+      storage: Array.from(new Set(products.map(p => p.storage))).map(value => ({ value, count: products.filter(p => p.storage === value).length })),
+      colors: Array.from(new Set(products.map(p => p.color))).map(value => ({ value, count: products.filter(p => p.color === value).length })),
+      conditions: Array.from(new Set(products.map(p => p.condition))).map(value => ({ value, count: products.filter(p => p.condition === value).length })),
+      priceRanges: [
+        { min: 0, max: 400, count: products.filter(p => parseFloat(p.price) < 400).length },
+        { min: 400, max: 600, count: products.filter(p => parseFloat(p.price) >= 400 && parseFloat(p.price) < 600).length },
+        { min: 600, max: 9999, count: products.filter(p => parseFloat(p.price) >= 600).length }
+      ]
+    };
+  }
+
+  // Search Analytics methods
+  async getSearchStats(fromDate: Date, toDate: Date): Promise<{
+    totalSearches: number;
+    uniqueSearchTerms: number;
+    averageResultsPerSearch: number;
+    topSearchTerms: Array<{ term: string; count: number; avgResults: number }>;
+    searchTrends: Array<{ date: string; searches: number }>;
+  }> {
+    // MemStorage doesn't track search analytics
+    return {
+      totalSearches: 0,
+      uniqueSearchTerms: 0,
+      averageResultsPerSearch: 0,
+      topSearchTerms: [],
+      searchTrends: []
+    };
+  }
+
   // Stock Management methods
   async updateStock(productId: string, quantityChange: number, movementType: string, reference?: string, reason?: string): Promise<Product | undefined> {
     const product = this.products.get(productId);
@@ -2786,6 +2912,175 @@ export class MemStorage implements IStorage {
       lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
       outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
     };
+  }
+
+  // User Notification Preferences methods (MemStorage implementations)
+  async getUserNotificationPreferences(userId: string): Promise<UserNotificationPreferences | undefined> {
+    // MemStorage doesn't persist notification preferences, return default
+    return {
+      id: randomUUID(),
+      userId,
+      emailNotifications: true,
+      pushNotifications: true,
+      newProductAlerts: true,
+      priceDropAlerts: true,
+      stockAlerts: true,
+      orderUpdates: true,
+      marketingEmails: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  async createUserNotificationPreferences(preferences: InsertUserNotificationPreferences): Promise<UserNotificationPreferences> {
+    return {
+      id: randomUUID(),
+      ...preferences,
+      emailNotifications: preferences.emailNotifications ?? null,
+      pushNotifications: preferences.pushNotifications ?? null,
+      newProductAlerts: preferences.newProductAlerts ?? null,
+      priceDropAlerts: preferences.priceDropAlerts ?? null,
+      stockAlerts: preferences.stockAlerts ?? null,
+      orderUpdates: preferences.orderUpdates ?? null,
+      marketingEmails: preferences.marketingEmails ?? null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  async updateUserNotificationPreferences(userId: string, preferences: Partial<UserNotificationPreferences>): Promise<UserNotificationPreferences | undefined> {
+    // MemStorage doesn't persist notification preferences, return updated mock
+    return {
+      id: randomUUID(),
+      userId,
+      emailNotifications: preferences.emailNotifications ?? true,
+      pushNotifications: preferences.pushNotifications ?? true,
+      newProductAlerts: preferences.newProductAlerts ?? true,
+      priceDropAlerts: preferences.priceDropAlerts ?? true,
+      stockAlerts: preferences.stockAlerts ?? true,
+      orderUpdates: preferences.orderUpdates ?? true,
+      marketingEmails: preferences.marketingEmails ?? false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  // Notifications methods (MemStorage implementations)
+  async getNotifications(userId: string, filters?: {
+    type?: string;
+    isRead?: boolean;
+    limit?: number;
+    offset?: number;
+    sortBy?: 'newest' | 'oldest';
+  }): Promise<{ data: Notification[]; total: number; unreadCount: number }> {
+    // MemStorage doesn't persist notifications, return empty
+    return {
+      data: [],
+      total: 0,
+      unreadCount: 0
+    };
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    return {
+      id: randomUUID(),
+      ...notification,
+      isRead: notification.isRead ?? false,
+      isDelivered: notification.isDelivered ?? false,
+      scheduledAt: notification.scheduledAt ?? null,
+      deliveredAt: null,
+      readAt: null,
+      createdAt: new Date(),
+      data: notification.data ?? null,
+    };
+  }
+
+  async markNotificationAsRead(notificationId: string, userId: string): Promise<boolean> {
+    return true;
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<boolean> {
+    return true;
+  }
+
+  async deleteNotification(notificationId: string, userId: string): Promise<boolean> {
+    return true;
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    return 0;
+  }
+
+  // Notification Templates methods (MemStorage implementations)
+  async getNotificationTemplates(filters?: { type?: string; isActive?: boolean }): Promise<NotificationTemplate[]> {
+    return [];
+  }
+
+  async getNotificationTemplate(id: string): Promise<NotificationTemplate | undefined> {
+    return undefined;
+  }
+
+  async getNotificationTemplateByType(type: string): Promise<NotificationTemplate | undefined> {
+    return undefined;
+  }
+
+  async createNotificationTemplate(template: InsertNotificationTemplate): Promise<NotificationTemplate> {
+    return {
+      id: randomUUID(),
+      ...template,
+      isActive: template.isActive ?? true,
+      variables: template.variables ?? null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  async updateNotificationTemplate(id: string, template: Partial<NotificationTemplate>): Promise<NotificationTemplate | undefined> {
+    return undefined;
+  }
+
+  async deleteNotificationTemplate(id: string): Promise<boolean> {
+    return true;
+  }
+
+  // Notification Analytics methods (MemStorage implementations)
+  async getNotificationStats(fromDate: Date, toDate: Date): Promise<{
+    totalNotifications: number;
+    deliveredNotifications: number;
+    readNotifications: number;
+    deliveryRate: number;
+    readRate: number;
+    notificationsByType: Array<{ type: string; count: number }>;
+    notificationTrends: Array<{ date: string; sent: number; read: number }>;
+  }> {
+    return {
+      totalNotifications: 0,
+      deliveredNotifications: 0,
+      readNotifications: 0,
+      deliveryRate: 0,
+      readRate: 0,
+      notificationsByType: [],
+      notificationTrends: []
+    };
+  }
+
+  // Bulk notification methods (MemStorage implementations)
+  async createBulkNotifications(notifications: InsertNotification[]): Promise<Notification[]> {
+    return notifications.map(notification => ({
+      id: randomUUID(),
+      ...notification,
+      isRead: notification.isRead ?? false,
+      isDelivered: notification.isDelivered ?? false,
+      scheduledAt: notification.scheduledAt ?? null,
+      deliveredAt: null,
+      readAt: null,
+      createdAt: new Date(),
+      data: notification.data ?? null,
+    }));
+  }
+
+  async getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]> {
+    return [];
   }
 }
 
@@ -3240,19 +3535,13 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     }
   }
 
-  async createBulkNotifications(notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>>): Promise<Notification[]> {
+  async createBulkNotifications(notificationData: InsertNotification[]): Promise<Notification[]> {
     try {
-      if (notifications.length === 0) {
+      if (notificationData.length === 0) {
         return [];
       }
 
-      const notificationsWithDefaults = notifications.map(notification => ({
-        ...notification,
-        id: sql`gen_random_uuid()`,
-        createdAt: new Date()
-      }));
-
-      const result = await db.insert(notificationsTable).values(notificationsWithDefaults).returning();
+      const result = await db.insert(notifications).values(notificationData).returning();
       
       // Invalidate cache for all affected users
       this.invalidateCache('getNotifications');
@@ -3523,31 +3812,10 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     return result;
   }
 
-  // Bulk notification methods
-  async createBulkNotifications(notificationArray: InsertNotification[]): Promise<Notification[]> {
-    if (notificationArray.length === 0) {
-      return [];
-    }
-    
-    const createdNotifications = await db.insert(notifications)
-      .values(notificationArray)
-      .returning();
-    
-    this.invalidateCache('getNotifications');
-    this.invalidateCache('getUnreadNotificationCount');
-    return createdNotifications;
-  }
+  // Bulk notification methods implementation above
 
   async getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]> {
-    let query = db.select({
-      id: users.id,
-      email: users.email,
-      firstName: users.firstName,
-      lastName: users.lastName,
-      phone: users.phone,
-      isAdmin: users.isAdmin,
-      createdAt: users.createdAt
-    }).from(users);
+    let query = db.select().from(users);
     
     // Join with notification preferences
     const conditions: any[] = [];
