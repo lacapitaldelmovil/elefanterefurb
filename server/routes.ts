@@ -7,6 +7,40 @@ import { z } from "zod";
 import { setupAuth } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 
+// Standardized error response helper
+function sendError(res: any, status: number, messageEs: string, details?: string, code?: string, errors?: any[]) {
+  const response: any = { message: messageEs };
+  if (details) response.details = details;
+  if (code) response.code = code;
+  if (errors) response.errors = errors;
+  return res.status(status).json(response);
+}
+
+// Enhanced error handling utilities
+function handleValidationError(res: any, error: z.ZodError) {
+  return sendError(res, 400, "Datos inválidos", "Verifique que todos los campos estén completos y correctos.", "VALIDATION_ERROR", 
+    error.errors.map(err => ({
+      field: err.path.join('.'),
+      message: err.message,
+      code: err.code
+    }))
+  );
+}
+
+function handleDatabaseError(res: any, error: any, operation: string) {
+  console.error(`Database error during ${operation}:`, error);
+  
+  if (error?.code === '23505') {
+    return sendError(res, 409, "Datos duplicados", "Ya existe un registro con estos datos.", "DUPLICATE_ERROR");
+  }
+  
+  if (error?.code === '23503') {
+    return sendError(res, 400, "Referencias inválidas", "Los datos hacen referencia a registros que no existen.", "FOREIGN_KEY_ERROR");
+  }
+  
+  return sendError(res, 500, "Error interno del servidor", `Ocurrió un problema durante ${operation}.`, "DATABASE_ERROR");
+}
+
 // CSRF Protection: Validate Origin/Referer for state-changing endpoints
 function validateOrigin(req: any, res: any): boolean {
   if (process.env.NODE_ENV !== 'production') {
@@ -154,8 +188,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const products = await storage.getProducts(Object.keys(filters).length > 0 ? filters : undefined);
       res.json(products);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch products" });
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de productos");
     }
   });
 
@@ -163,11 +197,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const product = await storage.getProduct(req.params.id);
       if (!product) {
-        return res.status(404).json({ message: "Product not found" });
+        return sendError(res, 404, "Producto no encontrado", "El producto solicitado no existe o ha sido eliminado.");
       }
       res.json(product);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch product" });
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de producto");
     }
   });
 
@@ -193,12 +227,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tradeIn = await storage.createTradeIn(tradeInData);
       console.log(`Trade-in created for user ${req.user!.id}`);
       res.json(tradeIn);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating trade-in:", error);
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid trade-in data", errors: error.errors });
+        return handleValidationError(res, error);
       }
-      res.status(500).json({ message: "Failed to create trade-in" });
+      return handleDatabaseError(res, error, "creación de intercambio");
     }
   });
 
@@ -211,9 +245,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const tradeIns = await storage.getTradeInsByUser(req.user!.id);
       res.json(tradeIns);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching user trade-ins:", error);
-      res.status(500).json({ message: "Failed to fetch trade-ins" });
+      return handleDatabaseError(res, error, "consulta de intercambios");
     }
   });
 
@@ -225,18 +259,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const tradeIn = await storage.getTradeIn(req.params.id);
       if (!tradeIn) {
-        return res.status(404).json({ message: "Trade-in not found" });
+        return sendError(res, 404, "Intercambio no encontrado", "El intercambio solicitado no existe.");
       }
 
       // SECURITY: Verify ownership
       if (tradeIn.userId !== req.user!.id) {
-        return res.status(403).json({ message: "Access denied" });
+        return sendError(res, 403, "Acceso denegado", "No tienes permisos para acceder a este intercambio.");
       }
 
       res.json(tradeIn);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching trade-in:", error);
-      res.status(500).json({ message: "Failed to fetch trade-in" });
+      return handleDatabaseError(res, error, "consulta de intercambio");
     }
   });
 
@@ -246,7 +280,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { deviceModel, deviceStorage, deviceCondition } = req.body;
       
       if (!deviceModel || !deviceStorage || !deviceCondition) {
-        return res.status(400).json({ message: "Missing required fields" });
+        return sendError(res, 400, "Campos requeridos faltantes", "Debe proporcionar modelo, almacenamiento y condición del dispositivo.");
       }
 
       // Mock calculation logic based on model, storage, and condition
@@ -305,8 +339,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ estimatedValue: Math.round(baseValue) });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to calculate trade-in value" });
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "cálculo de valor de intercambio");
     }
   });
 
@@ -319,9 +353,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const orders = await storage.getOrdersByUser(req.user!.id);
       res.json(orders);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching user orders:", error);
-      res.status(500).json({ message: "Failed to fetch orders" });
+      return handleDatabaseError(res, error, "consulta de pedidos");
     }
   });
 
@@ -340,7 +374,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Validate items array exists
       if (!items || !Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({ message: "Order must contain at least one item" });
+        return sendError(res, 400, "Pedido vacío", "El pedido debe contener al menos un producto.", "EMPTY_ORDER");
       }
 
       // SECURITY: Validate all products exist and calculate totals server-side
@@ -351,17 +385,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const { productId, quantity } = item;
         
         if (!productId || !quantity || quantity <= 0) {
-          return res.status(400).json({ message: "Invalid item data" });
+          return sendError(res, 400, "Datos de producto inválidos", "Cada producto debe tener un ID válido y cantidad mayor a 0.", "INVALID_ITEM_DATA");
         }
 
         // Get authoritative product price from database
         const product = await storage.getProduct(productId);
         if (!product) {
-          return res.status(400).json({ message: `Product not found: ${productId}` });
+          return sendError(res, 404, "Producto no encontrado", `El producto ${productId} no existe o no está disponible.`, "PRODUCT_NOT_FOUND");
         }
 
         if (!product.inStock) {
-          return res.status(400).json({ message: `Product out of stock: ${product.name}` });
+          return sendError(res, 400, "Producto agotado", `El producto ${product.name} no está disponible en este momento.`, "OUT_OF_STOCK");
         }
 
         // Use database price, not client price
@@ -409,12 +443,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const order = await storage.createOrder(orderData);
       console.log(`Order created with server-calculated total: €${calculatedTotal.toFixed(2)} for user ${req.user!.id}`);
       res.status(201).json(order);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating order:", error);
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid order data", errors: error.errors });
+        return handleValidationError(res, error);
       }
-      res.status(500).json({ message: "Failed to create order" });
+      return handleDatabaseError(res, error, "creación de pedido");
     }
   });
 
@@ -426,18 +460,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const order = await storage.getOrder(req.params.id);
       if (!order) {
-        return res.status(404).json({ message: "Order not found" });
+        return sendError(res, 404, "Pedido no encontrado", "El pedido solicitado no existe.");
       }
 
       // Ensure user can only access their own orders
       if (order.userId !== req.user!.id) {
-        return res.status(403).json({ message: "Access denied" });
+        return sendError(res, 403, "Acceso denegado", "No tienes permisos para acceder a este pedido.");
       }
 
       res.json(order);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching order:", error);
-      res.status(500).json({ message: "Failed to fetch order" });
+      return handleDatabaseError(res, error, "consulta de pedido");
     }
   });
 
@@ -502,9 +536,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientSecret: paymentIntent.client_secret,
         paymentIntentId: paymentIntent.id,
       });
-    } catch (error) {
-      console.error("Error creating payment intent:", error);
-      res.status(500).json({ message: "Failed to create payment intent" });
+    } catch (error: any) {
+      console.error("Payment error:", error);
+      
+      // Enhanced payment error handling
+      if (error?.type === 'StripeCardError') {
+        return res.status(400).json({ 
+          message: "Error en el procesamiento del pago",
+          details: "Su tarjeta fue rechazada. Verifique los datos o use otro método de pago.",
+          decline_code: error.decline_code
+        });
+      }
+      
+      if (error?.type === 'StripeInvalidRequestError') {
+        return res.status(400).json({ 
+          message: "Datos de pago inválidos",
+          details: "Verifique que todos los campos estén completos y correctos."
+        });
+      }
+      
+      res.status(500).json({ 
+        message: "Error interno del servidor",
+        details: "Ocurrió un problema procesando el pago. Inténtelo nuevamente."
+      });
     }
   });
 
@@ -524,7 +578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { paymentIntentId } = req.body;
       
       if (!paymentIntentId) {
-        return res.status(400).json({ message: "Payment Intent ID required" });
+        return sendError(res, 400, "ID de intención de pago requerido", "Debe proporcionar un ID de intención de pago válido.");
       }
 
       const order = await storage.getOrder(req.params.id);
@@ -540,7 +594,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // IDEMPOTENCY: Check if order is already paid
       if (order.paymentStatus === "paid") {
         console.log(`Payment already processed for order ${req.params.id}`);
-        return res.json(order);
+        return res.json({ 
+          message: "Pago ya procesado",
+          details: "Este pedido ya ha sido pagado exitosamente.",
+          order 
+        });
       }
 
       // VALIDATION: Only allow payment for pending orders
@@ -584,7 +642,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         if (!updatedOrder) {
-          return res.status(500).json({ message: "Failed to update order after payment" });
+          return sendError(res, 500, "Error interno", "No se pudo actualizar el estado del pedido después del pago.");
         }
 
         console.log(`Stripe payment confirmed for order ${req.params.id} - Payment Intent: ${paymentIntent.id}`);
@@ -607,9 +665,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
           paymentStatus: paymentIntent.status,
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Payment processing error:", error);
-      res.status(500).json({ message: "Payment failed" });
+      
+      // Enhanced Stripe payment error handling
+      if (error?.type === 'StripeCardError') {
+        return sendError(res, 400, "Error en el procesamiento del pago", 
+          "Su tarjeta fue rechazada. Verifique los datos o use otro método de pago.", 
+          "STRIPE_CARD_ERROR"
+        );
+      }
+      
+      if (error?.type === 'StripeInvalidRequestError') {
+        return sendError(res, 400, "Datos de pago inválidos", 
+          "Los datos del pago son incorrectos. Verifique la información e inténtelo nuevamente.", 
+          "STRIPE_INVALID_REQUEST"
+        );
+      }
+      
+      if (error?.type === 'StripeAuthenticationError') {
+        return sendError(res, 500, "Error de autenticación del pago", 
+          "Error en la configuración del sistema de pagos. Contacte al soporte.", 
+          "STRIPE_AUTH_ERROR"
+        );
+      }
+      
+      return sendError(res, 500, "Error procesando el pago", 
+        "Ocurrió un problema durante el procesamiento. Inténtelo nuevamente o contacte al soporte.", 
+        "PAYMENT_PROCESSING_ERROR"
+      );
     }
   });
 
@@ -639,8 +723,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.json(result);
       }
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch reviews" });
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de reseñas");
     }
   });
 
@@ -672,11 +756,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const review = await storage.createReview(reviewData);
       res.json(review);
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid review data", errors: error.errors });
+        return handleValidationError(res, error);
       }
-      res.status(500).json({ message: "Failed to create review" });
+      return handleDatabaseError(res, error, "creación de reseña");
     }
   });
 
@@ -700,17 +784,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const voteData = z.object({ isHelpful: z.boolean() }).parse({ isHelpful });
       
       // Verify review exists
-      const existingReview = await storage.getReviews(undefined, {});
-      const reviewExists = existingReview.find(r => r.id === reviewId);
+      const reviewsResult = await storage.getReviews(undefined, {});
+      const reviewExists = reviewsResult.data.find((r: any) => r.id === reviewId);
       if (!reviewExists) {
-        return res.status(404).json({ message: "Review not found" });
+        return res.status(404).json({ 
+          message: "Reseña no encontrada",
+          details: "La reseña que intentas evaluar no existe."
+        });
       }
 
       await storage.voteOnReview(userId, reviewId, isHelpful);
-      res.json({ message: "Vote recorded successfully" });
-    } catch (error) {
+      res.json({ 
+        message: "Voto registrado exitosamente",
+        details: "Tu evaluación ha sido guardada correctamente."
+      });
+    } catch (error: any) {
       console.error("Review voting error:", error);
-      res.status(500).json({ message: "Failed to record vote" });
+      
+      // Enhanced voting error handling
+      if (error?.message && error.message.includes('foreign key')) {
+        return res.status(404).json({ 
+          message: "Reseña no encontrada",
+          details: "La reseña que intentas evaluar no existe."
+        });
+      }
+      
+      res.status(500).json({ 
+        message: "Error al registrar voto",
+        details: "No se pudo procesar tu voto. Inténtalo nuevamente."
+      });
     }
   });
 
@@ -737,9 +839,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { productId } = req.params;
       const stats = await storage.getReviewStats(productId);
       res.json(stats);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Review stats error:", error);
-      res.status(500).json({ message: "Failed to get review stats" });
+      
+      // Enhanced stats error handling
+      if (error?.message && error.message.includes('not found')) {
+        return res.status(404).json({ 
+          message: "Producto no encontrado",
+          details: "No se encontraron estadísticas para este producto."
+        });
+      }
+      
+      res.status(500).json({ 
+        message: "Error al obtener estadísticas",
+        details: "No se pudieron cargar las estadísticas de reseñas."
+      });
     }
   });
 
@@ -822,9 +936,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ received: true });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Webhook error:", error);
-      res.status(500).json({ message: "Webhook processing failed" });
+      
+      // Enhanced webhook error handling
+      if (error?.message && error.message.includes('signature')) {
+        return res.status(400).json({ 
+          message: "Firma de webhook inválida",
+          details: "La verificación de seguridad del webhook falló."
+        });
+      }
+      
+      res.status(500).json({ 
+        message: "Error procesando webhook",
+        details: "Ocurrió un error interno procesando la notificación de pago."
+      });
     }
   });
 
