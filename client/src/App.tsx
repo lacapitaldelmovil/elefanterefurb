@@ -14,6 +14,7 @@ import AuthPage from "@/pages/auth";
 import Dashboard from "@/pages/dashboard";
 import OrdersPage from "@/pages/orders";
 import OrderDetailPage from "@/pages/order-detail";
+import OrderTrackingPage from "@/pages/order-tracking";
 import AdminDashboard from "@/pages/admin";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
@@ -55,6 +56,7 @@ function AppWithAuth() {
           <Route path="/trade-in" component={TradeIn} />
           <Route path="/cart" component={Cart} />
           <Route path="/wishlist" component={Wishlist} />
+          <Route path="/track" component={OrderTrackingPage} />
           <ProtectedRoute path="/dashboard" component={Dashboard} />
           <ProtectedRoute path="/orders" component={OrdersPage} />
           <ProtectedRoute path="/orders/:id" component={OrderDetailPage} />

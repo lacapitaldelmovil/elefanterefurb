@@ -1,5 +1,6 @@
 import { useOrders } from "@/hooks/use-orders";
 import { useAuth } from "@/hooks/use-auth";
+import { type Order } from "@shared/schema";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -149,17 +150,17 @@ export default function OrdersPage() {
                       <div className="text-sm text-muted-foreground">
                         {Array.isArray(order.items) && order.items.length > 0 ? (
                           <div className="space-y-1">
-                            {(order.items as any[]).slice(0, 2).map((item: any, index: number) => (
+                            {(order.items as any[]).slice(0, 2).map((item: { productName?: string; productPrice?: string; quantity?: number; total?: string }, index: number) => (
                               <div key={index} className="flex justify-between">
                                 <span>{item.productName || 'Producto'} (x{item.quantity || 1})</span>
                                 <span>€{item.total || '0.00'}</span>
                               </div>
                             ))}
-                            {(order.items as any[]).length > 2 && (
+                            {(order.items as any[]).length > 2 ? (
                               <div className="text-muted-foreground">
                                 +{(order.items as any[]).length - 2} productos más
                               </div>
-                            )}
+                            ) : null}
                           </div>
                         ) : (
                           <span>Sin información de productos</span>

@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -45,6 +45,12 @@ export interface IStorage {
   updateOrder(id: string, order: Partial<Order>): Promise<Order | undefined>;
   getOrdersByEmail(email: string): Promise<Order[]>;
   getOrdersByUser(userId: string): Promise<Order[]>;
+  
+  // Order Tracking methods
+  getOrderByTrackingNumber(trackingNumber: string): Promise<Order | undefined>;
+  getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
+  addOrderStatusHistory(statusHistory: InsertOrderStatusHistory): Promise<OrderStatusHistory>;
+  updateOrderStatus(orderId: string, status: string, statusMessage?: string, location?: string, updatedBy?: string, isPublic?: boolean): Promise<boolean>;
 
   // Reviews
   getReviews(productId?: string, filters?: { 
@@ -218,7 +224,7 @@ export class DatabaseStorage implements IStorage {
     this.cache.set(key, { data, timestamp: Date.now(), ttl: ttlMs });
   }
 
-  private invalidateCache(pattern: string): void {
+  protected invalidateCache(pattern: string): void {
     const keysToDelete = Array.from(this.cache.keys()).filter(key => key.includes(pattern));
     keysToDelete.forEach(key => this.cache.delete(key));
     if (keysToDelete.length > 0) {
@@ -426,6 +432,45 @@ export class DatabaseStorage implements IStorage {
 
   async getOrdersByUser(userId: string): Promise<Order[]> {
     return db.select().from(orders).where(eq(orders.userId, userId));
+  }
+
+  // Order Tracking methods
+  async getOrderByTrackingNumber(trackingNumber: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.trackingNumber, trackingNumber));
+    return order;
+  }
+
+  async getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]> {
+    return db.select().from(orderStatusHistory)
+      .where(eq(orderStatusHistory.orderId, orderId))
+      .orderBy(desc(orderStatusHistory.timestamp));
+  }
+
+  async addOrderStatusHistory(statusHistory: InsertOrderStatusHistory): Promise<OrderStatusHistory> {
+    const [history] = await db.insert(orderStatusHistory).values(statusHistory).returning();
+    return history;
+  }
+
+  async updateOrderStatus(orderId: string, status: string, statusMessage?: string, location?: string, updatedBy?: string, isPublic?: boolean): Promise<boolean> {
+    try {
+      // Update the order status
+      await db.update(orders).set({ status }).where(eq(orders.id, orderId));
+      
+      // Add to status history
+      await this.addOrderStatusHistory({
+        orderId,
+        status,
+        statusMessage,
+        location,
+        updatedBy,
+        isPublic: isPublic ?? true,
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating order status:', error);
+      return false;
+    }
   }
 
   // Reviews
@@ -1132,6 +1177,46 @@ export class DatabaseStorage implements IStorage {
     this.setCache(cacheKey, result, 300000); // 5-minute cache
     return result;
   }
+
+  // Stock Management methods - stub implementations for base DatabaseStorage
+  async updateStock(productId: string, quantityChange: number, movementType: string, reference?: string, reason?: string): Promise<Product | undefined> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async validateStock(productId: string, requiredQuantity: number): Promise<boolean> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async getStockMovements(productId?: string, filters?: {
+    movementType?: string;
+    dateFrom?: Date;
+    dateTo?: Date;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: StockMovement[]; total: number }> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async createStockMovement(movement: InsertStockMovement): Promise<StockMovement> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async updateStockStatus(productId: string): Promise<void> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async bulkUpdateStock(updates: Array<{ productId: string; newQuantity: number; reason?: string }>): Promise<void> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
+
+  async getStockSummary(): Promise<{
+    totalProducts: number;
+    inStock: number;
+    lowStock: number;
+    outOfStock: number;
+  }> {
+    throw new Error('Stock management not implemented in base DatabaseStorage. Use DatabaseStorageWithStock instead.');
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -1141,6 +1226,8 @@ export class MemStorage implements IStorage {
   private reviews: Map<string, Review> = new Map();
   private reviewVotes: Map<string, ReviewVote> = new Map();
   private wishlist: Map<string, Wishlist> = new Map();
+  private stockMovements: Map<string, StockMovement> = new Map();
+  private orderStatusHistory: Map<string, OrderStatusHistory> = new Map();
   sessionStore: session.Store;
 
   constructor() {
@@ -1173,6 +1260,9 @@ export class MemStorage implements IStorage {
           camera: "Sistema de cámara Pro de 48MP"
         },
         inStock: true,
+        stockQuantity: 5,
+        lowStockThreshold: 2,
+        stockStatus: "in_stock",
         category: "cameras",
         createdAt: new Date(),
       },
@@ -1194,6 +1284,9 @@ export class MemStorage implements IStorage {
           camera: "Sistema de cámara dual de 12MP"
         },
         inStock: true,
+        stockQuantity: 8,
+        lowStockThreshold: 3,
+        stockStatus: "in_stock",
         category: "budget",
         createdAt: new Date(),
       },
@@ -1215,6 +1308,9 @@ export class MemStorage implements IStorage {
           camera: "Sistema de cámara dual de 12MP"
         },
         inStock: true,
+        stockQuantity: 3,
+        lowStockThreshold: 2,
+        stockStatus: "in_stock",
         category: "parents",
         createdAt: new Date(),
       },
@@ -1236,6 +1332,9 @@ export class MemStorage implements IStorage {
           camera: "Cámara de 12MP"
         },
         inStock: true,
+        stockQuantity: 1,
+        lowStockThreshold: 2,
+        stockStatus: "low_stock",
         category: "budget",
         createdAt: new Date(),
       },
@@ -1337,6 +1436,9 @@ export class MemStorage implements IStorage {
       description: insertProduct.description ?? null,
       specs: insertProduct.specs ?? null,
       inStock: insertProduct.inStock ?? true,
+      stockQuantity: insertProduct.stockQuantity ?? 0,
+      lowStockThreshold: insertProduct.lowStockThreshold ?? 5,
+      stockStatus: insertProduct.stockStatus ?? "in_stock",
       category: insertProduct.category ?? null,
     };
     this.products.set(id, product);
@@ -1435,6 +1537,10 @@ export class MemStorage implements IStorage {
       stripePaymentIntentId: insertOrder.stripePaymentIntentId ?? null,
       tradeInId: insertOrder.tradeInId ?? null,
       userId: insertOrder.userId ?? null,
+      trackingNumber: insertOrder.trackingNumber ?? null,
+      carrier: insertOrder.carrier ?? null,
+      estimatedDeliveryDate: insertOrder.estimatedDeliveryDate ?? null,
+      actualDeliveryDate: insertOrder.actualDeliveryDate ?? null,
     };
     this.orders.set(id, order);
     return order;
@@ -1939,6 +2045,211 @@ export class MemStorage implements IStorage {
       averageRating,
       ratingDistribution,
       verifiedReviews,
+    };
+  }
+
+  // Order Tracking methods
+  async getOrderByTrackingNumber(trackingNumber: string): Promise<Order | undefined> {
+    const order = Array.from(this.orders.values()).find(o => o.trackingNumber === trackingNumber);
+    return order;
+  }
+
+  async getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]> {
+    const history = Array.from(this.orderStatusHistory.values())
+      .filter(h => h.orderId === orderId)
+      .sort((a, b) => b.timestamp!.getTime() - a.timestamp!.getTime());
+    return history;
+  }
+
+  async addOrderStatusHistory(statusHistory: InsertOrderStatusHistory): Promise<OrderStatusHistory> {
+    const id = randomUUID();
+    const history: OrderStatusHistory = {
+      ...statusHistory,
+      id,
+      timestamp: new Date(),
+      statusMessage: statusHistory.statusMessage ?? null,
+      location: statusHistory.location ?? null,
+      updatedBy: statusHistory.updatedBy ?? null,
+      isPublic: statusHistory.isPublic ?? true,
+    };
+    this.orderStatusHistory.set(id, history);
+    return history;
+  }
+
+  async updateOrderStatus(orderId: string, status: string, statusMessage?: string, location?: string, updatedBy?: string, isPublic?: boolean): Promise<boolean> {
+    try {
+      // Update the order status
+      const order = this.orders.get(orderId);
+      if (!order) return false;
+      
+      order.status = status;
+      this.orders.set(orderId, order);
+      
+      // Add to status history
+      await this.addOrderStatusHistory({
+        orderId,
+        status,
+        statusMessage,
+        location,
+        updatedBy,
+        isPublic: isPublic ?? true,
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating order status:', error);
+      return false;
+    }
+  }
+
+  // Stock Management methods
+  async updateStock(productId: string, quantityChange: number, movementType: string, reference?: string, reason?: string): Promise<Product | undefined> {
+    const product = this.products.get(productId);
+    if (!product) return undefined;
+
+    const newQuantity = product.stockQuantity + quantityChange;
+    
+    // Prevent negative stock
+    if (newQuantity < 0) {
+      throw new Error(`Insufficient stock. Available: ${product.stockQuantity}, Required: ${Math.abs(quantityChange)}`);
+    }
+
+    // Update product stock
+    product.stockQuantity = newQuantity;
+    this.products.set(productId, product);
+
+    // Log stock movement
+    await this.createStockMovement({
+      productId,
+      movementType,
+      quantityChange,
+      newQuantity,
+      reference,
+      reason,
+    });
+
+    // Update stock status
+    await this.updateStockStatus(productId);
+    
+    return product;
+  }
+
+  async validateStock(productId: string, requiredQuantity: number): Promise<boolean> {
+    const product = this.products.get(productId);
+    return product ? product.stockQuantity >= requiredQuantity : false;
+  }
+
+  async getStockMovements(productId?: string, filters?: {
+    movementType?: string;
+    dateFrom?: Date;
+    dateTo?: Date;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: StockMovement[]; total: number }> {
+    let movements = Array.from(this.stockMovements.values());
+    
+    // Apply filters
+    if (productId) {
+      movements = movements.filter(m => m.productId === productId);
+    }
+    
+    if (filters?.movementType) {
+      movements = movements.filter(m => m.movementType === filters.movementType);
+    }
+    
+    if (filters?.dateFrom) {
+      movements = movements.filter(m => m.createdAt && m.createdAt >= filters.dateFrom!);
+    }
+    
+    if (filters?.dateTo) {
+      movements = movements.filter(m => m.createdAt && m.createdAt <= filters.dateTo!);
+    }
+    
+    // Sort by creation date (newest first)
+    movements.sort((a, b) => b.createdAt!.getTime() - a.createdAt!.getTime());
+    
+    // Apply pagination
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 20;
+    const offset = (page - 1) * pageSize;
+    const total = movements.length;
+    const data = movements.slice(offset, offset + pageSize);
+    
+    return { data, total };
+  }
+
+  async createStockMovement(movement: InsertStockMovement): Promise<StockMovement> {
+    const id = randomUUID();
+    const stockMovement: StockMovement = {
+      ...movement,
+      id,
+      createdAt: new Date(),
+      reference: movement.reference ?? null,
+      reason: movement.reason ?? null,
+    };
+    this.stockMovements.set(id, stockMovement);
+    return stockMovement;
+  }
+
+  async updateStockStatus(productId: string): Promise<void> {
+    const product = this.products.get(productId);
+    if (!product) return;
+
+    let newStatus: string;
+    if (product.stockQuantity <= 0) {
+      newStatus = 'out_of_stock';
+    } else if (product.stockQuantity <= product.lowStockThreshold) {
+      newStatus = 'low_stock';
+    } else {
+      newStatus = 'in_stock';
+    }
+
+    // Update status if changed
+    if (product.stockStatus !== newStatus) {
+      product.stockStatus = newStatus;
+      product.inStock = newStatus !== 'out_of_stock';
+      this.products.set(productId, product);
+    }
+  }
+
+  async bulkUpdateStock(updates: Array<{ productId: string; newQuantity: number; reason?: string }>): Promise<void> {
+    for (const update of updates) {
+      const product = this.products.get(update.productId);
+      if (!product) continue;
+
+      const quantityChange = update.newQuantity - product.stockQuantity;
+      
+      // Update product stock
+      product.stockQuantity = update.newQuantity;
+      this.products.set(update.productId, product);
+
+      // Log stock movement
+      await this.createStockMovement({
+        productId: update.productId,
+        movementType: 'adjustment',
+        quantityChange,
+        newQuantity: update.newQuantity,
+        reason: update.reason || 'Bulk stock adjustment',
+      });
+
+      // Update stock status
+      await this.updateStockStatus(update.productId);
+    }
+  }
+
+  async getStockSummary(): Promise<{
+    totalProducts: number;
+    inStock: number;
+    lowStock: number;
+    outOfStock: number;
+  }> {
+    const allProducts = Array.from(this.products.values());
+    
+    return {
+      totalProducts: allProducts.length,
+      inStock: allProducts.filter(p => p.stockStatus === 'in_stock').length,
+      lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
+      outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
     };
   }
 }

@@ -1,5 +1,6 @@
 import { useOrder } from "@/hooks/use-orders";
 import { useAuth } from "@/hooks/use-auth";
+import { type Order } from "@shared/schema";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -151,7 +152,7 @@ export default function OrderDetailPage() {
             <CardContent>
               {Array.isArray(order.items) && order.items.length > 0 ? (
                 <div className="space-y-4">
-                  {(order.items as any[]).map((item: any, index: number) => (
+                  {(order.items as any[]).map((item: { productName?: string; productPrice?: string; quantity?: number; total?: string }, index: number) => (
                     <div key={index} className="flex justify-between items-start p-4 border border-border rounded-lg" data-testid={`order-item-${index}`}>
                       <div className="flex-1">
                         <h4 className="font-medium">{item.productName || 'Producto'}</h4>
@@ -203,24 +204,24 @@ export default function OrderDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {order.customerName && (
+                {order.customerName ? (
                   <div className="flex items-center gap-2">
                     <User className="w-4 h-4 text-muted-foreground" />
                     <span>{order.customerName}</span>
                   </div>
-                )}
-                {order.customerEmail && (
+                ) : null}
+                {order.customerEmail ? (
                   <div className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-muted-foreground" />
                     <span>{order.customerEmail}</span>
                   </div>
-                )}
-                {order.customerPhone && (
+                ) : null}
+                {order.customerPhone ? (
                   <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <span>{order.customerPhone}</span>
                   </div>
-                )}
+                ) : null}
               </CardContent>
             </Card>
 

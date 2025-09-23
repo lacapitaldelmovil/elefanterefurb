@@ -65,6 +65,11 @@ export const orders = pgTable("orders", {
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 100 }),
   tradeInId: varchar("trade_in_id").references(() => tradeIns.id),
   userId: varchar("user_id").references(() => users.id),
+  // Enhanced order tracking fields
+  trackingNumber: varchar("tracking_number", { length: 100 }),
+  carrier: varchar("carrier", { length: 50 }), // "Correos", "MRW", "SEUR", etc.
+  estimatedDeliveryDate: timestamp("estimated_delivery_date"),
+  actualDeliveryDate: timestamp("actual_delivery_date"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -112,6 +117,18 @@ export const stockMovements = pgTable("stock_movements", {
   reference: varchar("reference"), // order_id, admin_user_id, etc.
   reason: text("reason"),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Order status history table for detailed tracking
+export const orderStatusHistory = pgTable("order_status_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id),
+  status: text("status").notNull(),
+  statusMessage: text("status_message"), // "Pedido enviado desde Madrid"
+  location: text("location"), // Current package location
+  updatedBy: varchar("updated_by"), // admin user or system
+  timestamp: timestamp("timestamp").defaultNow(),
+  isPublic: boolean("is_public").default(true), // Show to customer
 });
 
 export const insertProductSchema = createInsertSchema(products).omit({
@@ -162,6 +179,11 @@ export const insertStockMovementSchema = createInsertSchema(stockMovements).omit
   createdAt: true,
 });
 
+export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({
+  id: true,
+  timestamp: true,
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   orders: many(orders),
@@ -170,7 +192,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   wishlist: many(wishlist),
 }));
 
-export const ordersRelations = relations(orders, ({ one }) => ({
+export const ordersRelations = relations(orders, ({ one, many }) => ({
   user: one(users, {
     fields: [orders.userId],
     references: [users.id],
@@ -179,6 +201,7 @@ export const ordersRelations = relations(orders, ({ one }) => ({
     fields: [orders.tradeInId],
     references: [tradeIns.id],
   }),
+  statusHistory: many(orderStatusHistory),
 }));
 
 export const tradeInsRelations = relations(tradeIns, ({ one, many }) => ({
@@ -224,6 +247,13 @@ export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
   }),
 }));
 
+export const orderStatusHistoryRelations = relations(orderStatusHistory, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderStatusHistory.orderId],
+    references: [orders.id],
+  }),
+}));
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
@@ -247,3 +277,6 @@ export type InsertWishlist = z.infer<typeof insertWishlistSchema>;
 
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type InsertStockMovement = z.infer<typeof insertStockMovementSchema>;
+
+export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
+export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySchema>;

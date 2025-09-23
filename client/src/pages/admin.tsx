@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProductSchema } from "@shared/schema";
+import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement } from "@shared/schema";
 import { z } from "zod";
 import { 
   BarChart3, 
@@ -110,19 +110,19 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/stats'],
   });
 
-  const { data: users = [], isLoading: usersLoading } = useQuery({
+  const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
     queryKey: ['/api/admin/users'],
   });
 
-  const { data: orders = [], isLoading: ordersLoading } = useQuery({
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<Order[]>({
     queryKey: ['/api/admin/orders'],
   });
 
-  const { data: products = [], isLoading: productsLoading } = useQuery({
+  const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
     queryKey: ['/api/products'],
   });
 
-  const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery({
+  const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery<TradeIn[]>({
     queryKey: ['/api/admin/trade-ins'],
   });
 
@@ -194,11 +194,19 @@ export default function AdminDashboard() {
   });
 
   // Stock Management Queries
-  const { data: stockSummary, isLoading: stockSummaryLoading } = useQuery({
+  const { data: stockSummary, isLoading: stockSummaryLoading } = useQuery<{
+    totalProducts: number;
+    inStock: number;
+    lowStock: number;
+    outOfStock: number;
+  }>({
     queryKey: ['/api/admin/stock/summary'],
   });
 
-  const { data: stockMovements = { data: [], total: 0 }, isLoading: stockMovementsLoading } = useQuery({
+  const { data: stockMovements = { data: [], total: 0 }, isLoading: stockMovementsLoading } = useQuery<{
+    data: StockMovement[];
+    total: number;
+  }>({
     queryKey: ['/api/admin/stock/movements'],
   });
 
@@ -1239,7 +1247,7 @@ export default function AdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {products.map((product: any) => (
+                    {products.map((product: Product) => (
                       <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg">
                         <div className="flex-1">
                           <h3 className="font-medium" data-testid={`text-product-name-${product.id}`}>
@@ -1371,7 +1379,7 @@ export default function AdminDashboard() {
                   </div>
                 ) : stockMovements.data?.length > 0 ? (
                   <div className="space-y-2">
-                    {stockMovements.data.map((movement: any, index: number) => (
+                    {stockMovements.data.map((movement: StockMovement, index: number) => (
                       <div key={movement.id || index} className="flex items-center justify-between p-3 border rounded" data-testid={`row-movement-${index}`}>
                         <div className="flex-1">
                           <p className="font-medium">{movement.movementType}</p>
@@ -1379,13 +1387,13 @@ export default function AdminDashboard() {
                             {movement.reason || 'Sin razón especificada'}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {new Date(movement.createdAt).toLocaleDateString('es-ES', {
+                            {movement.createdAt ? new Date(movement.createdAt).toLocaleDateString('es-ES', {
                               year: 'numeric',
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
                               minute: '2-digit'
-                            })}
+                            }) : 'Fecha no disponible'}
                           </p>
                         </div>
                         <div className="text-right">

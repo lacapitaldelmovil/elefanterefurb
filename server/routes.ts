@@ -740,6 +740,201 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Order Tracking routes
+  
+  // Get order tracking information with status history
+  app.get("/api/orders/:id/tracking", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return sendError(res, 404, "Pedido no encontrado", "El pedido solicitado no existe.");
+      }
+
+      // SECURITY: Verify order ownership
+      if (order.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Get status history
+      const statusHistory = await storage.getOrderStatusHistory(req.params.id);
+
+      res.json({
+        order,
+        statusHistory,
+        tracking: {
+          trackingNumber: order.trackingNumber,
+          carrier: order.carrier,
+          estimatedDeliveryDate: order.estimatedDeliveryDate,
+          actualDeliveryDate: order.actualDeliveryDate,
+        }
+      });
+    } catch (error: any) {
+      console.error("Error fetching order tracking:", error);
+      return handleDatabaseError(res, error, "consulta de seguimiento");
+    }
+  });
+
+  // Track order by tracking number (public endpoint)
+  app.get("/api/orders/track/:trackingNumber", async (req, res) => {
+    try {
+      const order = await storage.getOrderByTrackingNumber(req.params.trackingNumber);
+      if (!order) {
+        return sendError(res, 404, "Número de seguimiento no encontrado", "No se encontró ningún pedido con este número de seguimiento.");
+      }
+
+      // Get public status history only
+      const allStatusHistory = await storage.getOrderStatusHistory(order.id);
+      const publicStatusHistory = allStatusHistory.filter(history => history.isPublic);
+
+      res.json({
+        order: {
+          id: order.id.slice(-8).toUpperCase(), // Only show last 8 chars of order ID
+          status: order.status,
+          customerName: order.customerName,
+          total: order.total,
+          createdAt: order.createdAt,
+        },
+        statusHistory: publicStatusHistory,
+        tracking: {
+          trackingNumber: order.trackingNumber,
+          carrier: order.carrier,
+          estimatedDeliveryDate: order.estimatedDeliveryDate,
+          actualDeliveryDate: order.actualDeliveryDate,
+        }
+      });
+    } catch (error: any) {
+      console.error("Error tracking order by tracking number:", error);
+      return handleDatabaseError(res, error, "seguimiento de pedido");
+    }
+  });
+
+  // Admin: Update order status
+  app.patch("/api/admin/orders/:id/status", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { status, statusMessage, location } = req.body;
+      
+      if (!status) {
+        return sendError(res, 400, "Estado requerido", "Debe proporcionar un estado válido.");
+      }
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return sendError(res, 404, "Pedido no encontrado", "El pedido solicitado no existe.");
+      }
+
+      // Update order status with history
+      const success = await storage.updateOrderStatus(
+        req.params.id,
+        status,
+        statusMessage,
+        location,
+        req.user!.id,
+        true // isPublic
+      );
+
+      if (!success) {
+        return sendError(res, 500, "Error al actualizar estado", "No se pudo actualizar el estado del pedido.");
+      }
+
+      // Get updated order and status history
+      const updatedOrder = await storage.getOrder(req.params.id);
+      const statusHistory = await storage.getOrderStatusHistory(req.params.id);
+
+      res.json({
+        order: updatedOrder,
+        statusHistory,
+        message: "Estado actualizado exitosamente"
+      });
+    } catch (error: any) {
+      console.error("Error updating order status:", error);
+      return handleDatabaseError(res, error, "actualización de estado");
+    }
+  });
+
+  // Admin: Add/Update tracking information
+  app.post("/api/admin/orders/:id/tracking", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { trackingNumber, carrier, estimatedDeliveryDate } = req.body;
+      
+      if (!trackingNumber || !carrier) {
+        return sendError(res, 400, "Información de seguimiento requerida", "Debe proporcionar número de seguimiento y transportista.");
+      }
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return sendError(res, 404, "Pedido no encontrado", "El pedido solicitado no existe.");
+      }
+
+      // Update order with tracking information
+      const updatedOrder = await storage.updateOrder(req.params.id, {
+        trackingNumber,
+        carrier,
+        estimatedDeliveryDate: estimatedDeliveryDate ? new Date(estimatedDeliveryDate) : undefined,
+      });
+
+      if (!updatedOrder) {
+        return sendError(res, 500, "Error al actualizar seguimiento", "No se pudo actualizar la información de seguimiento.");
+      }
+
+      // Add status history entry if status should be updated to 'shipped'
+      if (order.status !== 'shipped') {
+        await storage.updateOrderStatus(
+          req.params.id,
+          'shipped',
+          `Pedido enviado con ${carrier} - Número de seguimiento: ${trackingNumber}`,
+          undefined,
+          req.user!.id,
+          true
+        );
+      }
+
+      // Get updated order and status history
+      const finalOrder = await storage.getOrder(req.params.id);
+      const statusHistory = await storage.getOrderStatusHistory(req.params.id);
+
+      res.json({
+        order: finalOrder,
+        statusHistory,
+        message: "Información de seguimiento actualizada exitosamente"
+      });
+    } catch (error: any) {
+      console.error("Error updating tracking information:", error);
+      return handleDatabaseError(res, error, "actualización de seguimiento");
+    }
+  });
+
   // Reviews routes
   app.get("/api/reviews", async (req, res) => {
     try {
