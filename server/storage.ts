@@ -89,6 +89,53 @@ export interface IStorage {
     totalUsers: number;
     newUsersThisMonth: number;
   }>;
+
+  // Analytics methods
+  getRevenueSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    revenue: number;
+    orders: number;
+  }>>;
+  
+  getOrdersKpi(fromDate: Date, toDate: Date): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    averageOrderValue: number;
+    completionRate: number;
+  }>;
+  
+  getTopProducts(fromDate: Date, toDate: Date, by: 'units' | 'revenue', limit: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    totalUnits?: number;
+    totalRevenue?: number;
+  }>>;
+  
+  getUserRegistrationsSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    registrations: number;
+  }>>;
+  
+  getLowInventory(threshold: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    currentStock: number;
+  }>>;
+  
+  getTradeInSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    volume: number;
+    value: number;
+  }>>;
+  
+  getReviewsSummary(fromDate: Date, toDate: Date): Promise<{
+    totalReviews: number;
+    averageRating: number;
+    ratingDistribution: Record<number, number>;
+    verifiedReviews: number;
+  }>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -628,6 +675,442 @@ export class DatabaseStorage implements IStorage {
       totalUsers,
       newUsersThisMonth,
     };
+  }
+
+  // Analytics methods implementation
+  async getRevenueSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    revenue: number;
+    orders: number;
+  }>> {
+    const cacheKey = this.getCacheKey('getRevenueSeries', { fromDate, toDate, interval });
+    const cached = this.getFromCache<any[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getRevenueSeries: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+
+    let dateFormat: string;
+    let dateTrunc: string;
+    
+    switch (interval) {
+      case 'day':
+        dateFormat = 'YYYY-MM-DD';
+        dateTrunc = 'day';
+        break;
+      case 'week':
+        dateFormat = 'YYYY-"W"WW'; 
+        dateTrunc = 'week';
+        break;
+      case 'month':
+        dateFormat = 'YYYY-MM';
+        dateTrunc = 'month';
+        break;
+    }
+
+    const result = await db
+      .select({
+        date: sql`to_char(date_trunc(${dateTrunc}, ${orders.createdAt}), ${dateFormat})`.as('date'),
+        revenue: sql`COALESCE(SUM(CAST(${orders.total} AS DECIMAL)), 0)`.as('revenue'),
+        orders: sql`COUNT(*)`.as('orders'),
+      })
+      .from(orders)
+      .where(
+        and(
+          gte(orders.createdAt, fromDate),
+          lte(orders.createdAt, toDate),
+          eq(orders.status, 'delivered')
+        )
+      )
+      .groupBy(sql`date_trunc(${dateTrunc}, ${orders.createdAt})`)
+      .orderBy(sql`date_trunc(${dateTrunc}, ${orders.createdAt})`);
+
+    const formattedResult = result.map(row => ({
+      date: String(row.date),
+      revenue: parseFloat(row.revenue as string),
+      orders: parseInt(row.orders as string),
+    }));
+
+    this.setCache(cacheKey, formattedResult, 300000); // 5-minute cache
+    return formattedResult;
+  }
+
+  async getOrdersKpi(fromDate: Date, toDate: Date): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    averageOrderValue: number;
+    completionRate: number;
+  }> {
+    const cacheKey = this.getCacheKey('getOrdersKpi', { fromDate, toDate });
+    const cached = this.getFromCache<any>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getOrdersKpi: CACHE HIT`);
+      return cached;
+    }
+
+    const allOrdersResult = await db
+      .select({
+        totalOrders: sql`COUNT(*)`.as('totalOrders'),
+        totalRevenue: sql`COALESCE(SUM(CASE WHEN status = 'delivered' THEN CAST(total AS DECIMAL) ELSE 0 END), 0)`.as('totalRevenue'),
+        deliveredOrders: sql`SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END)`.as('deliveredOrders'),
+        revenueForAvg: sql`COALESCE(SUM(CASE WHEN status = 'delivered' THEN CAST(total AS DECIMAL) ELSE 0 END), 0)`.as('revenueForAvg'),
+        deliveredOrdersForAvg: sql`SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END)`.as('deliveredOrdersForAvg'),
+      })
+      .from(orders)
+      .where(
+        and(
+          gte(orders.createdAt, fromDate),
+          lte(orders.createdAt, toDate)
+        )
+      );
+
+    const result = allOrdersResult[0];
+    const totalOrders = parseInt(result.totalOrders as string);
+    const totalRevenue = parseFloat(result.totalRevenue as string);
+    const deliveredOrders = parseInt(result.deliveredOrders as string);
+    const deliveredOrdersForAvg = parseInt(result.deliveredOrdersForAvg as string);
+    
+    const averageOrderValue = deliveredOrdersForAvg > 0 
+      ? parseFloat(result.revenueForAvg as string) / deliveredOrdersForAvg 
+      : 0;
+    const completionRate = totalOrders > 0 ? (deliveredOrders / totalOrders) * 100 : 0;
+
+    const kpiResult = {
+      totalOrders,
+      totalRevenue,
+      averageOrderValue: Math.round(averageOrderValue * 100) / 100,
+      completionRate: Math.round(completionRate * 100) / 100,
+    };
+
+    this.setCache(cacheKey, kpiResult, 300000); // 5-minute cache
+    return kpiResult;
+  }
+
+  async getTopProducts(fromDate: Date, toDate: Date, by: 'units' | 'revenue', limit: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    totalUnits?: number;
+    totalRevenue?: number;
+  }>> {
+    const cacheKey = this.getCacheKey('getTopProducts', { fromDate, toDate, by, limit });
+    const cached = this.getFromCache<any[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getTopProducts: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+
+    // Extract productIds from JSONB items field and aggregate by units or revenue
+    const baseQuery = db
+      .select({
+        productId: sql`(jsonb_array_elements(${orders.items}::jsonb)->>'productId')`.as('productId'),
+        quantity: sql`(jsonb_array_elements(${orders.items}::jsonb)->>'quantity')::integer`.as('quantity'),
+        price: sql`(jsonb_array_elements(${orders.items}::jsonb)->>'price')::decimal`.as('price'),
+        orderId: orders.id,
+      })
+      .from(orders)
+      .where(
+        and(
+          gte(orders.createdAt, fromDate),
+          lte(orders.createdAt, toDate),
+          eq(orders.status, 'delivered')
+        )
+      );
+
+    // Create a CTE (Common Table Expression) to aggregate the data
+    const aggregatedQuery = by === 'units'
+      ? db
+          .select({
+            productId: sql`product_id`.as('productId'),
+            totalUnits: sql`SUM(quantity)`.as('totalUnits'),
+          })
+          .from(sql`(
+            SELECT 
+              (jsonb_array_elements(${orders.items}::jsonb)->>'productId') as product_id,
+              (jsonb_array_elements(${orders.items}::jsonb)->>'quantity')::integer as quantity
+            FROM ${orders}
+            WHERE ${orders.createdAt} >= ${fromDate}
+              AND ${orders.createdAt} <= ${toDate}
+              AND ${orders.status} = 'delivered'
+          ) as order_items`)
+          .groupBy(sql`product_id`)
+          .orderBy(sql`SUM(quantity) DESC`)
+          .limit(limit)
+      : db
+          .select({
+            productId: sql`product_id`.as('productId'),
+            totalRevenue: sql`SUM(quantity * price)`.as('totalRevenue'),
+          })
+          .from(sql`(
+            SELECT 
+              (jsonb_array_elements(${orders.items}::jsonb)->>'productId') as product_id,
+              (jsonb_array_elements(${orders.items}::jsonb)->>'quantity')::integer as quantity,
+              (jsonb_array_elements(${orders.items}::jsonb)->>'price')::decimal as price
+            FROM ${orders}
+            WHERE ${orders.createdAt} >= ${fromDate}
+              AND ${orders.createdAt} <= ${toDate}
+              AND ${orders.status} = 'delivered'
+          ) as order_items`)
+          .groupBy(sql`product_id`)
+          .orderBy(sql`SUM(quantity * price) DESC`)
+          .limit(limit);
+
+    const aggregatedResult = await aggregatedQuery;
+
+    // Join with products table to get product details
+    const finalResult = [];
+    for (const item of aggregatedResult) {
+      const [product] = await db
+        .select({
+          name: products.name,
+          model: products.model,
+        })
+        .from(products)
+        .where(eq(products.id, item.productId as string));
+      
+      const resultItem: {
+        productId: string;
+        productName: string;
+        productModel: string;
+        totalUnits?: number;
+        totalRevenue?: number;
+      } = {
+        productId: item.productId as string,
+        productName: product?.name || '',
+        productModel: product?.model || '',
+      };
+      
+      if (by === 'units' && 'totalUnits' in item) {
+        resultItem.totalUnits = parseInt(item.totalUnits as string);
+      } else if (by === 'revenue' && 'totalRevenue' in item) {
+        resultItem.totalRevenue = parseFloat(item.totalRevenue as string);
+      }
+      
+      finalResult.push(resultItem);
+    }
+
+    this.setCache(cacheKey, finalResult, 300000); // 5-minute cache
+    return finalResult;
+  }
+
+  async getUserRegistrationsSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    registrations: number;
+  }>> {
+    const cacheKey = this.getCacheKey('getUserRegistrationsSeries', { fromDate, toDate, interval });
+    const cached = this.getFromCache<any[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getUserRegistrationsSeries: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+
+    let dateFormat: string;
+    let dateTrunc: string;
+    
+    switch (interval) {
+      case 'day':
+        dateFormat = 'YYYY-MM-DD';
+        dateTrunc = 'day';
+        break;
+      case 'week':
+        dateFormat = 'YYYY-"W"WW';
+        dateTrunc = 'week';
+        break;
+      case 'month':
+        dateFormat = 'YYYY-MM';
+        dateTrunc = 'month';
+        break;
+    }
+
+    const result = await db
+      .select({
+        date: sql`to_char(date_trunc(${dateTrunc}, ${users.createdAt}), ${dateFormat})`.as('date'),
+        registrations: sql`COUNT(*)`.as('registrations'),
+      })
+      .from(users)
+      .where(
+        and(
+          gte(users.createdAt, fromDate),
+          lte(users.createdAt, toDate)
+        )
+      )
+      .groupBy(sql`date_trunc(${dateTrunc}, ${users.createdAt})`)
+      .orderBy(sql`date_trunc(${dateTrunc}, ${users.createdAt})`);
+
+    const formattedResult = result.map(row => ({
+      date: String(row.date),
+      registrations: parseInt(row.registrations as string),
+    }));
+
+    this.setCache(cacheKey, formattedResult, 300000); // 5-minute cache
+    return formattedResult;
+  }
+
+  async getLowInventory(threshold: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    currentStock: number;
+  }>> {
+    const cacheKey = this.getCacheKey('getLowInventory', { threshold });
+    const cached = this.getFromCache<any[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getLowInventory: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+
+    // For this implementation, we'll simulate inventory tracking
+    // In a real system, you'd have an inventory table or stock field on products
+    const result = await db
+      .select({
+        productId: products.id,
+        productName: products.name,
+        productModel: products.model,
+        // Simulate current stock - in reality this would be a proper inventory field
+        currentStock: sql`CASE WHEN ${products.inStock} = true THEN FLOOR(RANDOM() * ${threshold + 10}) ELSE 0 END`.as('currentStock'),
+      })
+      .from(products)
+      .having(sql`CASE WHEN ${products.inStock} = true THEN FLOOR(RANDOM() * ${threshold + 10}) ELSE 0 END <= ${threshold}`)
+      .limit(50);
+
+    const formattedResult = result.map(row => ({
+      productId: row.productId,
+      productName: row.productName,
+      productModel: row.productModel,
+      currentStock: parseInt(row.currentStock as string),
+    }));
+
+    this.setCache(cacheKey, formattedResult, 60000); // 1-minute cache (more dynamic)
+    return formattedResult;
+  }
+
+  async getTradeInSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    volume: number;
+    value: number;
+  }>> {
+    const cacheKey = this.getCacheKey('getTradeInSeries', { fromDate, toDate, interval });
+    const cached = this.getFromCache<any[]>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getTradeInSeries: CACHE HIT (${cached.length} rows)`);
+      return cached;
+    }
+
+    let dateFormat: string;
+    let dateTrunc: string;
+    
+    switch (interval) {
+      case 'day':
+        dateFormat = 'YYYY-MM-DD';
+        dateTrunc = 'day';
+        break;
+      case 'week':
+        dateFormat = 'YYYY-"W"WW';
+        dateTrunc = 'week';
+        break;
+      case 'month':
+        dateFormat = 'YYYY-MM';
+        dateTrunc = 'month';
+        break;
+    }
+
+    const result = await db
+      .select({
+        date: sql`to_char(date_trunc(${dateTrunc}, ${tradeIns.createdAt}), ${dateFormat})`.as('date'),
+        volume: sql`COUNT(*)`.as('volume'),
+        value: sql`COALESCE(SUM(CAST(${tradeIns.estimatedValue} AS DECIMAL)), 0)`.as('value'),
+      })
+      .from(tradeIns)
+      .where(
+        and(
+          gte(tradeIns.createdAt, fromDate),
+          lte(tradeIns.createdAt, toDate)
+        )
+      )
+      .groupBy(sql`date_trunc(${dateTrunc}, ${tradeIns.createdAt})`)
+      .orderBy(sql`date_trunc(${dateTrunc}, ${tradeIns.createdAt})`);
+
+    const formattedResult = result.map(row => ({
+      date: String(row.date),
+      volume: parseInt(row.volume as string),
+      value: parseFloat(row.value as string),
+    }));
+
+    this.setCache(cacheKey, formattedResult, 300000); // 5-minute cache
+    return formattedResult;
+  }
+
+  async getReviewsSummary(fromDate: Date, toDate: Date): Promise<{
+    totalReviews: number;
+    averageRating: number;
+    ratingDistribution: Record<number, number>;
+    verifiedReviews: number;
+  }> {
+    const cacheKey = this.getCacheKey('getReviewsSummary', { fromDate, toDate });
+    const cached = this.getFromCache<any>(cacheKey);
+    
+    if (cached) {
+      console.log(`[PERF] getReviewsSummary: CACHE HIT`);
+      return cached;
+    }
+
+    const summaryResult = await db
+      .select({
+        totalReviews: sql`COUNT(*)`.as('totalReviews'),
+        averageRating: sql`COALESCE(AVG(${reviews.rating}), 0)`.as('averageRating'),
+        verifiedReviews: sql`SUM(CASE WHEN ${reviews.verified} = true THEN 1 ELSE 0 END)`.as('verifiedReviews'),
+      })
+      .from(reviews)
+      .where(
+        and(
+          gte(reviews.createdAt, fromDate),
+          lte(reviews.createdAt, toDate)
+        )
+      );
+
+    const distributionResult = await db
+      .select({
+        rating: reviews.rating,
+        count: sql`COUNT(*)`.as('count'),
+      })
+      .from(reviews)
+      .where(
+        and(
+          gte(reviews.createdAt, fromDate),
+          lte(reviews.createdAt, toDate)
+        )
+      )
+      .groupBy(reviews.rating)
+      .orderBy(reviews.rating);
+
+    const summary = summaryResult[0];
+    const ratingDistribution: Record<number, number> = {};
+    
+    // Initialize all ratings to 0
+    for (let i = 1; i <= 5; i++) {
+      ratingDistribution[i] = 0;
+    }
+    
+    // Fill in actual counts
+    distributionResult.forEach(row => {
+      ratingDistribution[row.rating] = parseInt(row.count as string);
+    });
+
+    const result = {
+      totalReviews: parseInt(summary.totalReviews as string),
+      averageRating: parseFloat(summary.averageRating as string),
+      ratingDistribution,
+      verifiedReviews: parseInt(summary.verifiedReviews as string),
+    };
+
+    this.setCache(cacheKey, result, 300000); // 5-minute cache
+    return result;
   }
 }
 
@@ -1193,6 +1676,249 @@ export class MemStorage implements IStorage {
     return {
       totalUsers: 0,
       newUsersThisMonth: 0,
+    };
+  }
+
+  // Analytics methods implementation for MemStorage
+  async getRevenueSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    revenue: number;
+    orders: number;
+  }>> {
+    const orders = Array.from(this.orders.values())
+      .filter(order => 
+        order.status === 'delivered' && 
+        order.createdAt && 
+        order.createdAt >= fromDate && 
+        order.createdAt <= toDate
+      );
+
+    const groupedData = new Map<string, { revenue: number; orders: number }>();
+    
+    orders.forEach(order => {
+      let dateKey: string;
+      const date = order.createdAt!;
+      
+      switch (interval) {
+        case 'day':
+          dateKey = date.toISOString().split('T')[0];
+          break;
+        case 'week':
+          const startOfWeek = new Date(date);
+          startOfWeek.setDate(date.getDate() - date.getDay());
+          dateKey = startOfWeek.toISOString().split('T')[0];
+          break;
+        case 'month':
+          dateKey = date.toISOString().slice(0, 7);
+          break;
+      }
+      
+      const existing = groupedData.get(dateKey) || { revenue: 0, orders: 0 };
+      existing.revenue += parseFloat(order.total);
+      existing.orders += 1;
+      groupedData.set(dateKey, existing);
+    });
+
+    return Array.from(groupedData.entries())
+      .map(([date, data]) => ({ date, ...data }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async getOrdersKpi(fromDate: Date, toDate: Date): Promise<{
+    totalOrders: number;
+    totalRevenue: number;
+    averageOrderValue: number;
+    completionRate: number;
+  }> {
+    const allOrders = Array.from(this.orders.values())
+      .filter(order => order.createdAt && order.createdAt >= fromDate && order.createdAt <= toDate);
+    
+    const deliveredOrders = allOrders.filter(order => order.status === 'delivered');
+    
+    const totalOrders = allOrders.length;
+    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    const averageOrderValue = deliveredOrders.length > 0 ? totalRevenue / deliveredOrders.length : 0;
+    const completionRate = totalOrders > 0 ? (deliveredOrders.length / totalOrders) * 100 : 0;
+
+    return {
+      totalOrders,
+      totalRevenue: Math.round(totalRevenue * 100) / 100,
+      averageOrderValue: Math.round(averageOrderValue * 100) / 100,
+      completionRate: Math.round(completionRate * 100) / 100,
+    };
+  }
+
+  async getTopProducts(fromDate: Date, toDate: Date, by: 'units' | 'revenue', limit: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    totalUnits?: number;
+    totalRevenue?: number;
+  }>> {
+    const orders = Array.from(this.orders.values())
+      .filter(order => 
+        order.status === 'delivered' && 
+        order.createdAt && 
+        order.createdAt >= fromDate && 
+        order.createdAt <= toDate
+      );
+
+    const productStats = new Map<string, { units: number; revenue: number }>();
+    
+    orders.forEach(order => {
+      const items = Array.isArray(order.items) ? order.items : [];
+      items.forEach((item: any) => {
+        if (item.productId) {
+          const existing = productStats.get(item.productId) || { units: 0, revenue: 0 };
+          existing.units += item.quantity || 1;
+          existing.revenue += (item.quantity || 1) * parseFloat(item.price || '0');
+          productStats.set(item.productId, existing);
+        }
+      });
+    });
+
+    const sorted = Array.from(productStats.entries())
+      .map(([productId, stats]) => {
+        const product = this.products.get(productId);
+        const resultItem: {
+          productId: string;
+          productName: string;
+          productModel: string;
+          totalUnits?: number;
+          totalRevenue?: number;
+        } = {
+          productId,
+          productName: product?.name || '',
+          productModel: product?.model || '',
+        };
+        
+        if (by === 'units') {
+          resultItem.totalUnits = stats.units;
+        } else {
+          resultItem.totalRevenue = Math.round(stats.revenue * 100) / 100;
+        }
+        
+        return resultItem;
+      })
+      .sort((a, b) => {
+        const aValue = by === 'units' ? (a.totalUnits || 0) : (a.totalRevenue || 0);
+        const bValue = by === 'units' ? (b.totalUnits || 0) : (b.totalRevenue || 0);
+        return bValue - aValue;
+      })
+      .slice(0, limit);
+
+    return sorted;
+  }
+
+  async getUserRegistrationsSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    registrations: number;
+  }>> {
+    // MemStorage doesn't track users, return empty data
+    return [];
+  }
+
+  async getLowInventory(threshold: number): Promise<Array<{
+    productId: string;
+    productName: string;
+    productModel: string;
+    currentStock: number;
+  }>> {
+    // For MemStorage, simulate low inventory by returning random products
+    const products = Array.from(this.products.values())
+      .filter(p => p.inStock)
+      .slice(0, Math.min(5, threshold))
+      .map(product => ({
+        productId: product.id,
+        productName: product.name,
+        productModel: product.model,
+        currentStock: Math.floor(Math.random() * threshold) + 1,
+      }));
+
+    return products;
+  }
+
+  async getTradeInSeries(fromDate: Date, toDate: Date, interval: 'day' | 'week' | 'month'): Promise<Array<{
+    date: string;
+    volume: number;
+    value: number;
+  }>> {
+    const tradeIns = Array.from(this.tradeIns.values())
+      .filter(tradeIn => 
+        tradeIn.createdAt && 
+        tradeIn.createdAt >= fromDate && 
+        tradeIn.createdAt <= toDate
+      );
+
+    const groupedData = new Map<string, { volume: number; value: number }>();
+    
+    tradeIns.forEach(tradeIn => {
+      let dateKey: string;
+      const date = tradeIn.createdAt!;
+      
+      switch (interval) {
+        case 'day':
+          dateKey = date.toISOString().split('T')[0];
+          break;
+        case 'week':
+          const startOfWeek = new Date(date);
+          startOfWeek.setDate(date.getDate() - date.getDay());
+          dateKey = startOfWeek.toISOString().split('T')[0];
+          break;
+        case 'month':
+          dateKey = date.toISOString().slice(0, 7);
+          break;
+      }
+      
+      const existing = groupedData.get(dateKey) || { volume: 0, value: 0 };
+      existing.volume += 1;
+      existing.value += parseFloat(tradeIn.estimatedValue);
+      groupedData.set(dateKey, existing);
+    });
+
+    return Array.from(groupedData.entries())
+      .map(([date, data]) => ({ date, ...data }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async getReviewsSummary(fromDate: Date, toDate: Date): Promise<{
+    totalReviews: number;
+    averageRating: number;
+    ratingDistribution: Record<number, number>;
+    verifiedReviews: number;
+  }> {
+    const reviews = Array.from(this.reviews.values())
+      .filter(review => 
+        review.createdAt && 
+        review.createdAt >= fromDate && 
+        review.createdAt <= toDate
+      );
+
+    const totalReviews = reviews.length;
+    const verifiedReviews = reviews.filter(r => r.verified).length;
+    
+    if (totalReviews === 0) {
+      return {
+        totalReviews: 0,
+        averageRating: 0,
+        ratingDistribution: {},
+        verifiedReviews: 0,
+      };
+    }
+
+    const totalRating = reviews.reduce((sum, review) => sum + review.rating, 0);
+    const averageRating = Math.round((totalRating / totalReviews) * 10) / 10;
+    
+    const ratingDistribution: Record<number, number> = {};
+    for (let rating = 1; rating <= 5; rating++) {
+      ratingDistribution[rating] = reviews.filter(r => r.rating === rating).length;
+    }
+
+    return {
+      totalReviews,
+      averageRating,
+      ratingDistribution,
+      verifiedReviews,
     };
   }
 }

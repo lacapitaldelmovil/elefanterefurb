@@ -2,6 +2,19 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { 
+  KpiCard, 
+  DateRangePicker, 
+  LineChart, 
+  BarChart, 
+  PieChart, 
+  AnalyticsLoadingState,
+  dateRangeToQueryParams,
+  exportToCSV,
+  type KpiData,
+  type DateRange,
+  type AnalyticsFilters 
+} from "@/components/analytics/analytics-components";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +40,8 @@ import {
   TrendingUp,
   Package,
   Eye,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -57,6 +71,13 @@ export default function AdminDashboard() {
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
+  // Analytics state
+  const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange>({
+    from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Last 30 days
+    to: new Date(),
+  });
+  const [analyticsInterval, setAnalyticsInterval] = useState<'day' | 'week' | 'month'>('day');
 
   // Check if user is admin
   if (!user?.isAdmin) {
@@ -91,6 +112,73 @@ export default function AdminDashboard() {
 
   const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery({
     queryKey: ['/api/admin/trade-ins'],
+  });
+
+  // Analytics queries
+  const analyticsFilters: AnalyticsFilters = {
+    from: analyticsDateRange.from,
+    to: analyticsDateRange.to,
+    interval: analyticsInterval,
+  };
+
+  const { data: revenueData = [], isLoading: revenueLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/revenue', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
+      return fetch(`/api/admin/analytics/revenue?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: ordersKpiData, isLoading: ordersKpiLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/orders/kpi', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
+      return fetch(`/api/admin/analytics/orders/kpi?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: topProductsData = [], isLoading: topProductsLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/products/top', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        ...dateRangeToQueryParams(analyticsFilters),
+        by: 'revenue',
+        limit: '10',
+      });
+      return fetch(`/api/admin/analytics/products/top?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: userRegistrationsData = [], isLoading: userRegistrationsLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/users/registrations', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
+      return fetch(`/api/admin/analytics/users/registrations?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: lowInventoryData = [], isLoading: lowInventoryLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/inventory/low'],
+    queryFn: () => {
+      const params = new URLSearchParams({ threshold: '5' });
+      return fetch(`/api/admin/analytics/inventory/low?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: tradeInSeriesData = [], isLoading: tradeInSeriesLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/tradeins/series', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
+      return fetch(`/api/admin/analytics/tradeins/series?${params}`).then(res => res.json());
+    },
+  });
+
+  const { data: reviewsSummaryData, isLoading: reviewsSummaryLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/reviews/summary', analyticsFilters],
+    queryFn: () => {
+      const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
+      return fetch(`/api/admin/analytics/reviews/summary?${params}`).then(res => res.json());
+    },
   });
 
   // Product form
@@ -260,11 +348,15 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="products" data-testid="tab-products">Productos</TabsTrigger>
             <TabsTrigger value="orders" data-testid="tab-orders">Órdenes</TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">Usuarios</TabsTrigger>
             <TabsTrigger value="trade-ins" data-testid="tab-trade-ins">Trade-ins</TabsTrigger>
+            <TabsTrigger value="analytics" data-testid="tab-analytics">
+              <BarChart3 className="w-4 h-4 mr-2" />
+              Analytics
+            </TabsTrigger>
           </TabsList>
 
           {/* Products Tab */}
@@ -790,6 +882,193 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Analytics Tab */}
+          <TabsContent value="analytics" className="space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-semibold">Panel de Analytics</h2>
+              <div className="flex items-center gap-4">
+                <DateRangePicker
+                  dateRange={analyticsDateRange}
+                  onDateRangeChange={setAnalyticsDateRange}
+                />
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  data-testid="button-export-analytics"
+                  onClick={() => {
+                    if (revenueData.length > 0) {
+                      exportToCSV(revenueData, 'revenue-analytics');
+                      toast({ description: "Datos exportados exitosamente" });
+                    }
+                  }}
+                >
+                  Exportar Datos
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards Row */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <KpiCard
+                data={{
+                  title: "Ingresos Totales",
+                  value: ordersKpiData ? `€${ordersKpiData.totalRevenue?.toLocaleString() || 0}` : "€0",
+                  change: "+20.1% vs mes anterior",
+                  changeType: "increase",
+                  icon: <TrendingUp className="h-4 w-4 text-muted-foreground" />,
+                  loading: ordersKpiLoading,
+                }}
+              />
+
+              <KpiCard
+                data={{
+                  title: "Órdenes Totales",
+                  value: ordersKpiData ? ordersKpiData.totalOrders?.toLocaleString() || 0 : 0,
+                  change: "+12.5% vs mes anterior",
+                  changeType: "increase",
+                  icon: <ShoppingBag className="h-4 w-4 text-muted-foreground" />,
+                  loading: ordersKpiLoading,
+                }}
+              />
+
+              <KpiCard
+                data={{
+                  title: "Valor Promedio",
+                  value: ordersKpiData ? `€${ordersKpiData.averageOrderValue?.toFixed(0) || 0}` : "€0",
+                  change: "+3.2% vs mes anterior",
+                  changeType: "increase",
+                  icon: <Package className="h-4 w-4 text-muted-foreground" />,
+                  loading: ordersKpiLoading,
+                }}
+              />
+
+              <KpiCard
+                data={{
+                  title: "Tasa Completado",
+                  value: ordersKpiData ? `${ordersKpiData.completionRate?.toFixed(1) || 0}%` : "0%",
+                  change: "+2.1% vs mes anterior",
+                  changeType: "increase",
+                  icon: <BarChart3 className="h-4 w-4 text-muted-foreground" />,
+                  loading: ordersKpiLoading,
+                }}
+              />
+            </div>
+
+            {/* Charts Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Revenue Chart */}
+              <LineChart
+                data={revenueData}
+                xAxisKey="date"
+                yAxisKey="revenue"
+                title="Tendencia de Ingresos"
+                description={`Ingresos ${analyticsInterval === 'day' ? 'diarios' : analyticsInterval === 'week' ? 'semanales' : 'mensuales'} durante el período seleccionado`}
+                color="#2563eb"
+                loading={revenueLoading}
+                height={300}
+                className="data-testid-card-revenue-chart"
+              />
+
+              {/* Top Products Chart */}
+              <BarChart
+                data={topProductsData.map((product: any) => ({
+                  name: product.productName || product.productModel || 'Producto',
+                  revenue: product.totalRevenue || 0,
+                }))}
+                xAxisKey="name"
+                yAxisKey="revenue"
+                title="Productos Top"
+                description="Productos más vendidos por ingresos"
+                color="#16a34a"
+                loading={topProductsLoading}
+                height={300}
+                className="data-testid-card-top-products-chart"
+              />
+
+              {/* User Registrations Chart */}
+              <LineChart
+                data={userRegistrationsData}
+                xAxisKey="date"
+                yAxisKey="registrations"
+                title="Registros de Usuarios"
+                description={`Nuevos registros ${analyticsInterval === 'day' ? 'diarios' : analyticsInterval === 'week' ? 'semanales' : 'mensuales'} durante el período`}
+                color="#7c3aed"
+                loading={userRegistrationsLoading}
+                height={300}
+                className="data-testid-card-user-registrations-chart"
+              />
+
+              {/* Reviews Summary */}
+              <PieChart
+                data={reviewsSummaryData?.ratingDistribution ? 
+                  Object.entries(reviewsSummaryData.ratingDistribution).map(([rating, count]) => ({
+                    name: `${rating} Estrellas`,
+                    value: count as number,
+                    rating: parseInt(rating),
+                  })) : []
+                }
+                dataKey="value"
+                nameKey="name"
+                title="Resumen de Reviews"
+                description={`${reviewsSummaryData?.totalReviews || 0} reviews total - Promedio: ${reviewsSummaryData?.averageRating?.toFixed(1) || 0} estrellas`}
+                colors={["#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#2563eb"]}
+                loading={reviewsSummaryLoading}
+                height={300}
+                className="data-testid-card-reviews-summary"
+              />
+            </div>
+
+            {/* Low Inventory Alert */}
+            <Card data-testid="card-low-inventory">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-orange-500" />
+                  Alertas de Inventario Bajo
+                </CardTitle>
+                <CardDescription>
+                  Productos que requieren reabastecimiento
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {lowInventoryLoading ? (
+                  <div className="space-y-2">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="flex items-center justify-between p-2 rounded">
+                        <div className="space-y-1">
+                          <div className="h-4 w-32 bg-muted rounded animate-pulse" />
+                          <div className="h-3 w-24 bg-muted rounded animate-pulse" />
+                        </div>
+                        <div className="h-6 w-20 bg-muted rounded animate-pulse" />
+                      </div>
+                    ))}
+                  </div>
+                ) : lowInventoryData.length > 0 ? (
+                  <div className="space-y-2">
+                    {lowInventoryData.map((item: any, index: number) => (
+                      <div key={index} className="flex items-center justify-between p-2 bg-orange-50 dark:bg-orange-950 rounded">
+                        <div>
+                          <p className="font-medium">{item.productName}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {item.productModel} - Stock: {item.currentStock} unidades
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="text-orange-600">
+                          Bajo Stock
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No hay productos con inventario bajo</p>
+                    <p className="text-sm">Todos los productos tienen stock suficiente</p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

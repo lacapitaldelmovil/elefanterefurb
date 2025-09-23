@@ -7,6 +7,24 @@ import { z } from "zod";
 import { setupAuth } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 
+// Analytics query parameter schemas
+const analyticsDateRangeSchema = z.object({
+  from: z.string().transform((val) => new Date(val)).optional(),
+  to: z.string().transform((val) => new Date(val)).optional(),
+  interval: z.enum(['day', 'week', 'month']).optional(),
+});
+
+const topProductsSchema = z.object({
+  from: z.string().transform((val) => new Date(val)).optional(),
+  to: z.string().transform((val) => new Date(val)).optional(),
+  by: z.enum(['units', 'revenue']).optional(),
+  limit: z.string().transform((val) => parseInt(val, 10)).optional(),
+});
+
+const lowInventorySchema = z.object({
+  threshold: z.string().transform((val) => parseInt(val, 10)).optional(),
+});
+
 // Standardized error response helper
 function sendError(res: any, status: number, messageEs: string, details?: string, code?: string, errors?: any[]) {
   const response: any = { message: messageEs };
@@ -1218,6 +1236,205 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid product data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create product" });
+    }
+  });
+
+  // Analytics routes - require admin privileges
+  app.get("/api/admin/analytics/revenue", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to, interval } = analyticsDateRangeSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const intervalType = interval || 'day';
+
+      const data = await storage.getRevenueSeries(fromDate, toDate, intervalType);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching revenue analytics:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch revenue analytics" });
+    }
+  });
+
+  app.get("/api/admin/analytics/orders/kpi", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to } = analyticsDateRangeSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      const data = await storage.getOrdersKpi(fromDate, toDate);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching orders KPI:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch orders KPI" });
+    }
+  });
+
+  app.get("/api/admin/analytics/products/top", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to, by, limit } = topProductsSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const sortBy = by || 'revenue';
+      const limitValue = limit || 10;
+
+      const data = await storage.getTopProducts(fromDate, toDate, sortBy, limitValue);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching top products:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch top products" });
+    }
+  });
+
+  app.get("/api/admin/analytics/users/registrations", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to, interval } = analyticsDateRangeSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const intervalType = interval || 'day';
+
+      const data = await storage.getUserRegistrationsSeries(fromDate, toDate, intervalType);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching user registrations:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch user registrations" });
+    }
+  });
+
+  app.get("/api/admin/analytics/inventory/low", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { threshold } = lowInventorySchema.parse(req.query);
+      const thresholdValue = threshold || 5;
+
+      const data = await storage.getLowInventory(thresholdValue);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching low inventory:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch low inventory" });
+    }
+  });
+
+  app.get("/api/admin/analytics/tradeins/series", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to, interval } = analyticsDateRangeSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const intervalType = interval || 'day';
+
+      const data = await storage.getTradeInSeries(fromDate, toDate, intervalType);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching trade-in series:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch trade-in series" });
+    }
+  });
+
+  app.get("/api/admin/analytics/reviews/summary", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { from, to } = analyticsDateRangeSchema.parse(req.query);
+      
+      // Default to last 30 days if no dates provided
+      const toDate = to || new Date();
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      const data = await storage.getReviewsSummary(fromDate, toDate);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching reviews summary:", error);
+      if (error instanceof z.ZodError) {
+        return handleValidationError(res, error);
+      }
+      res.status(500).json({ message: "Failed to fetch reviews summary" });
     }
   });
 
