@@ -20,6 +20,7 @@ import AdminDashboard from "@/pages/admin";
 import NotificationPreferencesPage from "@/pages/notification-preferences";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
+import BottomNav from "@/components/layout/bottom-nav";
 import CartDrawer from "@/components/cart/cart-drawer";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -50,7 +51,7 @@ function AppWithAuth() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1">
+      <main className="flex-1 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/catalog" component={Catalog} />
@@ -69,6 +70,7 @@ function AppWithAuth() {
         </Switch>
       </main>
       <Footer />
+      <BottomNav />
       <CartDrawer />
     </div>
   );
