@@ -1,5 +1,5 @@
 // ElefanteRefurb Authentication Page - from javascript_auth_all_persistance integration
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Redirect } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,36 @@ export default function AuthPage() {
       phone: "",
     },
   });
+
+  // Reset forms when toggling between login/register modes
+  useEffect(() => {
+    console.log('[AUTH DEBUG] Mode changed to:', isLogin ? 'login' : 'register');
+    
+    if (isLogin) {
+      // Reset login form to clear any residual values
+      loginForm.reset({
+        email: "",
+        password: "",
+      });
+      console.log('[AUTH DEBUG] Login form reset. Current values:', loginForm.getValues());
+    } else {
+      // Reset register form to clear any residual values
+      registerForm.reset({
+        email: "",
+        password: "",
+        firstName: "",
+        lastName: "",
+        phone: "",
+      });
+      console.log('[AUTH DEBUG] Register form reset. Current values:', registerForm.getValues());
+    }
+  }, [isLogin, loginForm, registerForm]);
+
+  // Debug form values on every render
+  console.log('[AUTH DEBUG] Current form values:');
+  console.log('  - Login form:', loginForm.getValues());
+  console.log('  - Register form:', registerForm.getValues());
+  console.log('  - Current mode:', isLogin ? 'login' : 'register');
 
   const onLoginSubmit = (data: LoginFormData) => {
     loginMutation.mutate(data);
@@ -249,7 +279,10 @@ export default function AuthPage() {
                 <div className="mt-4 text-center">
                   <Button
                     variant="link"
-                    onClick={() => setIsLogin(!isLogin)}
+                    onClick={() => {
+                      console.log('[AUTH DEBUG] Toggling auth mode from', isLogin ? 'login' : 'register', 'to', !isLogin ? 'login' : 'register');
+                      setIsLogin(!isLogin);
+                    }}
                     data-testid="button-toggle-auth-mode"
                   >
                     {isLogin 
