@@ -1,7 +1,7 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star, Package, GitCompareArrows, Check } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
 import { Link } from "wouter";
@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { useCartStore } from "@/lib/cart-store";
 import { useComparisonStore } from "@/lib/comparison-store";
 import { Product, Review } from "@shared/schema";
@@ -20,6 +21,7 @@ import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 export default function ProductDetail() {
   const { id } = useParams();
   const [selectedImage, setSelectedImage] = useState(0);
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [quantity, setQuantity] = useState(1);
   const [reviewFilters, setReviewFilters] = useState({
     rating: "all",
@@ -203,6 +205,54 @@ export default function ProductDetail() {
     ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length 
     : 0;
 
+  // Carousel handlers
+  const handleDotClick = useCallback((index: number) => {
+    if (carouselApi) {
+      carouselApi.scrollTo(index);
+    }
+    setSelectedImage(index);
+  }, [carouselApi]);
+
+  const handleThumbnailClick = useCallback((index: number) => {
+    if (carouselApi) {
+      carouselApi.scrollTo(index);
+    }
+    setSelectedImage(index);
+  }, [carouselApi]);
+
+  // Sync carousel with selected image state
+  useEffect(() => {
+    if (!carouselApi) return;
+
+    const onSelect = () => {
+      const selectedIndex = carouselApi.selectedScrollSnap();
+      setSelectedImage(selectedIndex);
+    };
+
+    carouselApi.on('select', onSelect);
+    return () => {
+      carouselApi.off('select', onSelect);
+    };
+  }, [carouselApi]);
+
+  // Initialize selected image when carousel API is ready
+  useEffect(() => {
+    if (carouselApi && selectedImage !== undefined) {
+      carouselApi.scrollTo(selectedImage, true);
+    }
+  }, [carouselApi, selectedImage]);
+
+  // Keyboard navigation handler for carousel (scoped, not global)
+  const handleCarouselKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      carouselApi?.scrollPrev();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      carouselApi?.scrollNext();
+    }
+  }, [carouselApi]);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -217,35 +267,97 @@ export default function ProductDetail() {
         <div className="grid lg:grid-cols-2 gap-12">
           {/* Product Images */}
           <div className="space-y-4">
-            <div className="relative">
-              <img
-                src={product.images[selectedImage]}
-                alt={product.name}
-                className="w-full h-96 object-cover rounded-lg"
-                data-testid="img-product-main"
-              />
-              <div className="absolute top-4 left-4">
-                <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(product.condition))}>
-                  {getConditionText(product.condition)}
-                </Badge>
-              </div>
+            {/* Swipeable Image Gallery */}
+            <div 
+              className="relative focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg" 
+              tabIndex={0}
+              onKeyDown={handleCarouselKeyDown}
+              aria-label="Product image carousel. Use arrow keys to navigate."
+            >
+              <Carousel
+                className="w-full max-w-full"
+                setApi={setCarouselApi}
+                opts={{
+                  align: "start",
+                  loop: true,
+                }}
+                data-testid="carousel-product"
+              >
+                <CarouselContent className="-ml-0">
+                  {product.images.map((image, index) => (
+                    <CarouselItem key={index} className="pl-0">
+                      <div className="relative">
+                        {index === selectedImage ? (
+                          <div data-testid="img-main">
+                            <img
+                              src={image}
+                              alt={`${product.name} - Image ${index + 1} of ${product.images.length}`}
+                              className="w-full h-96 object-cover rounded-lg"
+                              data-testid="img-product-main"
+                              loading="eager"
+                              fetchPriority="high"
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={image}
+                            alt={`${product.name} - Image ${index + 1} of ${product.images.length}`}
+                            className="w-full h-96 object-cover rounded-lg"
+                            data-testid={`img-slide-${index}`}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        )}
+                        <div className="absolute top-4 left-4">
+                          <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(product.condition))}>
+                            {getConditionText(product.condition)}
+                          </Badge>
+                        </div>
+                      </div>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+              </Carousel>
+              
+              {/* Pagination Dots */}
+              {product.images.length > 1 && (
+                <div className="flex justify-center mt-4 space-x-2" role="tablist" aria-label="Image gallery navigation">
+                  {product.images.map((_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleDotClick(index)}
+                      className={cn(
+                        "w-2 h-2 rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
+                        selectedImage === index 
+                          ? "bg-primary scale-125" 
+                          : "bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                      )}
+                      data-testid={`dot-${index}`}
+                      role="tab"
+                      aria-selected={selectedImage === index}
+                      aria-label={`Go to image ${index + 1} of ${product.images.length}`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
             
             {/* Thumbnail images */}
-            <div className="flex space-x-4">
+            <div className="flex space-x-4 overflow-x-auto pb-2">
               {product.images.map((image, index) => (
                 <button
                   key={index}
-                  onClick={() => setSelectedImage(index)}
+                  onClick={() => handleThumbnailClick(index)}
                   className={cn(
-                    "w-20 h-20 rounded-lg overflow-hidden border-2",
-                    selectedImage === index ? "border-primary" : "border-transparent"
+                    "flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
+                    selectedImage === index ? "border-primary scale-105" : "border-transparent hover:border-muted-foreground/30"
                   )}
-                  data-testid={`button-image-${index}`}
+                  data-testid={`thumb-${index}`}
+                  aria-label={`View image ${index + 1} of ${product.images.length}`}
                 >
                   <img
                     src={image}
-                    alt={`${product.name} view ${index + 1}`}
+                    alt={`${product.name} thumbnail ${index + 1}`}
                     className="w-full h-full object-cover"
                   />
                 </button>
