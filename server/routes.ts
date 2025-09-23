@@ -875,6 +875,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Stripe configuration endpoint - provides publishable key to frontend
+  app.get("/api/stripe/config", (req, res) => {
+    const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY;
+    
+    if (!publishableKey) {
+      return res.status(503).json({ 
+        message: "Stripe not configured",
+        details: "Payment functionality is currently unavailable."
+      });
+    }
+    
+    res.json({ 
+      publishableKey: publishableKey,
+      available: true
+    });
+  });
+
   // Stripe webhook endpoint for secure payment confirmation
   // Note: This needs to be configured with express.raw() middleware for signature verification
   app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), async (req, res) => {
