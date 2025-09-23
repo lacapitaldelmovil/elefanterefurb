@@ -830,6 +830,11 @@ export class MemStorage implements IStorage {
       ...insertProduct,
       id,
       createdAt: new Date(),
+      originalPrice: insertProduct.originalPrice ?? null,
+      description: insertProduct.description ?? null,
+      specs: insertProduct.specs ?? null,
+      inStock: insertProduct.inStock ?? true,
+      category: insertProduct.category ?? null,
     };
     this.products.set(id, product);
     return product;
@@ -856,6 +861,10 @@ export class MemStorage implements IStorage {
       id,
       status: "pending",
       createdAt: new Date(),
+      actualValue: null,
+      customerEmail: insertTradeIn.customerEmail ?? null,
+      userId: insertTradeIn.userId ?? null,
+      notes: insertTradeIn.notes ?? null,
     };
     this.tradeIns.set(id, tradeIn);
     return tradeIn;
@@ -894,6 +903,7 @@ export class MemStorage implements IStorage {
       id,
       isAdmin: false,
       createdAt: new Date(),
+      phone: user.phone ?? null,
     };
     return newUser;
   }
@@ -915,6 +925,13 @@ export class MemStorage implements IStorage {
       status: "pending",
       paymentStatus: "pending",
       createdAt: new Date(),
+      customerEmail: insertOrder.customerEmail ?? null,
+      customerName: insertOrder.customerName ?? null,
+      customerPhone: insertOrder.customerPhone ?? null,
+      tax: insertOrder.tax ?? "0",
+      stripePaymentIntentId: insertOrder.stripePaymentIntentId ?? null,
+      tradeInId: insertOrder.tradeInId ?? null,
+      userId: insertOrder.userId ?? null,
     };
     this.orders.set(id, order);
     return order;
@@ -999,6 +1016,8 @@ export class MemStorage implements IStorage {
       helpfulVotes: 0,
       totalVotes: 0,
       createdAt: new Date(),
+      userId: insertReview.userId ?? null,
+      productId: insertReview.productId ?? null,
     };
     this.reviews.set(id, review);
     return review;
