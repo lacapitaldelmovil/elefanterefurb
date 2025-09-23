@@ -1,11 +1,68 @@
 import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
+import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
-import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema } from "@shared/schema";
+import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, type SearchFilters } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
+
+// Input sanitization and validation helpers
+function sanitizeSearchInput(input: string): string {
+  if (!input || typeof input !== 'string') return '';
+  
+  // Remove potentially harmful characters and PII patterns
+  return input
+    .trim()
+    .substring(0, 100) // Limit query length
+    .replace(/[<>\"'`]/g, '') // Remove HTML/script injection chars
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '') // Remove SSN patterns
+    .replace(/\b\d{16}\b/g, '') // Remove credit card patterns
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g, '') // Remove email patterns
+    .replace(/\s+/g, ' '); // Normalize whitespace
+}
+
+function validateLimit(limit: any, maxLimit: number, defaultLimit: number): number {
+  if (!limit) return defaultLimit;
+  const parsed = parseInt(limit as string, 10);
+  if (isNaN(parsed) || parsed < 1) return defaultLimit;
+  return Math.min(parsed, maxLimit);
+}
+
+// Rate limiting configurations for search endpoints
+const searchRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 100, // Limit each IP to 100 requests per windowMs
+  message: {
+    message: "Demasiadas búsquedas. Intenta de nuevo en un minuto.",
+    code: "RATE_LIMIT_EXCEEDED"
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const suggestionsRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 200, // Higher limit for autocomplete (more frequent)
+  message: {
+    message: "Demasiadas solicitudes de sugerencias. Intenta de nuevo en un minuto.",
+    code: "RATE_LIMIT_EXCEEDED"
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const analyticsRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 50, // Lower limit for analytics tracking
+  message: {
+    message: "Demasiadas solicitudes de analíticas. Intenta de nuevo en un minuto.",
+    code: "RATE_LIMIT_EXCEEDED"
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // Analytics query parameter schemas
 const analyticsDateRangeSchema = z.object({
@@ -179,11 +236,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Products routes
-  app.get("/api/products", async (req, res) => {
+  // Enhanced Products routes with intelligent search
+  app.get("/api/products", searchRateLimit, async (req, res) => {
     try {
-      const { model, condition, category, priceRange, search, storage: storageParam, color, minPrice, maxPrice, sortBy, sortOrder } = req.query;
-      const filters = {
+      const { model, condition, category, priceRange, search, storage: storageParam, color, minPrice, maxPrice, sortBy, sortOrder, enhanced } = req.query;
+      const filters: SearchFilters = {
         model: model as string,
         condition: condition as string,
         category: category as string,
@@ -204,10 +261,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      const products = await storage.getProducts(Object.keys(filters).length > 0 ? filters : undefined);
-      res.json(products);
+      // Sanitize search input if present
+      if (filters.search) {
+        filters.search = sanitizeSearchInput(filters.search);
+        if (filters.search.length > 100) {
+          return res.status(400).json({ message: "Search query too long. Maximum 100 characters." });
+        }
+      }
+      
+      // Use enhanced search if requested or if there's a search query
+      if (enhanced === 'true' || search) {
+        const searchResult = await storage.searchProducts(filters);
+        res.json(searchResult);
+      } else {
+        const products = await storage.getProducts(Object.keys(filters).length > 0 ? filters : undefined);
+        res.json(products);
+      }
     } catch (error: any) {
       return handleDatabaseError(res, error, "consulta de productos");
+    }
+  });
+
+  // Enhanced Search endpoints for autocomplete and analytics
+  app.get("/api/search/suggestions", suggestionsRateLimit, async (req, res) => {
+    try {
+      const { q, limit } = req.query;
+      
+      if (!q || typeof q !== 'string') {
+        return res.status(400).json({ message: "Query parameter 'q' is required" });
+      }
+      
+      // Sanitize and validate input
+      const sanitizedQuery = sanitizeSearchInput(q as string);
+      
+      if (sanitizedQuery.length < 2) {
+        return res.json([]);
+      }
+      
+      if (sanitizedQuery.length > 100) {
+        return res.status(400).json({ message: "Query too long. Maximum 100 characters." });
+      }
+      
+      // Cap suggestions to max 20 for security
+      const limitNum = validateLimit(limit, 20, 10);
+      const suggestions = await storage.getSearchSuggestions(sanitizedQuery, limitNum);
+      
+      res.json(suggestions);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "búsqueda de sugerencias");
+    }
+  });
+
+  app.get("/api/search/popular", searchRateLimit, async (req, res) => {
+    try {
+      const { limit } = req.query;
+      const limitNum = validateLimit(limit, 50, 10);
+      
+      const popularTerms = await storage.getPopularSearchTerms(limitNum);
+      res.json(popularTerms);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de términos populares");
+    }
+  });
+
+  app.get("/api/search/facets", searchRateLimit, async (req, res) => {
+    try {
+      const { model, condition, category, priceRange, search, storage: storageParam, color, minPrice, maxPrice } = req.query;
+      const filters: SearchFilters = {
+        model: model as string,
+        condition: condition as string,
+        category: category as string,
+        priceRange: priceRange as string,
+        search: search as string,
+        storage: storageParam as string,
+        color: color as string,
+        minPrice: minPrice ? parseInt(minPrice as string) : undefined,
+        maxPrice: maxPrice ? parseInt(maxPrice as string) : undefined,
+      };
+      
+      // Remove undefined values
+      Object.keys(filters).forEach(key => {
+        if (filters[key as keyof typeof filters] === undefined) {
+          delete filters[key as keyof typeof filters];
+        }
+      });
+      
+      const facets = await storage.getSearchFacets(Object.keys(filters).length > 0 ? filters : undefined);
+      res.json(facets);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de facetas");
+    }
+  });
+
+  app.post("/api/search/analytics", analyticsRateLimit, async (req, res) => {
+    try {
+      const validationResult = insertSearchAnalyticsSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return handleValidationError(res, validationResult.error);
+      }
+      
+      const analytics = await storage.trackSearchAnalytics(validationResult.data);
+      res.status(201).json(analytics);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "registro de analíticas de búsqueda");
+    }
+  });
+
+  app.get("/api/search/stats", async (req, res) => {
+    if (!req.user || !req.user.isAdmin) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    
+    try {
+      const { from, to } = req.query;
+      
+      const fromDate = from ? new Date(from as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // 30 days ago
+      const toDate = to ? new Date(to as string) : new Date();
+      
+      const stats = await storage.getSearchStats(fromDate, toDate);
+      res.json(stats);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de estadísticas de búsqueda");
     }
   });
 

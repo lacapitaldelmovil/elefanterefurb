@@ -131,6 +131,20 @@ export const orderStatusHistory = pgTable("order_status_history", {
   isPublic: boolean("is_public").default(true), // Show to customer
 });
 
+// Search Analytics Table for tracking popular searches and autocomplete
+export const searchAnalytics = pgTable("search_analytics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  searchTerm: text("search_term").notNull(),
+  userId: varchar("user_id").references(() => users.id), // null for anonymous searches
+  resultsCount: integer("results_count").notNull().default(0),
+  clickedProductId: varchar("clicked_product_id").references(() => products.id), // if user clicked a product
+  sessionId: varchar("session_id"), // track session-based searches
+  filters: jsonb("filters"), // store applied filters as JSON
+  searchType: text("search_type").default("search"), // 'search', 'autocomplete', 'filter'
+  responseTime: integer("response_time"), // milliseconds
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -182,6 +196,11 @@ export const insertStockMovementSchema = createInsertSchema(stockMovements).omit
 export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({
   id: true,
   timestamp: true,
+});
+
+export const insertSearchAnalyticsSchema = createInsertSchema(searchAnalytics).omit({
+  id: true,
+  createdAt: true,
 });
 
 // Relations
@@ -280,3 +299,42 @@ export type InsertStockMovement = z.infer<typeof insertStockMovementSchema>;
 
 export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
 export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySchema>;
+
+export type SearchAnalytics = typeof searchAnalytics.$inferSelect;
+export type InsertSearchAnalytics = z.infer<typeof insertSearchAnalyticsSchema>;
+
+// Search suggestion types for autocomplete
+export interface SearchSuggestion {
+  value: string;
+  type: 'model' | 'storage' | 'color' | 'condition' | 'product' | 'category';
+  count?: number;
+  category?: string;
+}
+
+export interface SearchFilters {
+  model?: string;
+  condition?: string;
+  category?: string;
+  priceRange?: string;
+  search?: string;
+  storage?: string;
+  color?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: string;
+  sortOrder?: string;
+}
+
+export interface SearchResult {
+  products: Product[];
+  totalCount: number;
+  facets?: {
+    models: Array<{ value: string; count: number }>;
+    storage: Array<{ value: string; count: number }>;
+    colors: Array<{ value: string; count: number }>;
+    conditions: Array<{ value: string; count: number }>;
+    priceRanges: Array<{ min: number; max: number; count: number }>;
+  };
+  searchTime?: number;
+  suggestions?: SearchSuggestion[];
+}

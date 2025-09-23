@@ -8,9 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import ProductCard from "@/components/product/product-card";
+import { EnhancedSearchBar } from "@/components/search/enhanced-search-bar";
+import { SearchResults } from "@/components/search/search-results";
 import { MobileFilters } from "@/components/catalog/mobile-filters";
 import { PriceRangeFilter } from "@/components/catalog/price-range-filter";
-import { Product } from "@shared/schema";
+import { Product, SearchResult, SearchFilters, SearchSuggestion } from "@shared/schema";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 
 export default function Catalog() {
@@ -23,7 +25,7 @@ export default function Catalog() {
     model: searchParams.get('model') || undefined 
   }));
   
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<SearchFilters>({
     search: searchParams.get('search') || '',
     model: searchParams.get('model') || '',
     condition: searchParams.get('condition') || '',
@@ -36,6 +38,7 @@ export default function Catalog() {
     sortBy: searchParams.get('sortBy') || '',
     sortOrder: searchParams.get('sortOrder') || 'asc',
   });
+  const [useEnhancedSearch, setUseEnhancedSearch] = useState(true);
 
   const [searchInput, setSearchInput] = useState(filters.search);
 
@@ -55,11 +58,29 @@ export default function Catalog() {
   Object.entries(filters).forEach(([key, value]) => {
     if (value) queryString.set(key, String(value));
   });
+  
+  // Use enhanced search when search query is present or explicitly enabled
+  const shouldUseEnhancedSearch = useEnhancedSearch || !!filters.search;
+  if (shouldUseEnhancedSearch) {
+    queryString.set('enhanced', 'true');
+  }
+  
   const apiUrl = `/api/products${queryString.toString() ? '?' + queryString.toString() : ''}`;
 
-  const { data: products = [], isLoading } = useQuery<Product[]>({
+  // Query for enhanced search results or regular products
+  const { data: searchData, isLoading } = useQuery<SearchResult | Product[]>({
     queryKey: [apiUrl],
   });
+  
+  // Handle both search results and regular product list
+  const isSearchResult = searchData && 'products' in searchData;
+  const products = isSearchResult ? (searchData as SearchResult).products : (searchData as Product[] || []);
+  const searchResult = isSearchResult ? (searchData as SearchResult) : {
+    products: products,
+    totalCount: products.length,
+    facets: undefined,
+    searchTime: undefined
+  };
 
   const updateFilter = (key: string, value: string | number) => {
     // Convert "all" back to empty string for filtering
@@ -76,7 +97,7 @@ export default function Catalog() {
   };
 
   const clearFilters = () => {
-    const newFilters = {
+    const newFilters: SearchFilters = {
       search: '',
       model: '',
       condition: '',
@@ -104,7 +125,35 @@ export default function Catalog() {
     .length;
 
   const removeFilter = (key: string) => {
+    if (key === 'search') {
+      setSearchInput('');
+    }
     updateFilter(key, '');
+  };
+  
+  const handleSuggestionClick = (suggestion: SearchSuggestion) => {
+    // Handle different types of suggestions
+    switch (suggestion.type) {
+      case 'model':
+        updateFilter('model', suggestion.value);
+        break;
+      case 'storage':
+        updateFilter('storage', suggestion.value);
+        break;
+      case 'color':
+        updateFilter('color', suggestion.value);
+        break;
+      case 'condition':
+        updateFilter('condition', suggestion.value);
+        break;
+      case 'category':
+        updateFilter('category', suggestion.value);
+        break;
+      default:
+        // For products and other types, just search
+        updateFilter('search', suggestion.value);
+        break;
+    }
   };
 
   return (
@@ -131,17 +180,17 @@ export default function Catalog() {
           onSearchInputChange={(value: string) => setSearchInput(value)}
         />
 
-        {/* Desktop Search Bar */}
+        {/* Enhanced Search Bar */}
         <div className="hidden lg:block mb-8">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <Input
-              type="text"
-              placeholder="Buscar por modelo, nombre o características..."
+          <div className="max-w-2xl mx-auto">
+            <EnhancedSearchBar
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-10 pr-4 py-3 w-full"
-              data-testid="input-search-desktop"
+              onChange={setSearchInput}
+              onSearch={(query) => updateFilter('search', query)}
+              onSuggestionClick={handleSuggestionClick}
+              placeholder="Buscar iPhone, modelo, almacenamiento, color..."
+              disabled={isLoading}
+              showPopular={true}
             />
           </div>
         </div>
@@ -379,47 +428,16 @@ export default function Catalog() {
           </div>
         )}
 
-        {/* Results count */}
-        <div className="mb-6">
-          <p className="text-muted-foreground" data-testid="text-results-count">
-            {isLoading ? "Cargando..." : `${products.length} productos encontrados`}
-          </p>
-        </div>
-
-        {/* Products Grid */}
-        {isLoading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {Array.from({ length: 8 }, (_, i) => (
-              <Card key={i} className="animate-pulse">
-                <div className="w-full h-64 bg-muted-foreground/20"></div>
-                <CardContent className="p-6 space-y-4">
-                  <div className="h-4 bg-muted-foreground/20 rounded"></div>
-                  <div className="h-4 bg-muted-foreground/20 rounded w-3/4"></div>
-                  <div className="h-10 bg-muted-foreground/20 rounded"></div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : products.length === 0 ? (
-          <div className="text-center py-12">
-            <Filter className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-foreground mb-2" data-testid="text-no-products">
-              No se encontraron productos
-            </h3>
-            <p className="text-muted-foreground mb-4">
-              Intenta ajustar los filtros para ver más resultados
-            </p>
-            <Button onClick={clearFilters} data-testid="button-clear-filters-empty">
-              Limpiar filtros
-            </Button>
-          </div>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        )}
+        {/* Enhanced Search Results */}
+        <SearchResults
+          searchResult={searchResult}
+          searchQuery={filters.search}
+          filters={filters}
+          onFilterChange={updateFilter}
+          onClearFilters={clearFilters}
+          onRemoveFilter={removeFilter}
+          isLoading={isLoading}
+        />
       </div>
     </div>
   );
