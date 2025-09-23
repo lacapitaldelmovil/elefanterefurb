@@ -1,33 +1,43 @@
 import { Product } from "@shared/schema";
-import { Heart, Star, Shield, Package, GitCompareArrows, Check } from "lucide-react";
+import { Heart, Star, Shield, Package, GitCompareArrows, Check, ShoppingCart, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/cart-store";
 import { useComparisonStore } from "@/lib/comparison-store";
 import { WishlistButton } from "@/components/ui/wishlist-button";
+import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
+import { useWishlist } from "@/hooks/use-wishlist";
+import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
+import { useState, useRef } from "react";
 
 interface ProductCardProps {
   product: Product;
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addItem } = useCartStore();
+  const { addItem, removeItem } = useCartStore();
   const { 
     addToComparison, 
     removeFromComparison, 
     isInComparison, 
     canAddToComparison 
   } = useComparisonStore();
+  const { toggleWishlist, isInWishlist } = useWishlist();
+  const { toast } = useToast();
   
   // Real-time stock updates for this product
   const { data: updatedProduct } = useProductStockUpdates(product.id);
   
   // Use updated product data if available, fallback to original product
   const currentProduct = updatedProduct || product;
+
+  // Visual feedback states
+  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  const [undoToastId, setUndoToastId] = useState<string | null>(null);
 
   const getConditionBadgeClass = (condition: string) => {
     switch (condition) {
@@ -88,16 +98,73 @@ export default function ProductCard({ product }: ProductCardProps) {
     return (currentProduct.stockQuantity || 0) <= 0;
   };
 
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleAddToCart = (e?: React.MouseEvent, showUndo = false) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     
     if (isOutOfStock()) {
-      return; // Don't add out of stock items
+      toast({
+        title: "Producto agotado",
+        description: "Este producto no está disponible en este momento",
+        variant: "destructive",
+      });
+      return;
     }
     
     addItem(product);
+    
+    if (showUndo) {
+      const toastResponse = toast({
+        title: "¡Agregado al carrito!",
+        description: `${product.name} se agregó al carrito`,
+        action: {
+          altText: "Deshacer",
+          onClick: () => {
+            // Real undo functionality - actually remove the item from cart
+            removeItem(product.id);
+            toast({
+              title: "Producto eliminado",
+              description: `${product.name} se eliminó del carrito`,
+            });
+          },
+        },
+      });
+      setUndoToastId(toastResponse.id);
+    } else {
+      toast({
+        title: "¡Agregado al carrito!",
+        description: `${product.name} se agregó al carrito`,
+      });
+    }
   };
+
+  const handleWishlistToggle = () => {
+    toggleWishlist(product.id);
+  };
+
+  // Swipe gesture handlers
+  const handleSwipeRight = () => {
+    if (isOutOfStock()) return;
+    setSwipeDirection('right');
+    setTimeout(() => setSwipeDirection(null), 300);
+    handleAddToCart(undefined, true);
+  };
+
+  const handleSwipeLeft = () => {
+    setSwipeDirection('left');
+    setTimeout(() => setSwipeDirection(null), 300);
+    handleWishlistToggle();
+  };
+
+  // Setup swipe gesture
+  const { ref: swipeRef } = useSwipeGesture({
+    onSwipeLeft: handleSwipeLeft,
+    onSwipeRight: handleSwipeRight,
+    minDistance: 80,
+    maxTime: 500,
+  });
 
   const handleCompareToggle = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -115,7 +182,48 @@ export default function ProductCard({ product }: ProductCardProps) {
   const isCompareDisabled = !isProductInComparison && !canCompare;
 
   return (
-    <Card className="phone-card overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group" data-testid={`card-product-${product.id}`}>
+    <Card 
+      ref={swipeRef}
+      className={cn(
+        "phone-card overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group relative transition-all duration-300",
+        swipeDirection === 'right' && "bg-green-50 border-green-200",
+        swipeDirection === 'left' && "bg-red-50 border-red-200"
+      )} 
+      data-testid={`card-product-${product.id}`}
+    >
+      {/* Swipe feedback overlays */}
+      <div 
+        className={cn(
+          "absolute inset-0 z-10 pointer-events-none transition-all duration-300 flex items-center justify-start pl-8",
+          swipeDirection === 'right' ? "opacity-100" : "opacity-0"
+        )}
+        data-testid={`gesture-swipe-add-${product.id}`}
+      >
+        <div className="bg-green-500 text-white rounded-full p-3 animate-bounce">
+          <ShoppingCart className="w-6 h-6" />
+        </div>
+      </div>
+      
+      <div 
+        className={cn(
+          "absolute inset-0 z-10 pointer-events-none transition-all duration-300 flex items-center justify-end pr-8",
+          swipeDirection === 'left' ? "opacity-100" : "opacity-0"
+        )}
+        data-testid={`gesture-swipe-wishlist-${product.id}`}
+      >
+        <div className={cn(
+          "rounded-full p-3 animate-bounce transition-colors duration-200",
+          isInWishlist(product.id) 
+            ? "bg-gray-500 text-white" 
+            : "bg-red-500 text-white"
+        )}>
+          <Heart className={cn(
+            "w-6 h-6 transition-all duration-200",
+            isInWishlist(product.id) && "fill-current"
+          )} />
+        </div>
+      </div>
+
       <Link href={`/product/${product.id}`}>
         <div className="relative">
           <img
@@ -152,7 +260,7 @@ export default function ProductCard({ product }: ProductCardProps) {
                 productId={product.id}
                 variant="ghost"
                 size="sm"
-                className="p-2 rounded-full"
+                className="p-2 rounded-full min-w-[44px] min-h-[44px]"
               />
             </div>
           </div>

@@ -1,10 +1,32 @@
 import { X, Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/lib/cart-store";
+import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
 import { Link } from "wouter";
+import { cn } from "@/lib/utils";
+import { useState } from "react";
 
 export default function CartDrawer() {
   const { items, isOpen, removeItem, updateQuantity, setCartOpen, getTotal, clearCart } = useCartStore();
+  const [isSwipeClosing, setIsSwipeClosing] = useState(false);
+
+  // Handle swipe-to-close gestures with edge detection
+  const handleSwipeClose = (touchInfo: { startX: number; startY: number; endX: number; endY: number; deltaX: number; deltaY: number }) => {
+    // Only close if gesture started near right edge (within 50px of right side)
+    if (touchInfo.startX > window.innerWidth - 50) {
+      setIsSwipeClosing(true);
+      setTimeout(() => {
+        setCartOpen(false);
+        setIsSwipeClosing(false);
+      }, 200);
+    }
+  };
+
+  const { ref: swipeRef } = useSwipeGesture<HTMLDivElement>({
+    onSwipeRight: handleSwipeClose, // Right swipe to close (edge-restricted)
+    minDistance: 60,
+    maxTime: 800,
+  });
 
   if (!isOpen) return null;
 
@@ -19,7 +41,13 @@ export default function CartDrawer() {
       />
       
       {/* Drawer */}
-      <div className="fixed inset-y-0 right-0 w-full max-w-md bg-card border-l border-border shadow-xl z-50 flex flex-col">
+      <div 
+        ref={swipeRef}
+        className={cn(
+          "fixed inset-y-0 right-0 w-full max-w-md bg-card border-l border-border shadow-xl z-50 flex flex-col transition-transform duration-200",
+          isSwipeClosing && "transform translate-x-full"
+        )}
+      >
         {/* Header */}
         <div className="p-6 border-b border-border">
           <div className="flex items-center justify-between">
@@ -31,6 +59,8 @@ export default function CartDrawer() {
               size="sm"
               onClick={() => setCartOpen(false)}
               data-testid="button-close-cart"
+              data-testid-alt="button-close-gesture"
+              className="min-w-[44px] min-h-[44px] p-2"
             >
               <X className="w-6 h-6" />
             </Button>
@@ -73,16 +103,18 @@ export default function CartDrawer() {
                       €{item.product.price}
                     </p>
                     
-                    <div className="flex items-center mt-2 space-x-2">
+                    <div className="flex items-center mt-2 space-x-3">
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
                         data-testid={`button-decrease-${item.product.id}`}
+                        data-testid-alt={`button-cart-quantity-minus-${item.product.id}`}
+                        className="min-w-[44px] min-h-[44px] p-3 flex items-center justify-center"
                       >
                         <Minus className="w-4 h-4" />
                       </Button>
-                      <span className="w-8 text-center" data-testid={`text-quantity-${item.product.id}`}>
+                      <span className="min-w-[32px] text-center font-medium text-lg" data-testid={`text-quantity-${item.product.id}`}>
                         {item.quantity}
                       </span>
                       <Button
@@ -90,6 +122,8 @@ export default function CartDrawer() {
                         size="sm"
                         onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
                         data-testid={`button-increase-${item.product.id}`}
+                        data-testid-alt={`button-cart-quantity-plus-${item.product.id}`}
+                        className="min-w-[44px] min-h-[44px] p-3 flex items-center justify-center"
                       >
                         <Plus className="w-4 h-4" />
                       </Button>
@@ -100,6 +134,7 @@ export default function CartDrawer() {
                     size="sm"
                     onClick={() => removeItem(item.product.id)}
                     data-testid={`button-remove-${item.product.id}`}
+                    className="min-w-[44px] min-h-[44px] p-2 flex items-center justify-center"
                   >
                     <Trash2 className="w-5 h-5 text-muted-foreground hover:text-destructive" />
                   </Button>
