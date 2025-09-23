@@ -1,9 +1,10 @@
 import { Product } from "@shared/schema";
-import { Heart, Star, Shield, Package } from "lucide-react";
+import { Heart, Star, Shield, Package, GitCompareArrows, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/cart-store";
+import { useComparisonStore } from "@/lib/comparison-store";
 import { WishlistButton } from "@/components/ui/wishlist-button";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,12 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCartStore();
+  const { 
+    addToComparison, 
+    removeFromComparison, 
+    isInComparison, 
+    canAddToComparison 
+  } = useComparisonStore();
   
   // Real-time stock updates for this product
   const { data: updatedProduct } = useProductStockUpdates(product.id);
@@ -92,6 +99,21 @@ export default function ProductCard({ product }: ProductCardProps) {
     addItem(product);
   };
 
+  const handleCompareToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (isInComparison(product.id)) {
+      removeFromComparison(product.id);
+    } else if (canAddToComparison()) {
+      addToComparison(product);
+    }
+  };
+
+  const isProductInComparison = isInComparison(product.id);
+  const canCompare = canAddToComparison();
+  const isCompareDisabled = !isProductInComparison && !canCompare;
+
   return (
     <Card className="phone-card overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group" data-testid={`card-product-${product.id}`}>
       <Link href={`/product/${product.id}`}>
@@ -113,6 +135,16 @@ export default function ProductCard({ product }: ProductCardProps) {
             >
               {getStockBadge().text}
             </Badge>
+            {isProductInComparison && (
+              <Badge 
+                variant="secondary"
+                className="text-xs font-medium bg-blue-100 text-blue-800 border-blue-200"
+                data-testid={`badge-comparison-${product.id}`}
+              >
+                <Check className="w-3 h-3 mr-1" />
+                En comparación
+              </Badge>
+            )}
           </div>
           <div className="absolute top-3 right-3">
             <div className="bg-card/80 hover:bg-card rounded-full backdrop-blur-sm">
@@ -153,19 +185,48 @@ export default function ProductCard({ product }: ProductCardProps) {
             </div>
           </div>
           
-          <Button
-            className={cn(
-              "w-full py-3 rounded-lg font-semibold transition-colors",
-              isOutOfStock() 
-                ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
-                : "bg-primary hover:bg-primary/90 text-primary-foreground"
-            )}
-            onClick={handleAddToCart}
-            disabled={isOutOfStock()}
-            data-testid={`button-add-cart-${product.id}`}
-          >
-            {isOutOfStock() ? 'Agotado' : 'Añadir al carrito'}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              className={cn(
+                "w-full py-3 rounded-lg font-semibold transition-colors",
+                isOutOfStock() 
+                  ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
+                  : "bg-primary hover:bg-primary/90 text-primary-foreground"
+              )}
+              onClick={handleAddToCart}
+              disabled={isOutOfStock()}
+              data-testid={`button-add-cart-${product.id}`}
+            >
+              {isOutOfStock() ? 'Agotado' : 'Añadir al carrito'}
+            </Button>
+            
+            <Button
+              variant={isProductInComparison ? "default" : "outline"}
+              size="sm"
+              className={cn(
+                "w-full transition-colors",
+                isProductInComparison 
+                  ? "bg-blue-600 hover:bg-blue-700 text-white" 
+                  : "border-blue-600 text-blue-600 hover:bg-blue-50",
+                isCompareDisabled && "opacity-50 cursor-not-allowed"
+              )}
+              onClick={handleCompareToggle}
+              disabled={isCompareDisabled}
+              data-testid={`button-compare-${product.id}`}
+            >
+              {isProductInComparison ? (
+                <>
+                  <Check className="w-4 h-4 mr-2" />
+                  En comparación
+                </>
+              ) : (
+                <>
+                  <GitCompareArrows className="w-4 h-4 mr-2" />
+                  {canCompare ? 'Comparar' : 'Comparación llena'}
+                </>
+              )}
+            </Button>
+          </div>
         </CardContent>
       </Link>
     </Card>

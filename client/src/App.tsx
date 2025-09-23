@@ -10,6 +10,7 @@ import ProductDetail from "@/pages/product-detail";
 import TradeIn from "@/pages/trade-in";
 import Cart from "@/pages/cart";
 import Wishlist from "@/pages/wishlist";
+import ComparisonPage from "@/pages/comparison";
 import AuthPage from "@/pages/auth";
 import Dashboard from "@/pages/dashboard";
 import OrdersPage from "@/pages/orders";
@@ -57,6 +58,7 @@ function AppWithAuth() {
           <Route path="/trade-in" component={TradeIn} />
           <Route path="/cart" component={Cart} />
           <Route path="/wishlist" component={Wishlist} />
+          <Route path="/comparison" component={ComparisonPage} />
           <Route path="/track" component={OrderTrackingPage} />
           <ProtectedRoute path="/dashboard" component={Dashboard} />
           <ProtectedRoute path="/orders" component={OrdersPage} />

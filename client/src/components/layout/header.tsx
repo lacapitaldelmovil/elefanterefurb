@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import ComparisonBadge from "@/components/comparison/comparison-badge";
 
 export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function Header() {
             ))}
           </nav>
 
-          {/* Cart, User Menu & Mobile Menu */}
+          {/* Cart, Comparison, User Menu & Mobile Menu */}
           <div className="flex items-center space-x-4">
             <Button
               variant="ghost"
@@ -74,6 +75,9 @@ export default function Header() {
                 </span>
               )}
             </Button>
+
+            {/* Comparison Badge */}
+            <ComparisonBadge variant="header" />
 
             {/* Notification Bell */}
             <NotificationBell />

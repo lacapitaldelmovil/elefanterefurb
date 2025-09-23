@@ -1,7 +1,8 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star, Package } from "lucide-react";
+import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star, Package, GitCompareArrows, Check } from "lucide-react";
 import { useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useCartStore } from "@/lib/cart-store";
+import { useComparisonStore } from "@/lib/comparison-store";
 import { Product, Review } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,12 @@ export default function ProductDetail() {
     sortBy: "newest"
   });
   const { addItem } = useCartStore();
+  const { 
+    addToComparison, 
+    removeFromComparison, 
+    isInComparison, 
+    canAddToComparison 
+  } = useComparisonStore();
 
   const { data: product, isLoading } = useQuery<Product>({
     queryKey: ["/api/products", id],
@@ -145,7 +153,7 @@ export default function ProductDetail() {
     return 'in_stock';
   };
 
-  const getStockDisplay = () => {
+  const getStockDisplay = (): { text: string; color: string; available: boolean } => {
     const status = getStockStatus();
     const stockQuantity = currentProduct?.stockQuantity || 0;
     
@@ -176,6 +184,20 @@ export default function ProductDetail() {
       addItem(currentProduct);
     }
   };
+
+  const handleCompareToggle = () => {
+    if (!currentProduct) return;
+    
+    if (isInComparison(currentProduct.id)) {
+      removeFromComparison(currentProduct.id);
+    } else if (canAddToComparison()) {
+      addToComparison(currentProduct);
+    }
+  };
+
+  const isProductInComparison: boolean = currentProduct ? isInComparison(currentProduct.id) : false;
+  const canCompare: boolean = canAddToComparison();
+  const isCompareDisabled: boolean = !isProductInComparison && !canCompare;
 
   const averageRating = reviews.length > 0 
     ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length 
@@ -324,16 +346,21 @@ export default function ProductDetail() {
               ) : null}
 
               {/* Specs */}
-              {product.specs && (
+              {product.specs && typeof product.specs === 'object' && product.specs !== null && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Especificaciones</h3>
                   <div className="space-y-2">
-                    {Object.entries(product.specs as Record<string, string | number>).map(([key, value]) => (
-                      <div key={key} className="flex items-center justify-between">
-                        <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                        <span className="font-medium" data-testid={`text-spec-${key}`}>{String(value)}</span>
-                      </div>
-                    ))}
+                    {Object.entries(product.specs as Record<string, unknown>).map(([key, value]) => {
+                      const displayValue: string = value !== null && value !== undefined ? String(value) : 'N/A';
+                      return (
+                        <div key={key} className="flex items-center justify-between">
+                          <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
+                          <span className="font-medium" data-testid={`text-spec-${key}`}>
+                            {displayValue}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -373,23 +400,51 @@ export default function ProductDetail() {
                 </div>
               )}
 
-              {/* Add to cart */}
-              <Button
-                className={cn(
-                  "w-full py-4 rounded-lg text-lg font-semibold transition-colors",
-                  isOutOfStock()
-                    ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
-                    : "bg-primary hover:bg-primary/90 text-primary-foreground"
-                )}
-                onClick={handleAddToCart}
-                disabled={isOutOfStock() || quantity > (product.stockQuantity || 0)}
-                data-testid="button-add-to-cart"
-              >
-                {isOutOfStock() 
-                  ? 'Producto Agotado'
-                  : `Añadir al carrito - €${(parseFloat(product.price) * quantity).toFixed(2)}`
-                }
-              </Button>
+              {/* Action buttons */}
+              <div className="space-y-3">
+                <Button
+                  className={cn(
+                    "w-full py-4 rounded-lg text-lg font-semibold transition-colors",
+                    isOutOfStock()
+                      ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
+                      : "bg-primary hover:bg-primary/90 text-primary-foreground"
+                  )}
+                  onClick={handleAddToCart}
+                  disabled={isOutOfStock() || quantity > (product.stockQuantity || 0)}
+                  data-testid="button-add-to-cart"
+                >
+                  {isOutOfStock() 
+                    ? 'Producto Agotado'
+                    : `Añadir al carrito - €${(parseFloat(product.price) * quantity).toFixed(2)}`
+                  }
+                </Button>
+                
+                <Button
+                  variant={isProductInComparison ? "default" : "outline"}
+                  className={cn(
+                    "w-full py-3 rounded-lg font-semibold transition-colors",
+                    isProductInComparison 
+                      ? "bg-blue-600 hover:bg-blue-700 text-white" 
+                      : "border-blue-600 text-blue-600 hover:bg-blue-50",
+                    isCompareDisabled && "opacity-50 cursor-not-allowed"
+                  )}
+                  onClick={handleCompareToggle}
+                  disabled={isCompareDisabled}
+                  data-testid="button-compare-detail"
+                >
+                  {isProductInComparison ? (
+                    <>
+                      <Check className="w-5 h-5 mr-2" />
+                      Añadido a comparación
+                    </>
+                  ) : (
+                    <>
+                      <GitCompareArrows className="w-5 h-5 mr-2" />
+                      {canCompare ? 'Añadir a comparación' : 'Comparación llena (máx. 3)'}
+                    </>
+                  )}
+                </Button>
+              </div>
 
               {/* Out of stock message */}
               {isOutOfStock() && (
