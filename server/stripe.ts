@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
 import { z } from 'zod';
+import { storage } from "./storage";
+import { NotificationService } from "./notification-service";
 
 if (!process.env.STRIPE_SECRET_KEY) {
   console.warn('WARNING: STRIPE_SECRET_KEY environment variable not found. Stripe functionality will be disabled.');

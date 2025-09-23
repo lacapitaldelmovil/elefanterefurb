@@ -145,6 +145,58 @@ export const searchAnalytics = pgTable("search_analytics", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// User notification preferences
+export const userNotificationPreferences = pgTable("user_notification_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  emailNotifications: boolean("email_notifications").default(true),
+  pushNotifications: boolean("push_notifications").default(true),
+  newProductAlerts: boolean("new_product_alerts").default(true),
+  priceDropAlerts: boolean("price_drop_alerts").default(true),
+  stockAlerts: boolean("stock_alerts").default(true),
+  orderUpdates: boolean("order_updates").default(true),
+  marketingEmails: boolean("marketing_emails").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  // One preference record per user
+  userUnique: unique().on(table.userId),
+}));
+
+// Notifications table
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  type: text("type").notNull(), // 'new_product', 'price_drop', 'stock_alert', 'order_update', 'promotion', 'system'
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  data: jsonb("data"), // Additional notification payload (product_id, order_id, etc.)
+  isRead: boolean("is_read").default(false),
+  isDelivered: boolean("is_delivered").default(false),
+  deliveryMethod: text("delivery_method").notNull(), // 'in_app', 'email', 'push'
+  scheduledAt: timestamp("scheduled_at"),
+  deliveredAt: timestamp("delivered_at"),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Notification templates for email and system notifications
+export const notificationTemplates = pgTable("notification_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull(), // matches notification types
+  name: text("name").notNull(),
+  subject: text("subject").notNull(),
+  htmlContent: text("html_content").notNull(),
+  textContent: text("text_content").notNull(),
+  variables: jsonb("variables"), // Template variable definitions
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  // One active template per type
+  typeNameUnique: unique().on(table.type, table.name),
+}));
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -203,12 +255,51 @@ export const insertSearchAnalyticsSchema = createInsertSchema(searchAnalytics).o
   createdAt: true,
 });
 
+export const insertUserNotificationPreferencesSchema = createInsertSchema(userNotificationPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications)
+  .omit({
+    id: true,
+    createdAt: true,
+    deliveredAt: true,
+    readAt: true,
+  })
+  .extend({
+    title: z.string().min(1, "El título es requerido").max(200, "El título no puede exceder 200 caracteres"),
+    message: z.string().min(1, "El mensaje es requerido").max(1000, "El mensaje no puede exceder 1000 caracteres"),
+    type: z.enum(['new_product', 'price_drop', 'stock_alert', 'order_update', 'promotion', 'system'], {
+      errorMap: () => ({ message: "Tipo de notificación inválido" })
+    }),
+  });
+
+export const insertNotificationTemplateSchema = createInsertSchema(notificationTemplates)
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    name: z.string().min(1, "El nombre es requerido").max(100, "El nombre no puede exceder 100 caracteres"),
+    subject: z.string().min(1, "El asunto es requerido").max(200, "El asunto no puede exceder 200 caracteres"),
+    htmlContent: z.string().min(1, "El contenido HTML es requerido").max(10000, "El contenido HTML no puede exceder 10000 caracteres"),
+    textContent: z.string().min(1, "El contenido de texto es requerido").max(5000, "El contenido de texto no puede exceder 5000 caracteres"),
+    type: z.enum(['new_product', 'price_drop', 'stock_alert', 'order_update', 'promotion', 'system'], {
+      errorMap: () => ({ message: "Tipo de plantilla inválido" })
+    }),
+  });
+
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ one, many }) => ({
   orders: many(orders),
   tradeIns: many(tradeIns),
   reviews: many(reviews),
   wishlist: many(wishlist),
+  notifications: many(notifications),
+  notificationPreferences: one(userNotificationPreferences),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -273,6 +364,20 @@ export const orderStatusHistoryRelations = relations(orderStatusHistory, ({ one 
   }),
 }));
 
+export const userNotificationPreferencesRelations = relations(userNotificationPreferences, ({ one }) => ({
+  user: one(users, {
+    fields: [userNotificationPreferences.userId],
+    references: [users.id],
+  }),
+}));
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(users, {
+    fields: [notifications.userId],
+    references: [users.id],
+  }),
+}));
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
@@ -302,6 +407,15 @@ export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySc
 
 export type SearchAnalytics = typeof searchAnalytics.$inferSelect;
 export type InsertSearchAnalytics = z.infer<typeof insertSearchAnalyticsSchema>;
+
+export type UserNotificationPreferences = typeof userNotificationPreferences.$inferSelect;
+export type InsertUserNotificationPreferences = z.infer<typeof insertUserNotificationPreferencesSchema>;
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+export type NotificationTemplate = typeof notificationTemplates.$inferSelect;
+export type InsertNotificationTemplate = z.infer<typeof insertNotificationTemplateSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {
@@ -337,4 +451,28 @@ export interface SearchResult {
   };
   searchTime?: number;
   suggestions?: SearchSuggestion[];
+}
+
+// Notification filtering interface
+export interface NotificationFilters {
+  type?: string;
+  isRead?: boolean;
+}
+
+// API Response Types for proper typing (eliminating type assertions)
+export interface NotificationListResponse {
+  notifications: Notification[];
+  totalCount: number;
+  hasMore: boolean;
+  unreadCount: number;
+}
+
+export interface NotificationCountResponse {
+  count: number;
+}
+
+export interface NotificationActionResponse {
+  success: boolean;
+  message: string;
+  markedCount?: number;
 }

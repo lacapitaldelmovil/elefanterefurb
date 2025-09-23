@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { User, Order, TradeIn, Wishlist } from "@shared/schema";
-import { UserIcon, ShoppingBag, Package, Heart, Settings, Mail, Phone, Calendar, Shield, Eye, Smartphone } from "lucide-react";
+import { UserIcon, ShoppingBag, Package, Heart, Settings, Mail, Phone, Calendar, Shield, Eye, Smartphone, Bell } from "lucide-react";
 import { Link } from "wouter";
 
 // Profile edit form schema
@@ -50,10 +50,7 @@ export default function Dashboard() {
   // Profile update mutation
   const updateProfileMutation = useMutation({
     mutationFn: async (data: ProfileFormData) => {
-      return apiRequest('/api/user/profile', {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      });
+      return apiRequest('PATCH', '/api/user/profile', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });
@@ -294,13 +291,24 @@ export default function Dashboard() {
                     <div>
                       <p className="text-sm font-medium">Miembro desde</p>
                       <p className="text-sm text-muted-foreground" data-testid="text-member-since">
-                        {new Date(user.createdAt).toLocaleDateString('es-ES', {
+                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-ES', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric'
-                        })}
+                        }) : 'Fecha no disponible'}
                       </p>
                     </div>
+                  </div>
+                  
+                  {/* Notification Preferences Link */}
+                  <Separator />
+                  <div className="pt-4">
+                    <Button asChild variant="outline" className="w-full" data-testid="button-notification-preferences">
+                      <Link href="/notification-preferences">
+                        <Bell className="w-4 h-4 mr-2" />
+                        Preferencias de Notificaciones
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               </CardContent>

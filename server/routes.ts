@@ -3,10 +3,11 @@ import express from "express";
 import { createServer, type Server } from "http";
 import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
-import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, type SearchFilters } from "@shared/schema";
+import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, insertUserNotificationPreferencesSchema, insertNotificationSchema, insertNotificationTemplateSchema, type SearchFilters } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
+import { NotificationService } from "./notification-service";
 
 // Input sanitization and validation helpers
 function sanitizeSearchInput(input: string): string {
@@ -20,6 +21,22 @@ function sanitizeSearchInput(input: string): string {
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '') // Remove SSN patterns
     .replace(/\b\d{16}\b/g, '') // Remove credit card patterns
     .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g, '') // Remove email patterns
+    .replace(/\s+/g, ' '); // Normalize whitespace
+}
+
+// Notification content sanitization
+function sanitizeNotificationContent(input: string, maxLength: number = 1000): string {
+  if (!input || typeof input !== 'string') return '';
+  
+  return input
+    .trim()
+    .substring(0, maxLength)
+    .replace(/[<>]/g, '') // Remove HTML brackets to prevent injection
+    .replace(/[\"'`]/g, '') // Remove quotes that could break out of attributes
+    .replace(/javascript:/gi, '') // Remove javascript: protocol
+    .replace(/data:/gi, '') // Remove data: protocol
+    .replace(/vbscript:/gi, '') // Remove vbscript: protocol
+    .replace(/on\w+\s*=/gi, '') // Remove event handlers like onclick=
     .replace(/\s+/g, ' '); // Normalize whitespace
 }
 
@@ -64,6 +81,29 @@ const analyticsRateLimit = rateLimit({
   legacyHeaders: false,
 });
 
+// Notification rate limiting
+const notificationRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 30, // Limit for notification actions
+  message: {
+    message: "Demasiadas solicitudes de notificaciones. Intenta de nuevo en un minuto.",
+    code: "RATE_LIMIT_EXCEEDED"
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const adminNotificationRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 10, // Lower limit for admin actions (broadcasting, etc.)
+  message: {
+    message: "Demasiadas solicitudes administrativas. Intenta de nuevo en un minuto.", 
+    code: "RATE_LIMIT_EXCEEDED"
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Analytics query parameter schemas
 const analyticsDateRangeSchema = z.object({
   from: z.string().transform((val) => new Date(val)).optional(),
@@ -80,6 +120,42 @@ const topProductsSchema = z.object({
 
 const lowInventorySchema = z.object({
   threshold: z.string().transform((val) => parseInt(val, 10)).optional(),
+});
+
+// Notification validation schemas
+const notificationQuerySchema = z.object({
+  type: z.string().optional(),
+  isRead: z.string().transform((val) => val === 'true').optional(),
+  limit: z.string().transform((val) => parseInt(val, 10)).optional(),
+  offset: z.string().transform((val) => parseInt(val, 10)).optional(),
+  sortBy: z.enum(['newest', 'oldest']).optional(),
+  // Delta fetching support
+  since: z.string().transform((val) => new Date(val)).optional(),
+  // ETag support 
+  ifNoneMatch: z.string().optional(),
+});
+
+const markReadSchema = z.object({
+  notificationIds: z.array(z.string()).optional(), // For bulk mark as read
+  all: z.boolean().optional(), // Mark all as read
+});
+
+const bulkNotificationSchema = z.object({
+  type: z.enum(['new_product', 'price_drop', 'stock_alert', 'order_update', 'promotion', 'system']),
+  title: z.string().min(1, "El título es requerido").max(200, "El título no puede exceder 200 caracteres")
+    .transform((val) => sanitizeNotificationContent(val, 200)),
+  message: z.string().min(1, "El mensaje es requerido").max(1000, "El mensaje no puede exceder 1000 caracteres")
+    .transform((val) => sanitizeNotificationContent(val, 1000)),
+  data: z.object({}).optional(),
+  userFilters: z.object({
+    hasProduct: z.string().optional(),
+    inWishlist: z.string().optional(),
+  }).optional(),
+});
+
+const notificationStatsSchema = z.object({
+  from: z.string().transform((val) => new Date(val)).optional(),
+  to: z.string().transform((val) => new Date(val)).optional(),
 });
 
 // Standardized error response helper
@@ -233,6 +309,215 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating user profile:', error);
       res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Notification routes - require authentication
+  app.get("/api/notifications", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const queryResult = notificationQuerySchema.safeParse(req.query);
+      
+      if (!queryResult.success) {
+        return handleValidationError(res, queryResult.error);
+      }
+
+      const filters = queryResult.data;
+      
+      // Generate ETag based on user, filters, and timestamp
+      const etagData = {
+        userId: req.user.id,
+        filters: JSON.stringify(filters),
+        timestamp: Math.floor(Date.now() / (60 * 1000)) // Update every minute
+      };
+      const etag = `"${Buffer.from(JSON.stringify(etagData)).toString('base64').slice(0, 16)}"`;
+      
+      // Check If-None-Match header for conditional requests
+      const clientEtag = req.headers['if-none-match'];
+      if (clientEtag && clientEtag === etag) {
+        return res.status(304).end(); // Not Modified
+      }
+      
+      const result = await storage.getNotifications(req.user.id, filters);
+      
+      // Set caching headers for performance
+      res.set({
+        'ETag': etag,
+        'Cache-Control': 'private, max-age=30', // Cache for 30 seconds
+        'Last-Modified': new Date().toUTCString(),
+        'X-Total-Count': result.total.toString(),
+        'X-Unread-Count': result.unreadCount.toString()
+      });
+      
+      // Enhanced response format with metadata
+      res.json({
+        notifications: result.data,
+        totalCount: result.total,
+        unreadCount: result.unreadCount,
+        hasMore: (filters.offset || 0) + (filters.limit || 20) < result.total,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+      return handleDatabaseError(res, error, 'obtener notificaciones');
+    }
+  });
+
+  app.post("/api/notifications/mark-read", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // CSRF Protection
+    if (!validateOrigin(req, res)) {
+      return;
+    }
+
+    try {
+      const bodyResult = markReadSchema.safeParse(req.body);
+      
+      if (!bodyResult.success) {
+        return handleValidationError(res, bodyResult.error);
+      }
+
+      const { notificationIds, all } = bodyResult.data;
+
+      if (all) {
+        // Mark all notifications as read
+        const success = await storage.markAllNotificationsAsRead(req.user.id);
+        return res.json({ success, message: "Todas las notificaciones marcadas como leídas" });
+      } else if (notificationIds && notificationIds.length > 0) {
+        // Mark specific notifications as read
+        const results = await Promise.all(
+          notificationIds.map(id => storage.markNotificationAsRead(id, req.user.id))
+        );
+        const successCount = results.filter(Boolean).length;
+        return res.json({ 
+          success: successCount > 0, 
+          markedCount: successCount,
+          message: `${successCount} notificaciones marcadas como leídas` 
+        });
+      } else {
+        return res.status(400).json({ message: "No se especificaron notificaciones para marcar" });
+      }
+    } catch (error) {
+      console.error('Error marking notifications as read:', error);
+      return handleDatabaseError(res, error, 'marcar notificaciones como leídas');
+    }
+  });
+
+  app.delete("/api/notifications/:id", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // CSRF Protection
+    if (!validateOrigin(req, res)) {
+      return;
+    }
+
+    try {
+      const { id } = req.params;
+      
+      if (!id) {
+        return res.status(400).json({ message: "ID de notificación requerido" });
+      }
+
+      const success = await storage.deleteNotification(id, req.user.id);
+      
+      if (success) {
+        res.json({ success: true, message: "Notificación eliminada" });
+      } else {
+        res.status(404).json({ message: "Notificación no encontrada" });
+      }
+    } catch (error) {
+      console.error('Error deleting notification:', error);
+      return handleDatabaseError(res, error, 'eliminar notificación');
+    }
+  });
+
+  app.get("/api/notifications/unread-count", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      // Enhanced caching for unread count (lightweight optimization)
+      const count = await storage.getUnreadNotificationCount(req.user.id);
+      
+      // Generate ETag for unread count caching
+      const etag = `"unread-${req.user.id}-${Math.floor(Date.now() / (30 * 1000))}"`;
+      
+      // Check If-None-Match header
+      const clientEtag = req.headers['if-none-match'];
+      if (clientEtag && clientEtag === etag) {
+        return res.status(304).end();
+      }
+      
+      // Set performance headers
+      res.set({
+        'ETag': etag,
+        'Cache-Control': 'private, max-age=30',
+        'X-Count': count.toString()
+      });
+      
+      res.json({ count, timestamp: new Date().toISOString() });
+    } catch (error) {
+      console.error('Error getting unread notification count:', error);
+      return handleDatabaseError(res, error, 'obtener contador de notificaciones');
+    }
+  });
+
+  app.get("/api/notifications/preferences", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const preferences = await storage.getUserNotificationPreferences(req.user.id);
+      res.json(preferences);
+    } catch (error) {
+      console.error('Error getting notification preferences:', error);
+      return handleDatabaseError(res, error, 'obtener preferencias de notificación');
+    }
+  });
+
+  app.put("/api/notifications/preferences", notificationRateLimit, async (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // CSRF Protection
+    if (!validateOrigin(req, res)) {
+      return;
+    }
+
+    try {
+      const bodyResult = insertUserNotificationPreferencesSchema.partial().safeParse(req.body);
+      
+      if (!bodyResult.success) {
+        return handleValidationError(res, bodyResult.error);
+      }
+
+      const updates = bodyResult.data;
+      const updatedPreferences = await storage.updateUserNotificationPreferences(req.user.id, updates);
+      
+      if (updatedPreferences) {
+        res.json(updatedPreferences);
+      } else {
+        // Create new preferences if none exist
+        const newPreferences = await storage.createUserNotificationPreferences({
+          ...updates,
+          userId: req.user.id
+        });
+        res.status(201).json(newPreferences);
+      }
+    } catch (error) {
+      console.error('Error updating notification preferences:', error);
+      return handleDatabaseError(res, error, 'actualizar preferencias de notificación');
     }
   });
 
@@ -640,6 +925,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const order = await storage.createOrder(orderData);
       console.log(`Order created with server-calculated total: €${calculatedTotal.toFixed(2)} for user ${req.user!.id}`);
+      
+      // Create order confirmation notification
+      await NotificationService.createOrderConfirmationNotification(
+        req.user!.id,
+        order.id,
+        order.total,
+        validatedItems.map(item => ({ 
+          productName: item.productName, 
+          quantity: item.quantity 
+        }))
+      );
+      
       res.status(201).json(order);
     } catch (error: any) {
       console.error("Error creating order:", error);
@@ -1554,6 +1851,214 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching orders:", error);
       res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  // Admin notification routes - require admin privileges
+  app.post("/api/admin/notifications/broadcast", adminNotificationRateLimit, async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const bodyResult = bulkNotificationSchema.safeParse(req.body);
+      
+      if (!bodyResult.success) {
+        return handleValidationError(res, bodyResult.error);
+      }
+
+      const { type, title, message, data, userFilters } = bodyResult.data;
+
+      // Get target users based on filters
+      const targetUsers = await storage.getUsersForNotificationType(type, userFilters);
+      
+      if (targetUsers.length === 0) {
+        return res.status(400).json({ message: "No users found matching the specified criteria" });
+      }
+
+      // Create notifications for all target users
+      const notifications = targetUsers.map(targetUser => ({
+        userId: targetUser.id,
+        type,
+        title,
+        message,
+        data: data || {},
+        deliveryMethod: 'in_app' as const,
+        isDelivered: true,
+        deliveredAt: new Date()
+      }));
+
+      const createdNotifications = await storage.createBulkNotifications(notifications);
+
+      res.json({ 
+        success: true, 
+        message: `${createdNotifications.length} notificaciones enviadas`,
+        sent: createdNotifications.length,
+        targetUsers: targetUsers.length
+      });
+    } catch (error) {
+      console.error('Error broadcasting notifications:', error);
+      return handleDatabaseError(res, error, 'enviar notificaciones masivas');
+    }
+  });
+
+  app.get("/api/admin/notifications/analytics", analyticsRateLimit, async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const queryResult = notificationStatsSchema.safeParse(req.query);
+      
+      if (!queryResult.success) {
+        return handleValidationError(res, queryResult.error);
+      }
+
+      const { from, to } = queryResult.data;
+      const fromDate = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // Default: 30 days ago
+      const toDate = to || new Date();
+
+      const stats = await storage.getNotificationStats(fromDate, toDate);
+      res.json(stats);
+    } catch (error) {
+      console.error('Error fetching notification analytics:', error);
+      return handleDatabaseError(res, error, 'obtener analíticas de notificaciones');
+    }
+  });
+
+  app.get("/api/admin/notifications/templates", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { type, isActive } = req.query;
+      const filters: any = {};
+      
+      if (type) filters.type = type as string;
+      if (isActive !== undefined) filters.isActive = isActive === 'true';
+
+      const templates = await storage.getNotificationTemplates(filters);
+      res.json(templates);
+    } catch (error) {
+      console.error('Error fetching notification templates:', error);
+      return handleDatabaseError(res, error, 'obtener plantillas de notificación');
+    }
+  });
+
+  app.post("/api/admin/notifications/templates", adminNotificationRateLimit, async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const bodyResult = insertNotificationTemplateSchema.safeParse(req.body);
+      
+      if (!bodyResult.success) {
+        return handleValidationError(res, bodyResult.error);
+      }
+
+      const template = await storage.createNotificationTemplate(bodyResult.data);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error('Error creating notification template:', error);
+      return handleDatabaseError(res, error, 'crear plantilla de notificación');
+    }
+  });
+
+  app.put("/api/admin/notifications/templates/:id", adminNotificationRateLimit, async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { id } = req.params;
+      const bodyResult = insertNotificationTemplateSchema.partial().safeParse(req.body);
+      
+      if (!bodyResult.success) {
+        return handleValidationError(res, bodyResult.error);
+      }
+
+      const updatedTemplate = await storage.updateNotificationTemplate(id, bodyResult.data);
+      
+      if (updatedTemplate) {
+        res.json(updatedTemplate);
+      } else {
+        res.status(404).json({ message: "Plantilla no encontrada" });
+      }
+    } catch (error) {
+      console.error('Error updating notification template:', error);
+      return handleDatabaseError(res, error, 'actualizar plantilla de notificación');
+    }
+  });
+
+  app.delete("/api/admin/notifications/templates/:id", adminNotificationRateLimit, async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { id } = req.params;
+      const success = await storage.deleteNotificationTemplate(id);
+      
+      if (success) {
+        res.json({ success: true, message: "Plantilla eliminada" });
+      } else {
+        res.status(404).json({ message: "Plantilla no encontrada" });
+      }
+    } catch (error) {
+      console.error('Error deleting notification template:', error);
+      return handleDatabaseError(res, error, 'eliminar plantilla de notificación');
     }
   });
 

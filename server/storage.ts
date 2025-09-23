@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -170,6 +170,48 @@ export interface IStorage {
     topSearchTerms: Array<{ term: string; count: number; avgResults: number }>;
     searchTrends: Array<{ date: string; searches: number }>;
   }>;
+
+  // User Notification Preferences methods
+  getUserNotificationPreferences(userId: string): Promise<UserNotificationPreferences | undefined>;
+  createUserNotificationPreferences(preferences: InsertUserNotificationPreferences): Promise<UserNotificationPreferences>;
+  updateUserNotificationPreferences(userId: string, preferences: Partial<UserNotificationPreferences>): Promise<UserNotificationPreferences | undefined>;
+
+  // Notifications methods
+  getNotifications(userId: string, filters?: {
+    type?: string;
+    isRead?: boolean;
+    limit?: number;
+    offset?: number;
+    sortBy?: 'newest' | 'oldest';
+  }): Promise<{ data: Notification[]; total: number; unreadCount: number }>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationAsRead(notificationId: string, userId: string): Promise<boolean>;
+  markAllNotificationsAsRead(userId: string): Promise<boolean>;
+  deleteNotification(notificationId: string, userId: string): Promise<boolean>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+
+  // Notification Templates methods
+  getNotificationTemplates(filters?: { type?: string; isActive?: boolean }): Promise<NotificationTemplate[]>;
+  getNotificationTemplate(id: string): Promise<NotificationTemplate | undefined>;
+  getNotificationTemplateByType(type: string): Promise<NotificationTemplate | undefined>;
+  createNotificationTemplate(template: InsertNotificationTemplate): Promise<NotificationTemplate>;
+  updateNotificationTemplate(id: string, template: Partial<NotificationTemplate>): Promise<NotificationTemplate | undefined>;
+  deleteNotificationTemplate(id: string): Promise<boolean>;
+
+  // Notification Analytics methods
+  getNotificationStats(fromDate: Date, toDate: Date): Promise<{
+    totalNotifications: number;
+    deliveredNotifications: number;
+    readNotifications: number;
+    deliveryRate: number;
+    readRate: number;
+    notificationsByType: Array<{ type: string; count: number }>;
+    notificationTrends: Array<{ date: string; sent: number; read: number }>;
+  }>;
+
+  // Bulk notification methods
+  createBulkNotifications(notifications: InsertNotification[]): Promise<Notification[]>;
+  getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -3052,6 +3094,534 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
       outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
     };
+  }
+
+  // User Notification Preferences methods
+  async getUserNotificationPreferences(userId: string): Promise<UserNotificationPreferences | undefined> {
+    const cacheKey = this.getCacheKey('getUserNotificationPreferences', userId);
+    const cached = this.getFromCache<UserNotificationPreferences>(cacheKey);
+    
+    if (cached) {
+      return cached;
+    }
+    
+    const [preferences] = await db.select()
+      .from(userNotificationPreferences)
+      .where(eq(userNotificationPreferences.userId, userId));
+    
+    if (preferences) {
+      this.setCache(cacheKey, preferences, 300000); // Cache for 5 minutes
+      return preferences;
+    }
+    
+    // Create default preferences if none exist
+    return await this.createUserNotificationPreferences({ userId });
+  }
+
+  async createUserNotificationPreferences(preferences: InsertUserNotificationPreferences): Promise<UserNotificationPreferences> {
+    const [newPreferences] = await db.insert(userNotificationPreferences)
+      .values(preferences)
+      .returning();
+    
+    this.invalidateCache('getUserNotificationPreferences');
+    return newPreferences;
+  }
+
+  async updateUserNotificationPreferences(userId: string, updates: Partial<UserNotificationPreferences>): Promise<UserNotificationPreferences | undefined> {
+    const [updatedPreferences] = await db.update(userNotificationPreferences)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userNotificationPreferences.userId, userId))
+      .returning();
+    
+    this.invalidateCache('getUserNotificationPreferences');
+    return updatedPreferences;
+  }
+
+  // Notifications methods
+  async getNotifications(userId: string, filters?: {
+    type?: string;
+    isRead?: boolean;
+    limit?: number;
+    offset?: number;
+    sortBy?: 'newest' | 'oldest';
+  }): Promise<{ data: Notification[]; total: number; unreadCount: number }> {
+    const limit = filters?.limit || 20;
+    const offset = filters?.offset || 0;
+    const sortBy = filters?.sortBy || 'newest';
+    
+    const conditions: any[] = [eq(notifications.userId, userId)];
+    
+    if (filters?.type) {
+      conditions.push(eq(notifications.type, filters.type));
+    }
+    
+    if (filters?.isRead !== undefined) {
+      conditions.push(eq(notifications.isRead, filters.isRead));
+    }
+    
+    // Get notifications with pagination
+    const orderBy = sortBy === 'newest' ? desc(notifications.createdAt) : asc(notifications.createdAt);
+    
+    const [notificationResults, totalCount, unreadCount] = await Promise.all([
+      db.select()
+        .from(notifications)
+        .where(and(...conditions))
+        .orderBy(orderBy)
+        .limit(limit)
+        .offset(offset),
+      
+      db.select({ count: sql<number>`count(*)` })
+        .from(notifications)
+        .where(and(...conditions))
+        .then(result => Number(result[0]?.count || 0)),
+      
+      db.select({ count: sql<number>`count(*)` })
+        .from(notifications)
+        .where(and(
+          eq(notifications.userId, userId),
+          eq(notifications.isRead, false)
+        ))
+        .then(result => Number(result[0]?.count || 0))
+    ]);
+    
+    return {
+      data: notificationResults,
+      total: totalCount,
+      unreadCount
+    };
+  }
+
+  // Helper methods for notification triggers
+  async getUsersWithProductInWishlist(productId: string): Promise<{ userId: string }[]> {
+    try {
+      const result = await db.select({ userId: wishlist.userId })
+        .from(wishlist)
+        .where(eq(wishlist.productId, productId));
+      return result;
+    } catch (error) {
+      console.error('Error getting users with product in wishlist:', error);
+      return [];
+    }
+  }
+
+  async getUsersWithNotificationPreference(preference: string, value: boolean): Promise<{ userId: string }[]> {
+    try {
+      // Build the condition dynamically based on the preference type
+      let whereCondition;
+      
+      switch (preference) {
+        case 'newProductAlerts':
+          whereCondition = eq(userNotificationPreferences.newProductAlerts, value);
+          break;
+        case 'priceDropAlerts':
+          whereCondition = eq(userNotificationPreferences.priceDropAlerts, value);
+          break;
+        case 'stockAlerts':
+          whereCondition = eq(userNotificationPreferences.stockAlerts, value);
+          break;
+        case 'orderUpdates':
+          whereCondition = eq(userNotificationPreferences.orderUpdates, value);
+          break;
+        case 'marketingEmails':
+          whereCondition = eq(userNotificationPreferences.marketingEmails, value);
+          break;
+        default:
+          console.warn(`Unknown notification preference: ${preference}`);
+          return [];
+      }
+
+      const result = await db.select({ userId: userNotificationPreferences.userId })
+        .from(userNotificationPreferences)
+        .where(whereCondition);
+      return result;
+    } catch (error) {
+      console.error('Error getting users with notification preference:', error);
+      return [];
+    }
+  }
+
+  async createBulkNotifications(notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>>): Promise<Notification[]> {
+    try {
+      if (notifications.length === 0) {
+        return [];
+      }
+
+      const notificationsWithDefaults = notifications.map(notification => ({
+        ...notification,
+        id: sql`gen_random_uuid()`,
+        createdAt: new Date()
+      }));
+
+      const result = await db.insert(notificationsTable).values(notificationsWithDefaults).returning();
+      
+      // Invalidate cache for all affected users
+      this.invalidateCache('getNotifications');
+      this.invalidateCache('getUnreadNotificationCount');
+      
+      return result;
+    } catch (error) {
+      console.error('Error creating bulk notifications:', error);
+      throw error;
+    }
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const [newNotification] = await db.insert(notifications)
+      .values(notification)
+      .returning();
+    
+    this.invalidateCache('getNotifications');
+    this.invalidateCache('getUnreadNotificationCount');
+    return newNotification;
+  }
+
+  async markNotificationAsRead(notificationId: string, userId: string): Promise<boolean> {
+    const result = await db.update(notifications)
+      .set({ 
+        isRead: true, 
+        readAt: new Date() 
+      })
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ))
+      .returning();
+    
+    if (result.length > 0) {
+      this.invalidateCache('getNotifications');
+      this.invalidateCache('getUnreadNotificationCount');
+      return true;
+    }
+    
+    return false;
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<boolean> {
+    const result = await db.update(notifications)
+      .set({ 
+        isRead: true, 
+        readAt: new Date() 
+      })
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ))
+      .returning();
+    
+    this.invalidateCache('getNotifications');
+    this.invalidateCache('getUnreadNotificationCount');
+    return result.length > 0;
+  }
+
+  async deleteNotification(notificationId: string, userId: string): Promise<boolean> {
+    const result = await db.delete(notifications)
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ))
+      .returning();
+    
+    if (result.length > 0) {
+      this.invalidateCache('getNotifications');
+      this.invalidateCache('getUnreadNotificationCount');
+      return true;
+    }
+    
+    return false;
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const cacheKey = this.getCacheKey('getUnreadNotificationCount', userId);
+    const cached = this.getFromCache<number>(cacheKey);
+    
+    if (cached !== null) {
+      return cached;
+    }
+    
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    
+    const count = Number(result[0]?.count || 0);
+    this.setCache(cacheKey, count, 60000); // Cache for 1 minute
+    return count;
+  }
+
+  // Notification Templates methods
+  async getNotificationTemplates(filters?: { type?: string; isActive?: boolean }): Promise<NotificationTemplate[]> {
+    const cacheKey = this.getCacheKey('getNotificationTemplates', filters);
+    const cached = this.getFromCache<NotificationTemplate[]>(cacheKey);
+    
+    if (cached) {
+      return cached;
+    }
+    
+    const conditions: any[] = [];
+    
+    if (filters?.type) {
+      conditions.push(eq(notificationTemplates.type, filters.type));
+    }
+    
+    if (filters?.isActive !== undefined) {
+      conditions.push(eq(notificationTemplates.isActive, filters.isActive));
+    }
+    
+    const templates = await db.select()
+      .from(notificationTemplates)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(notificationTemplates.createdAt));
+    
+    this.setCache(cacheKey, templates, 300000); // Cache for 5 minutes
+    return templates;
+  }
+
+  async getNotificationTemplate(id: string): Promise<NotificationTemplate | undefined> {
+    const [template] = await db.select()
+      .from(notificationTemplates)
+      .where(eq(notificationTemplates.id, id));
+    
+    return template;
+  }
+
+  async getNotificationTemplateByType(type: string): Promise<NotificationTemplate | undefined> {
+    const cacheKey = this.getCacheKey('getNotificationTemplateByType', type);
+    const cached = this.getFromCache<NotificationTemplate>(cacheKey);
+    
+    if (cached) {
+      return cached;
+    }
+    
+    const [template] = await db.select()
+      .from(notificationTemplates)
+      .where(and(
+        eq(notificationTemplates.type, type),
+        eq(notificationTemplates.isActive, true)
+      ));
+    
+    if (template) {
+      this.setCache(cacheKey, template, 300000); // Cache for 5 minutes
+    }
+    
+    return template;
+  }
+
+  async createNotificationTemplate(template: InsertNotificationTemplate): Promise<NotificationTemplate> {
+    const [newTemplate] = await db.insert(notificationTemplates)
+      .values(template)
+      .returning();
+    
+    this.invalidateCache('getNotificationTemplates');
+    this.invalidateCache('getNotificationTemplateByType');
+    return newTemplate;
+  }
+
+  async updateNotificationTemplate(id: string, updates: Partial<NotificationTemplate>): Promise<NotificationTemplate | undefined> {
+    const [updatedTemplate] = await db.update(notificationTemplates)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(notificationTemplates.id, id))
+      .returning();
+    
+    this.invalidateCache('getNotificationTemplates');
+    this.invalidateCache('getNotificationTemplateByType');
+    return updatedTemplate;
+  }
+
+  async deleteNotificationTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(notificationTemplates)
+      .where(eq(notificationTemplates.id, id))
+      .returning();
+    
+    if (result.length > 0) {
+      this.invalidateCache('getNotificationTemplates');
+      this.invalidateCache('getNotificationTemplateByType');
+      return true;
+    }
+    
+    return false;
+  }
+
+  // Notification Analytics methods
+  async getNotificationStats(fromDate: Date, toDate: Date): Promise<{
+    totalNotifications: number;
+    deliveredNotifications: number;
+    readNotifications: number;
+    deliveryRate: number;
+    readRate: number;
+    notificationsByType: Array<{ type: string; count: number }>;
+    notificationTrends: Array<{ date: string; sent: number; read: number }>;
+  }> {
+    const cacheKey = this.getCacheKey('getNotificationStats', { fromDate, toDate });
+    const cached = this.getFromCache<any>(cacheKey);
+    
+    if (cached) {
+      return cached;
+    }
+    
+    const dateCondition = and(
+      gte(notifications.createdAt, fromDate),
+      lte(notifications.createdAt, toDate)
+    );
+    
+    const [totalStats, typeStats, trendStats] = await Promise.all([
+      // Total statistics
+      db.select({
+        total: sql<number>`count(*)`,
+        delivered: sql<number>`count(*) filter (where ${notifications.isDelivered} = true)`,
+        read: sql<number>`count(*) filter (where ${notifications.isRead} = true)`
+      })
+        .from(notifications)
+        .where(dateCondition),
+      
+      // Notifications by type
+      db.select({
+        type: notifications.type,
+        count: sql<number>`count(*)`
+      })
+        .from(notifications)
+        .where(dateCondition)
+        .groupBy(notifications.type)
+        .orderBy(desc(sql`count(*)`)),
+      
+      // Daily trends
+      db.select({
+        date: sql<string>`date(${notifications.createdAt})`,
+        sent: sql<number>`count(*)`,
+        read: sql<number>`count(*) filter (where ${notifications.isRead} = true)`
+      })
+        .from(notifications)
+        .where(dateCondition)
+        .groupBy(sql`date(${notifications.createdAt})`)
+        .orderBy(sql`date(${notifications.createdAt})`)
+    ]);
+    
+    const stats = totalStats[0];
+    const total = Number(stats?.total || 0);
+    const delivered = Number(stats?.delivered || 0);
+    const read = Number(stats?.read || 0);
+    
+    const result = {
+      totalNotifications: total,
+      deliveredNotifications: delivered,
+      readNotifications: read,
+      deliveryRate: total > 0 ? (delivered / total) * 100 : 0,
+      readRate: delivered > 0 ? (read / delivered) * 100 : 0,
+      notificationsByType: typeStats.map(t => ({
+        type: t.type,
+        count: Number(t.count)
+      })),
+      notificationTrends: trendStats.map(t => ({
+        date: t.date,
+        sent: Number(t.sent),
+        read: Number(t.read)
+      }))
+    };
+    
+    this.setCache(cacheKey, result, 300000); // Cache for 5 minutes
+    return result;
+  }
+
+  // Bulk notification methods
+  async createBulkNotifications(notificationArray: InsertNotification[]): Promise<Notification[]> {
+    if (notificationArray.length === 0) {
+      return [];
+    }
+    
+    const createdNotifications = await db.insert(notifications)
+      .values(notificationArray)
+      .returning();
+    
+    this.invalidateCache('getNotifications');
+    this.invalidateCache('getUnreadNotificationCount');
+    return createdNotifications;
+  }
+
+  async getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]> {
+    let query = db.select({
+      id: users.id,
+      email: users.email,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      phone: users.phone,
+      isAdmin: users.isAdmin,
+      createdAt: users.createdAt
+    }).from(users);
+    
+    // Join with notification preferences
+    const conditions: any[] = [];
+    
+    // Join with user preferences to check if notifications are enabled
+    query = query.leftJoin(
+      userNotificationPreferences,
+      eq(users.id, userNotificationPreferences.userId)
+    );
+    
+    // Check notification preferences based on type
+    switch (type) {
+      case 'new_product':
+        conditions.push(
+          or(
+            eq(userNotificationPreferences.newProductAlerts, true),
+            sql`${userNotificationPreferences.userId} IS NULL` // Default to true if no preferences
+          )
+        );
+        break;
+      case 'price_drop':
+        conditions.push(
+          or(
+            eq(userNotificationPreferences.priceDropAlerts, true),
+            sql`${userNotificationPreferences.userId} IS NULL`
+          )
+        );
+        break;
+      case 'stock_alert':
+        conditions.push(
+          or(
+            eq(userNotificationPreferences.stockAlerts, true),
+            sql`${userNotificationPreferences.userId} IS NULL`
+          )
+        );
+        break;
+      case 'order_update':
+        conditions.push(
+          or(
+            eq(userNotificationPreferences.orderUpdates, true),
+            sql`${userNotificationPreferences.userId} IS NULL`
+          )
+        );
+        break;
+      case 'promotion':
+        conditions.push(
+          or(
+            eq(userNotificationPreferences.marketingEmails, true),
+            sql`${userNotificationPreferences.userId} IS NULL`
+          )
+        );
+        break;
+      default:
+        // For system notifications, include all users
+        break;
+    }
+    
+    // Additional filters
+    if (filters?.inWishlist) {
+      query = query.innerJoin(
+        wishlist,
+        and(
+          eq(users.id, wishlist.userId),
+          eq(wishlist.productId, filters.inWishlist)
+        )
+      );
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+    
+    const result = await query;
+    return result as User[];
   }
 }
 

@@ -16,6 +16,7 @@ import OrdersPage from "@/pages/orders";
 import OrderDetailPage from "@/pages/order-detail";
 import OrderTrackingPage from "@/pages/order-tracking";
 import AdminDashboard from "@/pages/admin";
+import NotificationPreferencesPage from "@/pages/notification-preferences";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import CartDrawer from "@/components/cart/cart-drawer";
@@ -60,6 +61,7 @@ function AppWithAuth() {
           <ProtectedRoute path="/dashboard" component={Dashboard} />
           <ProtectedRoute path="/orders" component={OrdersPage} />
           <ProtectedRoute path="/orders/:id" component={OrderDetailPage} />
+          <ProtectedRoute path="/notification-preferences" component={NotificationPreferencesPage} />
           <ProtectedRoute path="/admin" component={AdminDashboard} />
           <Route component={NotFound} />
         </Switch>
