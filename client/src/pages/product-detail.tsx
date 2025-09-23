@@ -1,7 +1,8 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star } from "lucide-react";
+import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star, Package } from "lucide-react";
 import { useState, useMemo } from "react";
+import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,12 +31,18 @@ export default function ProductDetail() {
     enabled: !!id,
   });
 
+  // Real-time stock updates for this product
+  const { data: updatedProduct } = useProductStockUpdates(id);
+  
+  // Use updated product data if available, fallback to original product
+  const currentProduct = updatedProduct || product;
+
   // Dynamic SEO configuration (computed safely)
   const seoConfig = useMemo(() => {
     if (product && !isLoading) {
       return SEOTemplates.product({
         name: product.name,
-        price: product.price,
+        price: parseFloat(product.price),
         condition: product.condition,
         storage: product.storage,
         description: product.description || `iPhone ${product.name} reacondicionado en estado ${product.condition}`
@@ -129,9 +136,44 @@ export default function ProductDetail() {
     return "bg-orange-500";
   };
 
+  const getStockStatus = () => {
+    const stockQuantity = currentProduct?.stockQuantity || 0;
+    const threshold = currentProduct?.lowStockThreshold || 5;
+    
+    if (stockQuantity <= 0) return 'out_of_stock';
+    if (stockQuantity <= threshold) return 'low_stock';
+    return 'in_stock';
+  };
+
+  const getStockDisplay = () => {
+    const status = getStockStatus();
+    const stockQuantity = currentProduct?.stockQuantity || 0;
+    
+    switch (status) {
+      case 'out_of_stock':
+        return { text: 'Agotado', color: 'text-red-600', available: false };
+      case 'low_stock':
+        return { text: `Solo ${stockQuantity} disponibles`, color: 'text-yellow-600', available: true };
+      default:
+        return { text: 'En Stock', color: 'text-green-600', available: true };
+    }
+  };
+
+  const isOutOfStock = () => {
+    return (currentProduct?.stockQuantity || 0) <= 0;
+  };
+
+  const getMaxQuantity = () => {
+    return isOutOfStock() ? 0 : Math.min(10, currentProduct?.stockQuantity || 0);
+  };
+
   const handleAddToCart = () => {
+    if (!currentProduct || isOutOfStock() || quantity > (currentProduct.stockQuantity || 0)) {
+      return; // Don't add if out of stock or quantity exceeds available stock
+    }
+    
     for (let i = 0; i < quantity; i++) {
-      addItem(product);
+      addItem(currentProduct);
     }
   };
 
@@ -262,17 +304,24 @@ export default function ProductDetail() {
                   <span className="text-muted-foreground">Garantía:</span>
                   <span className="font-medium">12 meses</span>
                 </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Disponibilidad:</span>
+                  <span className={cn("font-medium flex items-center gap-2", getStockDisplay().color)} data-testid="text-stock-status">
+                    <Package className="w-4 h-4" />
+                    {getStockDisplay().text}
+                  </span>
+                </div>
               </div>
 
               {/* Description */}
-              {product.description && (
+              {product.description ? (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Descripción</h3>
                   <p className="text-muted-foreground" data-testid="text-description">
-                    {String(product.description)}
+                    {product.description}
                   </p>
                 </div>
-              )}
+              ) : null}
 
               {/* Specs */}
               {product.specs && (
@@ -290,40 +339,70 @@ export default function ProductDetail() {
               )}
 
               {/* Quantity selector */}
-              <div className="flex items-center space-x-4">
-                <span className="text-muted-foreground">Cantidad:</span>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    disabled={quantity <= 1}
-                    data-testid="button-decrease-quantity"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  <span className="w-12 text-center font-medium" data-testid="text-quantity">
-                    {quantity}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setQuantity(quantity + 1)}
-                    data-testid="button-increase-quantity"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
+              {getStockDisplay().available && (
+                <div className="flex items-center space-x-4">
+                  <span className="text-muted-foreground">Cantidad:</span>
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                      disabled={quantity <= 1 || isOutOfStock()}
+                      data-testid="button-decrease-quantity"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <span className="w-12 text-center font-medium" data-testid="text-quantity">
+                      {quantity}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuantity(Math.min(getMaxQuantity(), quantity + 1))}
+                      disabled={quantity >= getMaxQuantity() || isOutOfStock()}
+                      data-testid="button-increase-quantity"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {!isOutOfStock() && (
+                    <span className="text-xs text-muted-foreground">
+                      Máximo {getMaxQuantity()} unidades
+                    </span>
+                  )}
                 </div>
-              </div>
+              )}
 
               {/* Add to cart */}
               <Button
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-4 rounded-lg text-lg font-semibold transition-colors"
+                className={cn(
+                  "w-full py-4 rounded-lg text-lg font-semibold transition-colors",
+                  isOutOfStock()
+                    ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
+                    : "bg-primary hover:bg-primary/90 text-primary-foreground"
+                )}
                 onClick={handleAddToCart}
+                disabled={isOutOfStock() || quantity > (product.stockQuantity || 0)}
                 data-testid="button-add-to-cart"
               >
-                Añadir al carrito - €{(parseFloat(product.price) * quantity).toFixed(2)}
+                {isOutOfStock() 
+                  ? 'Producto Agotado'
+                  : `Añadir al carrito - €${(parseFloat(product.price) * quantity).toFixed(2)}`
+                }
               </Button>
+
+              {/* Out of stock message */}
+              {isOutOfStock() && (
+                <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-center">
+                  <Package className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                  <p className="text-gray-600 dark:text-gray-400 font-medium">
+                    Este producto está temporalmente agotado
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">
+                    Te notificaremos cuando vuelva a estar disponible
+                  </p>
+                </div>
+              )}
 
               {/* Trust indicators */}
               <div className="flex items-center space-x-6 py-4 border-t border-border">

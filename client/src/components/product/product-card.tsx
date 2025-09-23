@@ -1,5 +1,5 @@
 import { Product } from "@shared/schema";
-import { Heart, Star, Shield } from "lucide-react";
+import { Heart, Star, Shield, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { WishlistButton } from "@/components/ui/wishlist-button";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
 
 interface ProductCardProps {
   product: Product;
@@ -14,6 +15,12 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCartStore();
+  
+  // Real-time stock updates for this product
+  const { data: updatedProduct } = useProductStockUpdates(product.id);
+  
+  // Use updated product data if available, fallback to original product
+  const currentProduct = updatedProduct || product;
 
   const getConditionBadgeClass = (condition: string) => {
     switch (condition) {
@@ -47,9 +54,41 @@ export default function ProductCard({ product }: ProductCardProps) {
     return "bg-orange-500";
   };
 
+  const getStockStatus = () => {
+    const quantity = currentProduct.stockQuantity || 0;
+    const threshold = currentProduct.lowStockThreshold || 5;
+    
+    if (quantity <= 0) return 'out_of_stock';
+    if (quantity <= threshold) return 'low_stock';
+    return 'in_stock';
+  };
+
+  const getStockBadge = () => {
+    const status = getStockStatus();
+    const quantity = currentProduct.stockQuantity || 0;
+    
+    switch (status) {
+      case 'out_of_stock':
+        return { text: 'Agotado', variant: 'destructive' as const, color: 'text-red-600' };
+      case 'low_stock':
+        return { text: `Solo ${quantity} disponibles`, variant: 'secondary' as const, color: 'text-yellow-600' };
+      default:
+        return { text: 'En Stock', variant: 'default' as const, color: 'text-green-600' };
+    }
+  };
+
+  const isOutOfStock = () => {
+    return (currentProduct.stockQuantity || 0) <= 0;
+  };
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    
+    if (isOutOfStock()) {
+      return; // Don't add out of stock items
+    }
+    
     addItem(product);
   };
 
@@ -63,9 +102,16 @@ export default function ProductCard({ product }: ProductCardProps) {
             className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
             data-testid={`img-product-${product.id}`}
           />
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-3 left-3 flex flex-col gap-2">
             <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(product.condition))}>
               {getConditionText(product.condition)}
+            </Badge>
+            <Badge 
+              variant={getStockBadge().variant}
+              className="text-xs font-medium"
+              data-testid={`badge-stock-${product.id}`}
+            >
+              {getStockBadge().text}
             </Badge>
           </div>
           <div className="absolute top-3 right-3">
@@ -108,11 +154,17 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
           
           <Button
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 rounded-lg font-semibold transition-colors"
+            className={cn(
+              "w-full py-3 rounded-lg font-semibold transition-colors",
+              isOutOfStock() 
+                ? "bg-gray-300 hover:bg-gray-300 text-gray-600 cursor-not-allowed"
+                : "bg-primary hover:bg-primary/90 text-primary-foreground"
+            )}
             onClick={handleAddToCart}
+            disabled={isOutOfStock()}
             data-testid={`button-add-cart-${product.id}`}
           >
-            Añadir al carrito
+            {isOutOfStock() ? 'Agotado' : 'Añadir al carrito'}
           </Button>
         </CardContent>
       </Link>

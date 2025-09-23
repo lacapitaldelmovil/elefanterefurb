@@ -29,6 +29,9 @@ export const products = pgTable("products", {
   description: text("description"),
   specs: jsonb("specs"), // JSON with technical specifications
   inStock: boolean("in_stock").default(true),
+  stockQuantity: integer("stock_quantity").default(0).notNull(),
+  lowStockThreshold: integer("low_stock_threshold").default(5).notNull(),
+  stockStatus: text("stock_status").default("in_stock").notNull(), // 'in_stock', 'low_stock', 'out_of_stock', 'discontinued'
   category: text("category"), // budget, parents, cameras, storage
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -100,6 +103,17 @@ export const wishlist = pgTable("wishlist", {
   userProductUnique: unique().on(table.userId, table.productId),
 }));
 
+export const stockMovements = pgTable("stock_movements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => products.id),
+  movementType: text("movement_type").notNull(), // 'purchase', 'sale', 'adjustment', 'return'
+  quantityChange: integer("quantity_change").notNull(),
+  newQuantity: integer("new_quantity").notNull(),
+  reference: varchar("reference"), // order_id, admin_user_id, etc.
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -139,6 +153,11 @@ export const insertReviewVoteSchema = createInsertSchema(reviewVotes).omit({
 });
 
 export const insertWishlistSchema = createInsertSchema(wishlist).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertStockMovementSchema = createInsertSchema(stockMovements).omit({
   id: true,
   createdAt: true,
 });
@@ -184,6 +203,7 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
 export const productsRelations = relations(products, ({ many }) => ({
   reviews: many(reviews),
   wishlist: many(wishlist),
+  stockMovements: many(stockMovements),
 }));
 
 export const wishlistRelations = relations(wishlist, ({ one }) => ({
@@ -193,6 +213,13 @@ export const wishlistRelations = relations(wishlist, ({ one }) => ({
   }),
   product: one(products, {
     fields: [wishlist.productId],
+    references: [products.id],
+  }),
+}));
+
+export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
+  product: one(products, {
+    fields: [stockMovements.productId],
     references: [products.id],
   }),
 }));
@@ -217,3 +244,6 @@ export type InsertReviewVote = z.infer<typeof insertReviewVoteSchema>;
 
 export type Wishlist = typeof wishlist.$inferSelect;
 export type InsertWishlist = z.infer<typeof insertWishlistSchema>;
+
+export type StockMovement = typeof stockMovements.$inferSelect;
+export type InsertStockMovement = z.infer<typeof insertStockMovementSchema>;

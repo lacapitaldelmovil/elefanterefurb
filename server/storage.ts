@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -135,6 +135,26 @@ export interface IStorage {
     averageRating: number;
     ratingDistribution: Record<number, number>;
     verifiedReviews: number;
+  }>;
+
+  // Stock Management methods
+  updateStock(productId: string, quantityChange: number, movementType: string, reference?: string, reason?: string): Promise<Product | undefined>;
+  validateStock(productId: string, requiredQuantity: number): Promise<boolean>;
+  getStockMovements(productId?: string, filters?: {
+    movementType?: string;
+    dateFrom?: Date;
+    dateTo?: Date;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: StockMovement[]; total: number }>;
+  createStockMovement(movement: InsertStockMovement): Promise<StockMovement>;
+  updateStockStatus(productId: string): Promise<void>;
+  bulkUpdateStock(updates: Array<{ productId: string; newQuantity: number; reason?: string }>): Promise<void>;
+  getStockSummary(): Promise<{
+    totalProducts: number;
+    inStock: number;
+    lowStock: number;
+    outOfStock: number;
   }>;
 }
 
@@ -2049,4 +2069,186 @@ export async function seedDatabase() {
   console.log('Database seeded successfully');
 }
 
-export const storage = new DatabaseStorage();
+// Stock Management Methods Implementation
+export class DatabaseStorageWithStock extends DatabaseStorage {
+  // Update stock quantity and log movement
+  async updateStock(productId: string, quantityChange: number, movementType: string, reference?: string, reason?: string): Promise<Product | undefined> {
+    // Use transaction to ensure consistency
+    return await db.transaction(async (tx) => {
+      // Get current product
+      const [currentProduct] = await tx.select().from(products).where(eq(products.id, productId));
+      if (!currentProduct) {
+        throw new Error(`Product ${productId} not found`);
+      }
+
+      const newQuantity = currentProduct.stockQuantity + quantityChange;
+      
+      // Prevent negative stock
+      if (newQuantity < 0) {
+        throw new Error(`Insufficient stock. Available: ${currentProduct.stockQuantity}, Required: ${Math.abs(quantityChange)}`);
+      }
+
+      // Update product stock
+      const [updatedProduct] = await tx
+        .update(products)
+        .set({ stockQuantity: newQuantity })
+        .where(eq(products.id, productId))
+        .returning();
+
+      // Log stock movement
+      await tx.insert(stockMovements).values({
+        productId,
+        movementType,
+        quantityChange,
+        newQuantity,
+        reference,
+        reason,
+      });
+
+      // Update stock status
+      await this.updateStockStatus(productId);
+
+      // Invalidate cache
+      this.invalidateCache('getProducts');
+      
+      return updatedProduct;
+    });
+  }
+
+  // Validate if enough stock is available
+  async validateStock(productId: string, requiredQuantity: number): Promise<boolean> {
+    const [product] = await db.select().from(products).where(eq(products.id, productId));
+    return product ? product.stockQuantity >= requiredQuantity : false;
+  }
+
+  // Get stock movements with filtering
+  async getStockMovements(productId?: string, filters?: {
+    movementType?: string;
+    dateFrom?: Date;
+    dateTo?: Date;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ data: StockMovement[]; total: number }> {
+    const conditions = [];
+    
+    if (productId) {
+      conditions.push(eq(stockMovements.productId, productId));
+    }
+    
+    if (filters?.movementType) {
+      conditions.push(eq(stockMovements.movementType, filters.movementType));
+    }
+    
+    if (filters?.dateFrom) {
+      conditions.push(gte(stockMovements.createdAt, filters.dateFrom));
+    }
+    
+    if (filters?.dateTo) {
+      conditions.push(lte(stockMovements.createdAt, filters.dateTo));
+    }
+
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 20;
+    const offset = (page - 1) * pageSize;
+
+    // Count query
+    const countQuery = conditions.length > 0
+      ? db.select({ count: sql<number>`count(*)` }).from(stockMovements).where(and(...conditions))
+      : db.select({ count: sql<number>`count(*)` }).from(stockMovements);
+
+    // Data query
+    const dataQuery = conditions.length > 0
+      ? db.select().from(stockMovements).where(and(...conditions)).orderBy(desc(stockMovements.createdAt)).limit(pageSize).offset(offset)
+      : db.select().from(stockMovements).orderBy(desc(stockMovements.createdAt)).limit(pageSize).offset(offset);
+
+    const [countResult, dataResult] = await Promise.all([countQuery, dataQuery]);
+
+    return {
+      data: dataResult,
+      total: Number(countResult[0].count)
+    };
+  }
+
+  // Create stock movement
+  async createStockMovement(movement: InsertStockMovement): Promise<StockMovement> {
+    const [stockMovement] = await db.insert(stockMovements).values(movement).returning();
+    return stockMovement;
+  }
+
+  // Update stock status based on quantity and threshold
+  async updateStockStatus(productId: string): Promise<void> {
+    const [product] = await db.select().from(products).where(eq(products.id, productId));
+    if (!product) return;
+
+    let newStatus: string;
+    if (product.stockQuantity <= 0) {
+      newStatus = 'out_of_stock';
+    } else if (product.stockQuantity <= product.lowStockThreshold) {
+      newStatus = 'low_stock';
+    } else {
+      newStatus = 'in_stock';
+    }
+
+    // Update status if changed
+    if (product.stockStatus !== newStatus) {
+      await db.update(products)
+        .set({ 
+          stockStatus: newStatus,
+          inStock: newStatus !== 'out_of_stock'
+        })
+        .where(eq(products.id, productId));
+    }
+  }
+
+  // Bulk update stock quantities
+  async bulkUpdateStock(updates: Array<{ productId: string; newQuantity: number; reason?: string }>): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const update of updates) {
+        // Get current product
+        const [currentProduct] = await tx.select().from(products).where(eq(products.id, update.productId));
+        if (!currentProduct) continue;
+
+        const quantityChange = update.newQuantity - currentProduct.stockQuantity;
+        
+        // Update product stock
+        await tx.update(products)
+          .set({ stockQuantity: update.newQuantity })
+          .where(eq(products.id, update.productId));
+
+        // Log stock movement
+        await tx.insert(stockMovements).values({
+          productId: update.productId,
+          movementType: 'adjustment',
+          quantityChange,
+          newQuantity: update.newQuantity,
+          reason: update.reason || 'Bulk stock adjustment',
+        });
+
+        // Update stock status
+        await this.updateStockStatus(update.productId);
+      }
+    });
+    
+    // Invalidate cache
+    this.invalidateCache('getProducts');
+  }
+
+  // Get stock summary statistics
+  async getStockSummary(): Promise<{
+    totalProducts: number;
+    inStock: number;
+    lowStock: number;
+    outOfStock: number;
+  }> {
+    const allProducts = await db.select().from(products);
+    
+    return {
+      totalProducts: allProducts.length,
+      inStock: allProducts.filter(p => p.stockStatus === 'in_stock').length,
+      lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
+      outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
+    };
+  }
+}
+
+export const storage = new DatabaseStorageWithStock();

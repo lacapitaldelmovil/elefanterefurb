@@ -41,10 +41,14 @@ import {
   Package,
   Eye,
   AlertCircle,
-  Calendar
+  Calendar,
+  Warehouse,
+  History,
+  Upload
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import useStockMonitor from "@/hooks/use-stock-monitor";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -68,6 +72,14 @@ type CreateProductData = z.infer<typeof createProductSchema>;
 export default function AdminDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
+
+  // Real-time stock monitoring for admin
+  const { 
+    stockSummary: realtimeStockSummary,
+    lowStockCount,
+    outOfStockCount,
+    hasLowStockAlerts
+  } = useStockMonitor(true, true); // Enable real-time monitoring for admin
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -181,6 +193,15 @@ export default function AdminDashboard() {
     },
   });
 
+  // Stock Management Queries
+  const { data: stockSummary, isLoading: stockSummaryLoading } = useQuery({
+    queryKey: ['/api/admin/stock/summary'],
+  });
+
+  const { data: stockMovements = { data: [], total: 0 }, isLoading: stockMovementsLoading } = useQuery({
+    queryKey: ['/api/admin/stock/movements'],
+  });
+
   // Product form
   const form = useForm<CreateProductFormData>({
     resolver: zodResolver(createProductFormSchema),
@@ -223,6 +244,44 @@ export default function AdminDashboard() {
     },
     onError: () => {
       toast({ variant: "destructive", description: "Error al eliminar producto" });
+    },
+  });
+
+  // Stock management mutations
+  const updateStockMutation = useMutation({
+    mutationFn: ({ productId, stockQuantity, lowStockThreshold, reason }: { 
+      productId: string; 
+      stockQuantity?: number; 
+      lowStockThreshold?: number; 
+      reason?: string;
+    }) => apiRequest('PATCH', `/api/admin/products/${productId}/stock`, { 
+      stockQuantity, 
+      lowStockThreshold, 
+      reason 
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/summary'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/movements'] });
+      toast({ description: "Stock actualizado exitosamente" });
+    },
+    onError: (error: any) => {
+      const message = error?.message || "Error al actualizar stock";
+      toast({ variant: "destructive", description: message });
+    },
+  });
+
+  const bulkUpdateStockMutation = useMutation({
+    mutationFn: (updates: Array<{ productId: string; newQuantity: number; reason?: string }>) => 
+      apiRequest('POST', '/api/admin/stock/bulk-update', { updates }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/summary'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/movements'] });
+      toast({ description: "Stock actualizado masivamente" });
+    },
+    onError: () => {
+      toast({ variant: "destructive", description: "Error en actualización masiva" });
     },
   });
 
@@ -287,12 +346,33 @@ export default function AdminDashboard() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground" data-testid="text-admin-dashboard-title">
-            Panel de Administración
-          </h1>
-          <p className="text-muted-foreground mt-2" data-testid="text-admin-welcome">
-            Gestiona tu tienda ElefanteRefurb
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground" data-testid="text-admin-dashboard-title">
+                Panel de Administración
+              </h1>
+              <p className="text-muted-foreground mt-2" data-testid="text-admin-welcome">
+                Gestiona tu tienda ElefanteRefurb
+              </p>
+            </div>
+            
+            {/* Real-time Stock Alerts */}
+            {hasLowStockAlerts && (
+              <div className="flex items-center gap-2 px-4 py-3 bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg" data-testid="alert-stock-status">
+                <AlertCircle className="w-5 h-5 text-orange-600" />
+                <div className="text-sm">
+                  <span className="font-medium text-orange-700 dark:text-orange-300">
+                    {lowStockCount} productos con stock bajo
+                  </span>
+                  {outOfStockCount > 0 && (
+                    <span className="ml-2 font-medium text-red-600 dark:text-red-400">
+                      • {outOfStockCount} agotados
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Stats Cards */}
@@ -348,11 +428,15 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="products" data-testid="tab-products">Productos</TabsTrigger>
             <TabsTrigger value="orders" data-testid="tab-orders">Órdenes</TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">Usuarios</TabsTrigger>
             <TabsTrigger value="trade-ins" data-testid="tab-trade-ins">Trade-ins</TabsTrigger>
+            <TabsTrigger value="stock" data-testid="tab-stock">
+              <Warehouse className="w-4 h-4 mr-2" />
+              Stock
+            </TabsTrigger>
             <TabsTrigger value="analytics" data-testid="tab-analytics">
               <BarChart3 className="w-4 h-4 mr-2" />
               Analytics
@@ -1067,6 +1151,259 @@ export default function AdminDashboard() {
                     <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
                     <p>No hay productos con inventario bajo</p>
                     <p className="text-sm">Todos los productos tienen stock suficiente</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Stock Management Tab */}
+          <TabsContent value="stock" className="space-y-6">
+            {/* Stock Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card data-testid="card-total-products">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Productos</CardTitle>
+                  <Package className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-total-products">
+                    {stockSummaryLoading ? "..." : stockSummary?.totalProducts || 0}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-in-stock">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">En Stock</CardTitle>
+                  <div className="h-4 w-4 rounded-full bg-green-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-green-600" data-testid="text-in-stock">
+                    {stockSummaryLoading ? "..." : stockSummary?.inStock || 0}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-low-stock">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Stock Bajo</CardTitle>
+                  <div className="h-4 w-4 rounded-full bg-yellow-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-yellow-600" data-testid="text-low-stock">
+                    {stockSummaryLoading ? "..." : stockSummary?.lowStock || 0}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-out-stock">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Agotado</CardTitle>
+                  <div className="h-4 w-4 rounded-full bg-red-500" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-red-600" data-testid="text-out-stock">
+                    {stockSummaryLoading ? "..." : stockSummary?.outOfStock || 0}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Product Stock Management */}
+            <Card data-testid="card-product-stock-management">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Warehouse className="w-5 h-5" />
+                  Gestión de Stock por Producto
+                </CardTitle>
+                <CardDescription>
+                  Actualiza la cantidad de stock y umbrales de cada producto
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {productsLoading ? (
+                  <div className="space-y-4">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="space-y-2">
+                          <div className="h-4 w-48 bg-muted rounded animate-pulse" />
+                          <div className="h-3 w-32 bg-muted rounded animate-pulse" />
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="h-8 w-20 bg-muted rounded animate-pulse" />
+                          <div className="h-8 w-20 bg-muted rounded animate-pulse" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {products.map((product: any) => (
+                      <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1">
+                          <h3 className="font-medium" data-testid={`text-product-name-${product.id}`}>
+                            {product.name}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {product.model} • {product.storage} • {product.color}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge 
+                              variant={
+                                product.stockStatus === 'in_stock' ? 'default' :
+                                product.stockStatus === 'low_stock' ? 'secondary' : 'destructive'
+                              }
+                              data-testid={`badge-stock-status-${product.id}`}
+                            >
+                              {product.stockStatus === 'in_stock' ? 'En Stock' :
+                               product.stockStatus === 'low_stock' ? 'Stock Bajo' : 'Agotado'}
+                            </Badge>
+                            <span className="text-sm text-muted-foreground">
+                              Stock: {product.stockQuantity || 0} • Umbral: {product.lowStockThreshold || 5}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                data-testid={`button-edit-stock-${product.id}`}
+                              >
+                                <Edit className="w-4 h-4 mr-1" />
+                                Editar Stock
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Actualizar Stock - {product.name}</DialogTitle>
+                                <DialogDescription>
+                                  Modifica la cantidad de stock y el umbral de alerta
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div>
+                                    <label className="text-sm font-medium">Cantidad de Stock</label>
+                                    <Input
+                                      type="number"
+                                      defaultValue={product.stockQuantity || 0}
+                                      min="0"
+                                      id={`stock-quantity-${product.id}`}
+                                      data-testid={`input-stock-quantity-${product.id}`}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-sm font-medium">Umbral de Alerta</label>
+                                    <Input
+                                      type="number"
+                                      defaultValue={product.lowStockThreshold || 5}
+                                      min="1"
+                                      id={`low-stock-threshold-${product.id}`}
+                                      data-testid={`input-threshold-${product.id}`}
+                                    />
+                                  </div>
+                                </div>
+                                <div>
+                                  <label className="text-sm font-medium">Razón del Cambio</label>
+                                  <Textarea
+                                    placeholder="Describe el motivo del ajuste de stock..."
+                                    id={`reason-${product.id}`}
+                                    data-testid={`textarea-reason-${product.id}`}
+                                  />
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button
+                                    onClick={() => {
+                                      const stockQuantity = parseInt((document.getElementById(`stock-quantity-${product.id}`) as HTMLInputElement)?.value || '0');
+                                      const lowStockThreshold = parseInt((document.getElementById(`low-stock-threshold-${product.id}`) as HTMLInputElement)?.value || '5');
+                                      const reason = (document.getElementById(`reason-${product.id}`) as HTMLTextAreaElement)?.value || '';
+                                      
+                                      updateStockMutation.mutate({
+                                        productId: product.id,
+                                        stockQuantity,
+                                        lowStockThreshold,
+                                        reason
+                                      });
+                                    }}
+                                    disabled={updateStockMutation.isPending}
+                                    data-testid={`button-save-stock-${product.id}`}
+                                  >
+                                    {updateStockMutation.isPending ? "Guardando..." : "Guardar Cambios"}
+                                  </Button>
+                                </div>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Stock Movement History */}
+            <Card data-testid="card-stock-movements">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <History className="w-5 h-5" />
+                  Historial de Movimientos de Stock
+                </CardTitle>
+                <CardDescription>
+                  Registro completo de todos los cambios de inventario
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {stockMovementsLoading ? (
+                  <div className="space-y-4">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="flex items-center justify-between p-3 border rounded">
+                        <div className="space-y-2">
+                          <div className="h-4 w-40 bg-muted rounded animate-pulse" />
+                          <div className="h-3 w-24 bg-muted rounded animate-pulse" />
+                        </div>
+                        <div className="h-6 w-16 bg-muted rounded animate-pulse" />
+                      </div>
+                    ))}
+                  </div>
+                ) : stockMovements.data?.length > 0 ? (
+                  <div className="space-y-2">
+                    {stockMovements.data.map((movement: any, index: number) => (
+                      <div key={movement.id || index} className="flex items-center justify-between p-3 border rounded" data-testid={`row-movement-${index}`}>
+                        <div className="flex-1">
+                          <p className="font-medium">{movement.movementType}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {movement.reason || 'Sin razón especificada'}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(movement.createdAt).toLocaleDateString('es-ES', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant={movement.quantityChange > 0 ? 'default' : 'secondary'}>
+                            {movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange}
+                          </Badge>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Nuevo: {movement.newQuantity}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <History className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No hay movimientos de stock registrados</p>
+                    <p className="text-sm">Los cambios de inventario aparecerán aquí</p>
                   </div>
                 )}
               </CardContent>

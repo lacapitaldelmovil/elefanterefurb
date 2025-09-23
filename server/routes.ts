@@ -2,7 +2,7 @@ import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema } from "@shared/schema";
+import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
@@ -416,6 +416,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return sendError(res, 400, "Producto agotado", `El producto ${product.name} no está disponible en este momento.`, "OUT_OF_STOCK");
         }
 
+        // STOCK VALIDATION: Check if enough stock is available
+        const hasStock = await storage.validateStock(productId, quantity);
+        if (!hasStock) {
+          return sendError(res, 400, "Stock insuficiente", `Solo quedan ${product.stockQuantity} unidades de ${product.name}. Requested: ${quantity}`, "INSUFFICIENT_STOCK");
+        }
+
         // Use database price, not client price
         const itemTotal = parseFloat(product.price) * quantity;
         calculatedSubtotal += itemTotal;
@@ -652,6 +658,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check payment status
       if (paymentIntent.status === "succeeded") {
+        // STOCK DEDUCTION: Deduct stock for all items in the order
+        try {
+          const orderItems = order.items as any[];
+          for (const item of orderItems) {
+            await storage.updateStock(
+              item.productId,
+              -item.quantity, // Negative quantity for sale
+              'sale',
+              order.id,
+              `Order ${order.id} payment confirmed`
+            );
+          }
+        } catch (stockError: any) {
+          console.error(`Stock deduction failed for order ${order.id}:`, stockError);
+          // If stock deduction fails, we should not process the payment
+          // This should ideally be handled in a transaction, but for now we'll log the error
+          // and continue with order processing since payment already succeeded
+        }
+
         // Payment succeeded, update order
         const updatedOrder = await storage.updateOrder(req.params.id, {
           paymentStatus: "paid",
@@ -934,16 +959,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const orderId = paymentIntent.metadata?.orderId;
         
         if (orderId) {
-          // Update order status to paid
-          const updatedOrder = await storage.updateOrder(orderId, {
-            paymentStatus: "paid",
-            status: "processing",
-          });
-          
-          if (updatedOrder) {
-            console.log(`Webhook: Order ${orderId} marked as paid via payment intent ${paymentIntent.id}`);
+          // Get order details for stock deduction
+          const order = await storage.getOrder(orderId);
+          if (order) {
+            // STOCK DEDUCTION: Deduct stock for all items in the order
+            try {
+              const orderItems = order.items as any[];
+              for (const item of orderItems) {
+                await storage.updateStock(
+                  item.productId,
+                  -item.quantity, // Negative quantity for sale
+                  'sale',
+                  order.id,
+                  `Webhook: Order ${order.id} payment confirmed`
+                );
+              }
+            } catch (stockError: any) {
+              console.error(`Webhook: Stock deduction failed for order ${order.id}:`, stockError);
+            }
+
+            // Update order status to paid
+            const updatedOrder = await storage.updateOrder(orderId, {
+              paymentStatus: "paid",
+              status: "processing",
+            });
+            
+            if (updatedOrder) {
+              console.log(`Webhook: Order ${orderId} marked as paid via payment intent ${paymentIntent.id}`);
+            } else {
+              console.error(`Webhook: Failed to update order ${orderId}`);
+            }
           } else {
-            console.error(`Webhook: Failed to update order ${orderId}`);
+            console.error(`Webhook: Order ${orderId} not found for stock deduction`);
           }
         } else {
           console.warn("Webhook: payment_intent.succeeded event missing orderId in metadata");
@@ -1452,6 +1499,163 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return handleValidationError(res, error);
       }
       res.status(500).json({ message: "Failed to fetch reviews summary" });
+    }
+  });
+
+  // Stock Management Routes
+  app.get("/api/admin/stock/summary", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const summary = await storage.getStockSummary();
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching stock summary:", error);
+      res.status(500).json({ message: "Failed to fetch stock summary" });
+    }
+  });
+
+  app.get("/api/admin/stock/movements", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { productId, movementType, dateFrom, dateTo, page, pageSize } = req.query;
+      
+      const filters = {
+        movementType: movementType as string,
+        dateFrom: dateFrom ? new Date(dateFrom as string) : undefined,
+        dateTo: dateTo ? new Date(dateTo as string) : undefined,
+        page: page ? parseInt(page as string) : 1,
+        pageSize: pageSize ? parseInt(pageSize as string) : 20,
+      };
+
+      const movements = await storage.getStockMovements(productId as string, filters);
+      res.json(movements);
+    } catch (error) {
+      console.error("Error fetching stock movements:", error);
+      res.status(500).json({ message: "Failed to fetch stock movements" });
+    }
+  });
+
+  app.patch("/api/admin/products/:id/stock", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { id } = req.params;
+      const { stockQuantity, lowStockThreshold, reason } = req.body;
+
+      if (stockQuantity !== undefined) {
+        // Get current product to calculate change
+        const currentProduct = await storage.getProduct(id);
+        if (!currentProduct) {
+          return res.status(404).json({ message: "Product not found" });
+        }
+
+        const quantityChange = stockQuantity - currentProduct.stockQuantity;
+        
+        // Update stock with movement tracking
+        const updatedProduct = await storage.updateStock(
+          id,
+          quantityChange,
+          'adjustment',
+          user.id,
+          reason || `Admin adjustment by ${user.firstName} ${user.lastName}`
+        );
+
+        if (!updatedProduct) {
+          return res.status(404).json({ message: "Product not found" });
+        }
+
+        res.json(updatedProduct);
+      } else if (lowStockThreshold !== undefined) {
+        // Update threshold only
+        const updatedProduct = await storage.updateProduct(id, { lowStockThreshold });
+        if (!updatedProduct) {
+          return res.status(404).json({ message: "Product not found" });
+        }
+        
+        // Update stock status based on new threshold
+        await storage.updateStockStatus(id);
+        
+        res.json(updatedProduct);
+      } else {
+        return res.status(400).json({ message: "stockQuantity or lowStockThreshold required" });
+      }
+    } catch (error: any) {
+      console.error("Error updating product stock:", error);
+      
+      if (error.message?.includes('Insufficient stock')) {
+        return res.status(400).json({ message: error.message });
+      }
+      
+      res.status(500).json({ message: "Failed to update stock" });
+    }
+  });
+
+  app.post("/api/admin/stock/bulk-update", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { updates } = req.body;
+      
+      if (!Array.isArray(updates) || updates.length === 0) {
+        return res.status(400).json({ message: "Updates array is required" });
+      }
+
+      // Validate each update
+      for (const update of updates) {
+        if (!update.productId || update.newQuantity === undefined) {
+          return res.status(400).json({ message: "Each update must have productId and newQuantity" });
+        }
+      }
+
+      await storage.bulkUpdateStock(updates.map(update => ({
+        ...update,
+        reason: update.reason || `Bulk update by ${user.firstName} ${user.lastName}`
+      })));
+
+      res.json({ message: "Bulk stock update completed successfully" });
+    } catch (error) {
+      console.error("Error in bulk stock update:", error);
+      res.status(500).json({ message: "Failed to update stock" });
     }
   });
 
