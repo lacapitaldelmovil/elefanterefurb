@@ -3095,83 +3095,1162 @@ export async function seedDatabase() {
 
   console.log('Seeding database...');
 
-  // Seed products
+  // Comprehensive iPhone catalog with authentic specifications
   const sampleProducts = [
+    // iPhone 15 Pro Max (2023)
+    {
+      name: "iPhone 15 Pro Max",
+      model: "iphone-15-pro-max",
+      storage: "256GB",
+      color: "Natural Titanium",
+      condition: "A",
+      price: "1049.00",
+      originalPrice: "1199.00",
+      batteryHealth: 98,
+      images: [
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format",
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h"
+      ],
+      description: "iPhone 15 Pro Max reacondicionado en estado excelente con chasis de titanio, cámara de 48MP y USB-C. Garantía de 12 meses.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2796 x 1290 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision", "Always-On display"]
+        },
+        processor: {
+          chip: "A17 Pro",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "6 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 5x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6E", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Chasis de titanio con cristal texturizado mate",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "159.9 x 76.7 x 8.25 mm",
+        weight: "221 g"
+      },
+      inStock: true,
+      stockQuantity: 8,
+      category: "cameras",
+    },
+    {
+      name: "iPhone 15 Pro Max",
+      model: "iphone-15-pro-max",
+      storage: "512GB",
+      color: "Blue Titanium",
+      condition: "A",
+      price: "1199.00",
+      originalPrice: "1399.00",
+      batteryHealth: 96,
+      images: [
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=240",
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=240"
+      ],
+      description: "iPhone 15 Pro Max reacondicionado de 512GB en estado excelente con acabado en titanio azul. Garantía de 12 meses.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2796 x 1290 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision", "Always-On display"]
+        },
+        processor: {
+          chip: "A17 Pro",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "6 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 5x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6E", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Chasis de titanio con cristal texturizado mate",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "159.9 x 76.7 x 8.25 mm",
+        weight: "221 g"
+      },
+      inStock: true,
+      stockQuantity: 5,
+      category: "storage",
+    },
+
+    // iPhone 15 Pro (2023)
+    {
+      name: "iPhone 15 Pro",
+      model: "iphone-15-pro",
+      storage: "128GB",
+      color: "White Titanium",
+      condition: "A",
+      price: "899.00",
+      originalPrice: "999.00",
+      batteryHealth: 97,
+      images: [
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=0.2",
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2"
+      ],
+      description: "iPhone 15 Pro reacondicionado con chasis de titanio blanco, botón de Acción personalizable y conector USB-C. Estado excelente.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2556 x 1179 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision", "Always-On display"]
+        },
+        processor: {
+          chip: "A17 Pro",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "6 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6E", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Chasis de titanio con cristal texturizado mate",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.6 x 70.6 x 8.25 mm",
+        weight: "187 g"
+      },
+      inStock: true,
+      stockQuantity: 12,
+      category: "cameras",
+    },
+    {
+      name: "iPhone 15 Pro",
+      model: "iphone-15-pro",
+      storage: "256GB",
+      color: "Black Titanium",
+      condition: "B",
+      price: "819.00",
+      originalPrice: "1099.00",
+      batteryHealth: 89,
+      images: [
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format",
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h"
+      ],
+      description: "iPhone 15 Pro reacondicionado de 256GB en muy buen estado. Pequeñas marcas de uso que no afectan la funcionalidad.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2556 x 1179 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision", "Always-On display"]
+        },
+        processor: {
+          chip: "A17 Pro",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "6 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6E", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Chasis de titanio con cristal texturizado mate",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.6 x 70.6 x 8.25 mm",
+        weight: "187 g"
+      },
+      inStock: true,
+      stockQuantity: 7,
+      category: "cameras",
+    },
+
+    // iPhone 15 Plus (2023)
+    {
+      name: "iPhone 15 Plus",
+      model: "iphone-15-plus",
+      storage: "128GB",
+      color: "Pink",
+      condition: "A",
+      price: "749.00",
+      originalPrice: "899.00",
+      batteryHealth: 95,
+      images: [
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=320",
+        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=320"
+      ],
+      description: "iPhone 15 Plus reacondicionado en rosa con pantalla de 6.7 pulgadas, Dynamic Island y conector USB-C. Estado excelente.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2796 x 1290 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["Dynamic Island", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A16 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Retrato", "Modo Cine", "Modo Noche", "Zoom digital 10x"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.9 x 77.8 x 7.80 mm",
+        weight: "201 g"
+      },
+      inStock: true,
+      stockQuantity: 15,
+      category: "parents",
+    },
+
+    // iPhone 15 (2023)
+    {
+      name: "iPhone 15",
+      model: "iphone-15",
+      storage: "128GB",
+      color: "Blue",
+      condition: "A",
+      price: "679.00",
+      originalPrice: "799.00",
+      batteryHealth: 96,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=220",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=220"
+      ],
+      description: "iPhone 15 reacondicionado en azul con Dynamic Island, cámara de 48MP y conector USB-C. Excelente estado con garantía.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2556 x 1179 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["Dynamic Island", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A16 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Retrato", "Modo Cine", "Modo Noche", "Zoom digital 10x"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "USB-C", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "147.6 x 71.6 x 7.80 mm",
+        weight: "171 g"
+      },
+      inStock: true,
+      stockQuantity: 18,
+      category: "budget",
+    },
+
+    // iPhone 14 Pro Max (2022)
+    {
+      name: "iPhone 14 Pro Max",
+      model: "iphone-14-pro-max",
+      storage: "256GB",
+      color: "Deep Purple",
+      condition: "A",
+      price: "849.00",
+      originalPrice: "1099.00",
+      batteryHealth: 93,
+      images: [
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=260",
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=260"
+      ],
+      description: "iPhone 14 Pro Max reacondicionado en Deep Purple con pantalla Always-On, Dynamic Island y cámara de 48MP. Estado excelente.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2796 x 1290 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "Always-On display", "Dynamic Island", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A16 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.7 x 77.6 x 7.85 mm",
+        weight: "240 g"
+      },
+      inStock: true,
+      stockQuantity: 10,
+      category: "cameras",
+    },
+    {
+      name: "iPhone 14 Pro Max",
+      model: "iphone-14-pro-max",
+      storage: "128GB",
+      color: "Space Black",
+      condition: "B",
+      price: "719.00",
+      originalPrice: "999.00",
+      batteryHealth: 87,
+      images: [
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format",
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h"
+      ],
+      description: "iPhone 14 Pro Max reacondicionado de 128GB en muy buen estado. Ligeras marcas de uso pero totalmente funcional.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2796 x 1290 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "Always-On display", "Dynamic Island", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A16 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.7 x 77.6 x 7.85 mm",
+        weight: "240 g"
+      },
+      inStock: true,
+      stockQuantity: 6,
+      category: "cameras",
+    },
+
+    // iPhone 14 Pro (2022)
     {
       name: "iPhone 14 Pro",
       model: "iphone-14-pro",
       storage: "128GB",
-      color: "Space Black",
+      color: "Gold",
       condition: "A",
-      price: "649.00",
-      originalPrice: "999.00",
-      batteryHealth: 95,
-      images: ["https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400"],
-      description: "iPhone 14 Pro reacondicionado en excelente estado con garantía de 12 meses",
+      price: "749.00",
+      originalPrice: "899.00",
+      batteryHealth: 94,
+      images: [
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50",
+        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50"
+      ],
+      description: "iPhone 14 Pro reacondicionado en dorado con Dynamic Island, cámara de 48MP y pantalla ProMotion. Estado excelente.",
       specs: {
-        display: "6.1 pulgadas Super Retina XDR",
-        chip: "A16 Bionic",
-        camera: "Sistema de cámara Pro de 48MP"
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2556 x 1179 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "Always-On display", "Dynamic Island", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A16 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "48MP Principal f/1.78",
+          ultraWide: "12MP Ultra Gran Angular f/2.2",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Acción", "Modo Cine", "Grabación ProRes", "Macro", "Modo Noche"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "147.5 x 71.5 x 7.85 mm",
+        weight: "206 g"
       },
       inStock: true,
+      stockQuantity: 14,
       category: "cameras",
     },
+
+    // iPhone 14 Plus (2022)
+    {
+      name: "iPhone 14 Plus",
+      model: "iphone-14-plus",
+      storage: "256GB",
+      color: "Purple",
+      condition: "A",
+      price: "649.00",
+      originalPrice: "799.00",
+      batteryHealth: 91,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.4&hue=280",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.4&hue=280"
+      ],
+      description: "iPhone 14 Plus reacondicionado en morado con pantalla de 6.7 pulgadas y excelente duración de batería. Estado excelente.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2778 x 1284 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.5",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Cine", "Modo Retrato", "Modo Noche", "Zoom digital 5x"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "Lightning", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.8 x 78.1 x 7.80 mm",
+        weight: "203 g"
+      },
+      inStock: true,
+      stockQuantity: 11,
+      category: "parents",
+    },
+
+    // iPhone 14 (2022)
+    {
+      name: "iPhone 14",
+      model: "iphone-14",
+      storage: "128GB",
+      color: "Midnight",
+      condition: "A",
+      price: "579.00",
+      originalPrice: "699.00",
+      batteryHealth: 92,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.3&brightness=0.8",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.3&brightness=0.8"
+      ],
+      description: "iPhone 14 reacondicionado en Midnight con cámara dual mejorada y A15 Bionic. Excelente relación calidad-precio.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2532 x 1170 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.5",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Cine", "Modo Retrato", "Modo Noche", "Zoom digital 5x"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.3", "Lightning", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.7 x 71.5 x 7.80 mm",
+        weight: "172 g"
+      },
+      inStock: true,
+      stockQuantity: 20,
+      category: "budget",
+    },
+
+    // iPhone 13 Pro Max (2021)
+    {
+      name: "iPhone 13 Pro Max",
+      model: "iphone-13-pro-max",
+      storage: "512GB",
+      color: "Sierra Blue",
+      condition: "A",
+      price: "749.00",
+      originalPrice: "999.00",
+      batteryHealth: 89,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.3&hue=200",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.3&hue=200"
+      ],
+      description: "iPhone 13 Pro Max reacondicionado de 512GB en Sierra Blue con ProMotion, cámaras Pro y batería de larga duración.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2778 x 1284 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "458 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.5",
+          ultraWide: "12MP Ultra Gran Angular f/1.8",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Cine", "Grabación ProRes", "Macro", "Modo Noche", "Fotografía de estilos"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.8 x 78.1 x 7.65 mm",
+        weight: "240 g"
+      },
+      inStock: true,
+      stockQuantity: 6,
+      category: "storage",
+    },
+
+    // iPhone 13 Pro (2021)
+    {
+      name: "iPhone 13 Pro",
+      model: "iphone-13-pro",
+      storage: "256GB",
+      color: "Graphite",
+      condition: "B",
+      price: "549.00",
+      originalPrice: "749.00",
+      batteryHealth: 86,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.2&brightness=0.7",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2&brightness=0.7"
+      ],
+      description: "iPhone 13 Pro reacondicionado de 256GB en Graphite con pantalla ProMotion y sistema de cámaras Pro. Muy buen estado.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2532 x 1170 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["ProMotion hasta 120 Hz", "HDR10", "Dolby Vision"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "5 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.5",
+          ultraWide: "12MP Ultra Gran Angular f/1.8",
+          telephoto: "12MP Teleobjetivo f/2.8 (zoom 3x)",
+          features: ["Modo Cine", "Grabación ProRes", "Macro", "Modo Noche", "Fotografía de estilos"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.7 x 71.5 x 7.65 mm",
+        weight: "204 g"
+      },
+      inStock: true,
+      stockQuantity: 8,
+      category: "cameras",
+    },
+
+    // iPhone 13 (2021)
     {
       name: "iPhone 13",
       model: "iphone-13",
-      storage: "256GB",
-      color: "Blue",
-      condition: "B",
+      storage: "128GB",
+      color: "Pink",
+      condition: "A",
       price: "449.00",
-      originalPrice: "699.00",
+      originalPrice: "599.00",
       batteryHealth: 88,
-      images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
-      description: "iPhone 13 reacondicionado en muy buen estado",
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.4&hue=330",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.4&hue=330"
+      ],
+      description: "iPhone 13 reacondicionado en rosa con A15 Bionic, cámara dual avanzada y modo Cine. Excelente estado con garantía.",
       specs: {
-        display: "6.1 pulgadas Super Retina XDR",
-        chip: "A15 Bionic",
-        camera: "Sistema de cámara dual de 12MP"
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2532 x 1170 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Cine", "Modo Retrato", "Modo Noche", "Fotografía de estilos"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.7 x 71.5 x 7.65 mm",
+        weight: "174 g"
       },
       inStock: true,
+      stockQuantity: 22,
       category: "budget",
     },
+
+    // iPhone 13 mini (2021)
+    {
+      name: "iPhone 13 mini",
+      model: "iphone-13-mini",
+      storage: "128GB",
+      color: "Starlight",
+      condition: "A",
+      price: "399.00",
+      originalPrice: "529.00",
+      batteryHealth: 90,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.4&brightness=1.1",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.4&brightness=1.1"
+      ],
+      description: "iPhone 13 mini reacondicionado en Starlight con diseño compacto de 5.4 pulgadas y todas las funciones del iPhone 13.",
+      specs: {
+        display: {
+          size: "5.4 pulgadas",
+          resolution: "2340 x 1080 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "476 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A15 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Cine", "Modo Retrato", "Modo Noche", "Fotografía de estilos"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "131.5 x 64.2 x 7.65 mm",
+        weight: "141 g"
+      },
+      inStock: true,
+      stockQuantity: 16,
+      category: "budget",
+    },
+
+    // iPhone 12 Pro Max (2020)
+    {
+      name: "iPhone 12 Pro Max",
+      model: "iphone-12-pro-max",
+      storage: "256GB",
+      color: "Pacific Blue",
+      condition: "B",
+      price: "599.00",
+      originalPrice: "799.00",
+      batteryHealth: 84,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.3&hue=210",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.3&hue=210"
+      ],
+      description: "iPhone 12 Pro Max reacondicionado de 256GB en Pacific Blue con escáner LiDAR y sistema de cámaras Pro. Muy buen estado.",
+      specs: {
+        display: {
+          size: "6.7 pulgadas",
+          resolution: "2778 x 1284 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A14 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          telephoto: "12MP Teleobjetivo f/2.2 (zoom 2.5x)",
+          features: ["Escáner LiDAR", "Modo Retrato", "Modo Noche", "Grabación Dolby Vision HDR"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "160.8 x 78.1 x 7.39 mm",
+        weight: "228 g"
+      },
+      inStock: true,
+      stockQuantity: 9,
+      category: "cameras",
+    },
+
+    // iPhone 12 Pro (2020)
+    {
+      name: "iPhone 12 Pro",
+      model: "iphone-12-pro",
+      storage: "128GB",
+      color: "Gold",
+      condition: "A",
+      price: "499.00",
+      originalPrice: "649.00",
+      batteryHealth: 87,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50"
+      ],
+      description: "iPhone 12 Pro reacondicionado en dorado con escáner LiDAR, cámaras Pro y conectividad 5G. Excelente estado.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2532 x 1170 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A14 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          telephoto: "12MP Teleobjetivo f/2.0 (zoom 2x)",
+          features: ["Escáner LiDAR", "Modo Retrato", "Modo Noche", "Grabación Dolby Vision HDR"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.7 x 71.5 x 7.39 mm",
+        weight: "189 g"
+      },
+      inStock: true,
+      stockQuantity: 13,
+      category: "cameras",
+    },
+
+    // iPhone 12 (2020)
     {
       name: "iPhone 12",
       model: "iphone-12",
-      storage: "128GB",
-      color: "White",
+      storage: "64GB",
+      color: "Purple",
       condition: "A",
       price: "379.00",
-      originalPrice: "599.00",
-      batteryHealth: 92,
-      images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
-      description: "iPhone 12 reacondicionado en excelente estado",
+      originalPrice: "529.00",
+      batteryHealth: 85,
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.4&hue=280",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.4&hue=280"
+      ],
+      description: "iPhone 12 reacondicionado en morado con A14 Bionic, Super Retina XDR y compatibilidad con MagSafe. Excelente estado.",
       specs: {
-        display: "6.1 pulgadas Super Retina XDR",
-        chip: "A14 Bionic",
-        camera: "Sistema de cámara dual de 12MP"
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "2532 x 1170 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "460 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A14 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Retrato", "Modo Noche", "Grabación Dolby Vision HDR"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC", "MagSafe"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "146.7 x 71.5 x 7.39 mm",
+        weight: "164 g"
       },
       inStock: true,
+      stockQuantity: 19,
       category: "parents",
     },
+
+    // iPhone 12 mini (2020)
     {
-      name: "iPhone SE",
-      model: "iphone-se",
-      storage: "64GB",
-      color: "Black",
-      condition: "C",
-      price: "249.00",
-      originalPrice: "429.00",
+      name: "iPhone 12 mini",
+      model: "iphone-12-mini",
+      storage: "128GB",
+      color: "Green",
+      condition: "B",
+      price: "339.00",
+      originalPrice: "479.00",
       batteryHealth: 82,
-      images: ["https://images.unsplash.com/photo-1556656793-08538906a9f8?auto=format&fit=crop&w=400&h=400"],
-      description: "iPhone SE reacondicionado en buen estado",
+      images: [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.3&hue=120",
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.3&hue=120"
+      ],
+      description: "iPhone 12 mini reacondicionado en verde con diseño compacto de 5.4 pulgadas y conectividad 5G. Muy buen estado.",
       specs: {
-        display: "4.7 pulgadas Retina HD",
-        chip: "A15 Bionic",
-        camera: "Cámara de 12MP"
+        display: {
+          size: "5.4 pulgadas",
+          resolution: "2340 x 1080 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "476 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A14 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 16 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.6",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Retrato", "Modo Noche", "Grabación Dolby Vision HDR"]
+        },
+        connectivity: ["5G", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC", "MagSafe"],
+        materials: "Aluminum con Ceramic Shield",
+        waterResistance: "IP68 (hasta 6 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "131.5 x 64.2 x 7.39 mm",
+        weight: "135 g"
       },
       inStock: true,
+      stockQuantity: 12,
       category: "budget",
+    },
+
+    // iPhone 11 Pro Max (2019)
+    {
+      name: "iPhone 11 Pro Max",
+      model: "iphone-11-pro-max",
+      storage: "256GB",
+      color: "Midnight Green",
+      condition: "B",
+      price: "449.00",
+      originalPrice: "649.00",
+      batteryHealth: 79,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=1.3&hue=140",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.3&hue=140"
+      ],
+      description: "iPhone 11 Pro Max reacondicionado de 256GB en Midnight Green con triple sistema de cámaras y A13 Bionic. Muy buen estado.",
+      specs: {
+        display: {
+          size: "6.5 pulgadas",
+          resolution: "2688 x 1242 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A13 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          telephoto: "12MP Teleobjetivo f/2.0 (zoom 2x)",
+          features: ["Modo Retrato", "Modo Noche", "Deep Fusion", "Smart HDR"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con vidrio texturizado mate",
+        waterResistance: "IP68 (hasta 4 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "158.0 x 77.8 x 8.1 mm",
+        weight: "226 g"
+      },
+      inStock: true,
+      stockQuantity: 7,
+      category: "cameras",
+    },
+
+    // iPhone 11 Pro (2019)
+    {
+      name: "iPhone 11 Pro",
+      model: "iphone-11-pro",
+      storage: "128GB",
+      color: "Space Gray",
+      condition: "B",
+      price: "369.00",
+      originalPrice: "529.00",
+      batteryHealth: 81,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=0.2&brightness=0.7",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2&brightness=0.7"
+      ],
+      description: "iPhone 11 Pro reacondicionado en Space Gray con triple cámara, A13 Bionic y pantalla Super Retina XDR. Muy buen estado.",
+      specs: {
+        display: {
+          size: "5.8 pulgadas",
+          resolution: "2436 x 1125 píxeles",
+          technology: "Super Retina XDR OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone"]
+        },
+        processor: {
+          chip: "A13 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          telephoto: "12MP Teleobjetivo f/2.0 (zoom 2x)",
+          features: ["Modo Retrato", "Modo Noche", "Deep Fusion", "Smart HDR"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con vidrio texturizado mate",
+        waterResistance: "IP68 (hasta 4 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "144.0 x 71.4 x 8.1 mm",
+        weight: "188 g"
+      },
+      inStock: true,
+      stockQuantity: 10,
+      category: "cameras",
+    },
+
+    // iPhone 11 (2019)
+    {
+      name: "iPhone 11",
+      model: "iphone-11",
+      storage: "128GB",
+      color: "Yellow",
+      condition: "A",
+      price: "329.00",
+      originalPrice: "479.00",
+      batteryHealth: 83,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=60",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=60"
+      ],
+      description: "iPhone 11 reacondicionado en amarillo con A13 Bionic, cámara dual y pantalla Liquid Retina HD. Excelente estado.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "1792 x 828 píxeles",
+          technology: "Liquid Retina HD LCD",
+          pixelDensity: "326 ppp",
+          features: ["True Tone", "Wide color (P3)"]
+        },
+        processor: {
+          chip: "A13 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          ultraWide: "12MP Ultra Gran Angular f/2.4",
+          features: ["Modo Retrato", "Modo Noche", "Smart HDR"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 6", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Aluminum con vidrio",
+        waterResistance: "IP68 (hasta 2 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "150.9 x 75.7 x 8.3 mm",
+        weight: "194 g"
+      },
+      inStock: true,
+      stockQuantity: 25,
+      category: "budget",
+    },
+
+    // iPhone XS Max (2018)
+    {
+      name: "iPhone XS Max",
+      model: "iphone-xs-max",
+      storage: "256GB",
+      color: "Gold",
+      condition: "C",
+      price: "299.00",
+      originalPrice: "499.00",
+      batteryHealth: 76,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50&brightness=0.9",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50&brightness=0.9"
+      ],
+      description: "iPhone XS Max reacondicionado de 256GB en dorado con A12 Bionic y pantalla OLED de 6.5 pulgadas. Estado aceptable con marcas visibles.",
+      specs: {
+        display: {
+          size: "6.5 pulgadas",
+          resolution: "2688 x 1242 píxeles",
+          technology: "Super Retina OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone", "3D Touch"]
+        },
+        processor: {
+          chip: "A12 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          telephoto: "12MP Teleobjetivo f/2.4 (zoom 2x)",
+          features: ["Modo Retrato", "Smart HDR", "Modo Retrato con control de profundidad"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 5", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con vidrio",
+        waterResistance: "IP68 (hasta 2 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "157.5 x 77.4 x 7.7 mm",
+        weight: "208 g"
+      },
+      inStock: true,
+      stockQuantity: 4,
+      category: "budget",
+    },
+
+    // iPhone XS (2018)
+    {
+      name: "iPhone XS",
+      model: "iphone-xs",
+      storage: "64GB",
+      color: "Space Gray",
+      condition: "B",
+      price: "249.00",
+      originalPrice: "399.00",
+      batteryHealth: 78,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=0.2&brightness=0.7",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2&brightness=0.7"
+      ],
+      description: "iPhone XS reacondicionado en Space Gray con A12 Bionic, Face ID y cámara dual. Muy buen estado con ligeras marcas de uso.",
+      specs: {
+        display: {
+          size: "5.8 pulgadas",
+          resolution: "2436 x 1125 píxeles",
+          technology: "Super Retina OLED",
+          pixelDensity: "458 ppp",
+          features: ["HDR10", "Dolby Vision", "True Tone", "3D Touch"]
+        },
+        processor: {
+          chip: "A12 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          telephoto: "12MP Teleobjetivo f/2.4 (zoom 2x)",
+          features: ["Modo Retrato", "Smart HDR", "Modo Retrato con control de profundidad"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 5", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Acero inoxidable con vidrio",
+        waterResistance: "IP68 (hasta 2 metros durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "143.6 x 70.9 x 7.7 mm",
+        weight: "177 g"
+      },
+      inStock: true,
+      stockQuantity: 8,
+      category: "budget",
+    },
+
+    // iPhone XR (2018)
+    {
+      name: "iPhone XR",
+      model: "iphone-xr",
+      storage: "128GB",
+      color: "Red",
+      condition: "A",
+      price: "279.00",
+      originalPrice: "429.00",
+      batteryHealth: 80,
+      images: [
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=0",
+        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=0"
+      ],
+      description: "iPhone XR reacondicionado en rojo (PRODUCT)RED con A12 Bionic, pantalla Liquid Retina y Face ID. Excelente estado.",
+      specs: {
+        display: {
+          size: "6.1 pulgadas",
+          resolution: "1792 x 828 píxeles",
+          technology: "Liquid Retina HD LCD",
+          pixelDensity: "326 ppp",
+          features: ["True Tone", "Wide color (P3)"]
+        },
+        processor: {
+          chip: "A12 Bionic",
+          cpu: "6 núcleos (2 de rendimiento + 4 de eficiencia)",
+          gpu: "4 núcleos",
+          neuralEngine: "Neural Engine de 8 núcleos"
+        },
+        camera: {
+          main: "12MP Principal f/1.8",
+          features: ["Modo Retrato", "Smart HDR", "Modo Retrato con control de profundidad"]
+        },
+        connectivity: ["4G LTE", "Wi-Fi 5", "Bluetooth 5.0", "Lightning", "NFC"],
+        materials: "Aluminum con vidrio",
+        waterResistance: "IP67 (hasta 1 metro durante 30 minutos)",
+        authentication: "Face ID",
+        dimensions: "150.9 x 75.7 x 8.3 mm",
+        weight: "194 g"
+      },
+      inStock: true,
+      stockQuantity: 17,
+      category: "parents",
     },
   ];
 
