@@ -28,6 +28,12 @@ All major features and mobile optimizations have been successfully implemented a
 - **Gesture Actions**: Native mobile gestures (swipe-to-cart, swipe-to-wishlist, swipe-to-close)
 - **Pull-to-Refresh**: Native pull-to-refresh with TanStack Query cache invalidation
 
+### ✅ Recent Updates (October 2025)
+- **Renting/Subscription System**: Complete renting system with 4 subscription plans (monthly, quarterly, yearly, device rental)
+- **Enterprise Solutions**: B2B page with contact form for business inquiries and bulk orders
+- **New Database Tables**: Added renting_plans, subscriptions, and enterprise_requests tables
+- **Navigation Updates**: Header now includes "Renting" and "Empresas" links for easy access
+
 ### 🎯 Next Phase: Visual Design & Product Expansion
 Ready to proceed with visual design improvements and addition of all iPhone models with real specifications.
 
