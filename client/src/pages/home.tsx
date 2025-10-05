@@ -115,7 +115,7 @@ export default function Home() {
 
             <div className="relative">
               <img
-                src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&h=800"
+                src="https://images.unsplash.com/photo-1611472173362-3f53dbd65d80?auto=format&fit=crop&w=1200&h=800"
                 alt="iPhone lineup showcasing refurbished quality"
                 className="rounded-lg shadow-md w-full h-auto"
                 data-testid="img-hero"
