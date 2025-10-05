@@ -850,6 +850,265 @@ export default function AdminDashboard() {
               </Dialog>
             </div>
 
+            {/* Edit Product Dialog */}
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Editar Producto</DialogTitle>
+                  <DialogDescription>
+                    Actualiza la información del producto
+                  </DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onUpdateProduct)} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Nombre</FormLabel>
+                            <FormControl>
+                              <Input placeholder="iPhone 14 Pro" {...field} data-testid="input-edit-product-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="model"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Modelo</FormLabel>
+                            <FormControl>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger data-testid="select-edit-product-model">
+                                  <SelectValue placeholder="Seleccionar modelo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="iphone-14-pro">iPhone 14 Pro</SelectItem>
+                                  <SelectItem value="iphone-14">iPhone 14</SelectItem>
+                                  <SelectItem value="iphone-13-pro">iPhone 13 Pro</SelectItem>
+                                  <SelectItem value="iphone-13">iPhone 13</SelectItem>
+                                  <SelectItem value="iphone-12-pro">iPhone 12 Pro</SelectItem>
+                                  <SelectItem value="iphone-12">iPhone 12</SelectItem>
+                                  <SelectItem value="iphone-se">iPhone SE</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-3 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="storage"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Almacenamiento</FormLabel>
+                            <FormControl>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger data-testid="select-edit-product-storage">
+                                  <SelectValue placeholder="Seleccionar" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="64GB">64GB</SelectItem>
+                                  <SelectItem value="128GB">128GB</SelectItem>
+                                  <SelectItem value="256GB">256GB</SelectItem>
+                                  <SelectItem value="512GB">512GB</SelectItem>
+                                  <SelectItem value="1TB">1TB</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="color"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Color</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Azul" {...field} data-testid="input-edit-product-color" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="condition"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Condición</FormLabel>
+                            <FormControl>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger data-testid="select-edit-product-condition">
+                                  <SelectValue placeholder="Seleccionar" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="A">A - Excelente</SelectItem>
+                                  <SelectItem value="B">B - Muy bueno</SelectItem>
+                                  <SelectItem value="C">C - Bueno</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="price"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Precio</FormLabel>
+                            <FormControl>
+                              <Input placeholder="599" {...field} data-testid="input-edit-product-price" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="originalPrice"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Precio Original</FormLabel>
+                            <FormControl>
+                              <Input placeholder="899" {...field} data-testid="input-edit-product-original-price" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="batteryHealth"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Batería (%)</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                placeholder="85" 
+                                {...field}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                data-testid="input-edit-product-battery"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <FormField
+                      control={form.control}
+                      name="category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Categoría</FormLabel>
+                          <FormControl>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <SelectTrigger data-testid="select-edit-product-category">
+                                <SelectValue placeholder="Seleccionar categoría" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="iphone">iPhone</SelectItem>
+                                <SelectItem value="ipad">iPad</SelectItem>
+                                <SelectItem value="macbook">MacBook</SelectItem>
+                                <SelectItem value="watch">Apple Watch</SelectItem>
+                                <SelectItem value="airpods">AirPods</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="images"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Imágenes (URLs separadas por comas)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg" 
+                              {...field}
+                              data-testid="input-edit-product-images"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="description"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Descripción</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Descripción del producto" {...field} data-testid="input-edit-product-description" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="specs"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Especificaciones (JSON)</FormLabel>
+                          <FormControl>
+                            <Input placeholder='{"pantalla": "6.1 pulgadas"}' {...field} data-testid="input-edit-product-specs" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <div className="flex justify-end space-x-2">
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={() => {
+                          setIsEditDialogOpen(false);
+                          setSelectedProduct(null);
+                        }}
+                        data-testid="button-cancel-edit-product"
+                      >
+                        Cancelar
+                      </Button>
+                      <Button 
+                        type="submit" 
+                        disabled={updateProductMutation.isPending}
+                        data-testid="button-submit-edit-product"
+                      >
+                        {updateProductMutation.isPending ? "Guardando..." : "Guardar Cambios"}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
+
             <Card>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
