@@ -55,6 +55,7 @@ export default function Cart() {
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
   const [createAccount, setCreateAccount] = useState(false);
+  const [billingCountry, setBillingCountry] = useState<string>("");
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -174,6 +175,9 @@ export default function Cart() {
   };
 
   const onShippingSubmit = (data: ShippingFormData) => {
+    // Store the billing country for Stripe payment
+    setBillingCountry(data.country);
+    
     const orderData = {
       customerEmail: data.email,
       customerName: `${data.firstName} ${data.lastName}`,
@@ -651,6 +655,7 @@ export default function Cart() {
                       onPaymentError={handlePaymentError}
                       isProcessing={false}
                       orderTotal={finalTotal}
+                      billingCountry={billingCountry}
                     />
                   </Elements>
                 )}

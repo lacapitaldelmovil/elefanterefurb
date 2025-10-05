@@ -11,6 +11,7 @@ interface StripePaymentFormProps {
   onPaymentError: (error: string) => void;
   isProcessing: boolean;
   orderTotal: number;
+  billingCountry: string;
 }
 
 export function StripePaymentForm({
@@ -18,7 +19,8 @@ export function StripePaymentForm({
   onPaymentSuccess,
   onPaymentError,
   isProcessing,
-  orderTotal
+  orderTotal,
+  billingCountry
 }: StripePaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
@@ -42,6 +44,13 @@ export function StripePaymentForm({
         elements,
         confirmParams: {
           return_url: `${window.location.origin}/order-confirmation`,
+          payment_method_data: {
+            billing_details: {
+              address: {
+                country: billingCountry,
+              },
+            },
+          },
         },
         redirect: 'if_required',
       });
