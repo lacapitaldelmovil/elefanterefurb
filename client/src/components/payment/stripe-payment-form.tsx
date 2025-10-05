@@ -97,13 +97,6 @@ export function StripePaymentForm({
                   radios: false,
                   spacedAccordionItems: true
                 },
-                fields: {
-                  billingDetails: {
-                    address: {
-                      country: 'never',
-                    }
-                  }
-                },
                 wallets: {
                   applePay: 'auto',
                   googlePay: 'auto',
