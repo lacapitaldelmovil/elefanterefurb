@@ -5,7 +5,7 @@ import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
 import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, insertUserNotificationPreferencesSchema, insertNotificationSchema, insertNotificationTemplateSchema, type SearchFilters } from "@shared/schema";
 import { z } from "zod";
-import { setupAuth } from "./auth";
+import { setupAuth, hashPassword } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 import { NotificationService } from "./notification-service";
 
@@ -838,16 +838,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/orders", async (req, res) => {
     try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
       // CSRF Protection
       if (!validateOrigin(req, res)) {
         return;
       }
 
-      const { items, shippingAddress, tradeInId } = req.body;
+      const { items, shippingAddress, tradeInId, customerEmail, customerName, customerPhone, createAccount, password } = req.body;
+      
+      let userId = null;
+      let userEmail = customerEmail;
+      let userName = customerName;
+      
+      // If user is authenticated, use their info
+      if (req.isAuthenticated()) {
+        userId = req.user!.id;
+        userEmail = req.user!.email;
+        userName = `${req.user!.firstName} ${req.user!.lastName}`;
+      } 
+      // If not authenticated but wants to create account
+      else if (createAccount && password) {
+        // Check if email already exists
+        const existingUser = await storage.getUserByEmail(customerEmail);
+        if (existingUser) {
+          return sendError(res, 400, "Email ya registrado", "Este email ya tiene una cuenta. Por favor inicia sesión.", "EMAIL_EXISTS");
+        }
+        
+        // Parse names
+        const names = customerName.split(' ');
+        const firstName = names[0];
+        const lastName = names.slice(1).join(' ') || firstName;
+        
+        // Create new user account
+        try {
+          const hashedPassword = await hashPassword(password);
+          const newUser = await storage.createUser({
+            email: customerEmail,
+            firstName,
+            lastName,
+            phone: customerPhone,
+            passwordHash: hashedPassword,
+          });
+          userId = newUser.id;
+          userEmail = newUser.email;
+          userName = `${newUser.firstName} ${newUser.lastName}`;
+          console.log(`New account created for ${customerEmail} during checkout`);
+        } catch (error: any) {
+          console.error("Error creating user account:", error);
+          return sendError(res, 500, "Error al crear cuenta", "No se pudo crear la cuenta de usuario.", "ACCOUNT_CREATION_FAILED");
+        }
+      }
+      // Guest checkout - just use provided info
+      else {
+        userEmail = customerEmail;
+        userName = customerName;
+        console.log(`Guest checkout for ${customerEmail}`);
+      }
 
       // Validate items array exists
       if (!items || !Array.isArray(items) || items.length === 0) {
@@ -894,16 +939,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // SECURITY: Validate trade-in ownership if provided
-      if (tradeInId) {
+      // SECURITY: Validate trade-in ownership if provided (only for authenticated users)
+      if (tradeInId && userId) {
         const tradeIn = await storage.getTradeIn(tradeInId);
         if (!tradeIn) {
           return res.status(400).json({ message: "Trade-in not found" });
         }
-        if (tradeIn.userId !== req.user!.id) {
+        if (tradeIn.userId !== userId) {
           return res.status(403).json({ message: "Trade-in access denied - not your trade-in" });
         }
-        console.log(`Trade-in ${tradeInId} ownership verified for user ${req.user!.id}`);
+        console.log(`Trade-in ${tradeInId} ownership verified for user ${userId}`);
       }
 
       // SECURITY: Calculate tax and total server-side (21% IVA)
@@ -912,30 +957,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create order with server-calculated totals
       const orderData = insertOrderSchema.parse({
-        customerEmail: req.user!.email,
-        customerName: `${req.user!.firstName} ${req.user!.lastName}`,
+        customerEmail: userEmail,
+        customerName: userName,
+        customerPhone: customerPhone,
         shippingAddress,
         items: validatedItems,
         subtotal: calculatedSubtotal.toFixed(2),
         tax: calculatedTax.toFixed(2),
         total: calculatedTotal.toFixed(2),
-        userId: req.user!.id,
+        userId: userId,
         tradeInId: tradeInId || null,
       });
       
       const order = await storage.createOrder(orderData);
-      console.log(`Order created with server-calculated total: €${calculatedTotal.toFixed(2)} for user ${req.user!.id}`);
+      console.log(`Order created with server-calculated total: €${calculatedTotal.toFixed(2)} ${userId ? `for user ${userId}` : 'as guest'}`);
       
-      // Create order confirmation notification
-      await NotificationService.createOrderConfirmationNotification(
-        req.user!.id,
-        order.id,
-        order.total,
-        validatedItems.map(item => ({ 
-          productName: item.productName, 
-          quantity: item.quantity 
-        }))
-      );
+      // Create order confirmation notification (only for registered users)
+      if (userId) {
+        await NotificationService.createOrderConfirmationNotification(
+          userId,
+          order.id,
+          order.total,
+          validatedItems.map(item => ({ 
+            productName: item.productName, 
+            quantity: item.quantity 
+          }))
+        );
+      }
       
       res.status(201).json(order);
     } catch (error: any) {
@@ -973,11 +1021,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create Stripe Payment Intent for an order
   app.post("/api/orders/:id/create-payment-intent", async (req, res) => {
     try {
-      // SECURITY: Require authentication
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
       // CSRF Protection
       if (!validateOrigin(req, res)) {
         return;
@@ -988,10 +1031,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Order not found" });
       }
 
-      // SECURITY: Verify order ownership
-      if (order.userId !== req.user!.id) {
-        return res.status(403).json({ message: "Access denied" });
+      // SECURITY: Verify order ownership (for registered users)
+      if (order.userId && req.isAuthenticated()) {
+        if (order.userId !== req.user!.id) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      } else if (order.userId && !req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required for this order" });
       }
+      // Guest orders (userId is null) can proceed without authentication
 
       // Check if payment intent already exists
       if (order.stripePaymentIntentId) {
@@ -1060,11 +1108,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Process Stripe payment confirmation
   app.post("/api/orders/:id/pay", async (req, res) => {
     try {
-      // SECURITY: Require authentication
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
       // CSRF Protection
       if (!validateOrigin(req, res)) {
         return;
@@ -1081,10 +1124,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Order not found" });
       }
 
-      // SECURITY: Verify order ownership
-      if (order.userId !== req.user!.id) {
-        return res.status(403).json({ message: "Access denied" });
+      // SECURITY: Verify order ownership (for registered users)
+      if (order.userId && req.isAuthenticated()) {
+        if (order.userId !== req.user!.id) {
+          return res.status(403).json({ message: "Access denied" });
+        }
+      } else if (order.userId && !req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required for this order" });
       }
+      // Guest orders (userId is null) can proceed without authentication
 
       // IDEMPOTENCY: Check if order is already paid
       if (order.paymentStatus === "paid") {

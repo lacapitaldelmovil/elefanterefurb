@@ -20,6 +20,8 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { useAuth } from "@/hooks/use-auth";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const shippingSchema = z.object({
   email: z.string().email("Introduce un email válido"),
@@ -30,6 +32,16 @@ const shippingSchema = z.object({
   city: z.string().min(2, "Introduce una ciudad válida"),
   postalCode: z.string().min(5, "Introduce un código postal válido"),
   country: z.string().min(2, "Selecciona un país"),
+  createAccount: z.boolean().optional(),
+  password: z.string().optional(),
+}).refine((data) => {
+  if (data.createAccount && (!data.password || data.password.length < 6)) {
+    return false;
+  }
+  return true;
+}, {
+  message: "La contraseña debe tener al menos 6 caracteres",
+  path: ["password"],
 });
 
 type ShippingFormData = z.infer<typeof shippingSchema>;
@@ -42,7 +54,9 @@ export default function Cart() {
   const [step, setStep] = useState<'cart' | 'shipping' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
+  const [createAccount, setCreateAccount] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const form = useForm<ShippingFormData>({
     resolver: zodResolver(shippingSchema),
@@ -55,6 +69,8 @@ export default function Cart() {
       city: "",
       postalCode: "",
       country: "",
+      createAccount: false,
+      password: "",
     },
   });
 
@@ -178,6 +194,8 @@ export default function Cart() {
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
       total: finalTotal.toFixed(2),
+      createAccount: data.createAccount,
+      password: data.password,
     };
 
     createOrderMutation.mutate(orderData);
@@ -522,6 +540,62 @@ export default function Cart() {
                         )}
                       />
 
+                      {!user && (
+                        <>
+                          <Separator />
+                          
+                          <div className="bg-muted/30 p-4 rounded-lg space-y-4">
+                            <FormField
+                              control={form.control}
+                              name="createAccount"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                                  <FormControl>
+                                    <Checkbox
+                                      checked={field.value}
+                                      onCheckedChange={(checked) => {
+                                        field.onChange(checked);
+                                        setCreateAccount(checked as boolean);
+                                      }}
+                                      data-testid="checkbox-create-account"
+                                    />
+                                  </FormControl>
+                                  <div className="space-y-1 leading-none">
+                                    <FormLabel className="cursor-pointer">
+                                      Crear una cuenta para futuras compras
+                                    </FormLabel>
+                                    <p className="text-sm text-muted-foreground">
+                                      Guarda tus datos y realiza un seguimiento de tus pedidos
+                                    </p>
+                                  </div>
+                                </FormItem>
+                              )}
+                            />
+
+                            {createAccount && (
+                              <FormField
+                                control={form.control}
+                                name="password"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>Contraseña *</FormLabel>
+                                    <FormControl>
+                                      <Input 
+                                        type="password" 
+                                        placeholder="Mínimo 6 caracteres"
+                                        {...field} 
+                                        data-testid="input-password" 
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            )}
+                          </div>
+                        </>
+                      )}
+
                       <div className="flex flex-col sm:flex-row gap-4">
                         <Button 
                           type="button" 
@@ -536,8 +610,9 @@ export default function Cart() {
                           type="submit" 
                           className="sm:flex-1"
                           data-testid="button-continue-payment"
+                          disabled={createOrderMutation.isPending}
                         >
-                          Continuar al pago
+                          {createOrderMutation.isPending ? "Procesando..." : "Continuar al pago"}
                         </Button>
                       </div>
                     </form>
