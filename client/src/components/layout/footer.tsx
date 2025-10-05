@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import logoElefante from "@assets/logo final elefante_1759643391495.png";
 
 export default function Footer() {
   return (
@@ -7,8 +8,8 @@ export default function Footer() {
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-4">
             <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <span className="text-primary-foreground font-bold text-lg">🐘</span>
+              <div className="w-8 h-8 rounded-full overflow-hidden bg-white dark:bg-slate-800 flex items-center justify-center shadow-md">
+                <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-cover" />
               </div>
               <span className="text-xl font-bold text-foreground">ElefanteRefurb</span>
             </div>

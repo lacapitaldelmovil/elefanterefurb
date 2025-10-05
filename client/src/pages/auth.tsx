@@ -103,8 +103,8 @@ export default function AuthPage() {
           <div className="w-full max-w-md mx-auto lg:mx-0">
             <div className="text-center mb-8">
               <div className="flex items-center justify-center mb-4">
-                <div className="w-20 h-20 rounded-full bg-white dark:bg-gray-800 shadow-lg flex items-center justify-center p-3">
-                  <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-contain" />
+                <div className="w-20 h-20 rounded-full overflow-hidden bg-white dark:bg-gray-800 shadow-lg flex items-center justify-center p-2">
+                  <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-cover" />
                 </div>
               </div>
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
