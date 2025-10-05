@@ -85,9 +85,13 @@ export default function AdminDashboard() {
     hasLowStockAlerts
   } = useStockMonitor(true, true); // Enable real-time monitoring for admin
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isOrderDetailOpen, setIsOrderDetailOpen] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  const [trackingNumber, setTrackingNumber] = useState<string>("");
+  const [orderStatus, setOrderStatus] = useState<string>("");
 
   // Analytics state
   const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange>({
@@ -328,6 +332,23 @@ export default function AdminDashboard() {
     },
     onError: () => {
       toast({ variant: "destructive", description: "Error al actualizar producto" });
+    },
+  });
+
+  // Update order mutation
+  const updateOrderMutation = useMutation({
+    mutationFn: ({ orderId, data }: { orderId: string; data: { status?: string; trackingNumber?: string } }) => 
+      apiRequest('PATCH', `/api/admin/orders/${orderId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/orders'] });
+      toast({ description: "Orden actualizada exitosamente" });
+      setIsOrderDetailOpen(false);
+      setSelectedOrder(null);
+      setTrackingNumber("");
+      setOrderStatus("");
+    },
+    onError: () => {
+      toast({ variant: "destructive", description: "Error al actualizar orden" });
     },
   });
 
@@ -975,7 +996,17 @@ export default function AdminDashboard() {
                             {new Date(order.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell>
-                            <Button size="sm" variant="outline" data-testid={`button-view-order-${order.id}`}>
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              onClick={() => {
+                                setSelectedOrder(order);
+                                setTrackingNumber(order.trackingNumber || "");
+                                setOrderStatus(order.status);
+                                setIsOrderDetailOpen(true);
+                              }}
+                              data-testid={`button-view-order-${order.id}`}
+                            >
                               <Eye className="w-4 h-4" />
                             </Button>
                           </TableCell>
@@ -1834,6 +1865,150 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Order Detail Dialog */}
+        <Dialog open={isOrderDetailOpen} onOpenChange={setIsOrderDetailOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Detalle de Orden #{selectedOrder?.id?.slice(-8).toUpperCase()}</DialogTitle>
+              <DialogDescription>
+                Gestiona el estado y tracking de esta orden
+              </DialogDescription>
+            </DialogHeader>
+            {selectedOrder && (
+              <div className="space-y-6">
+                {/* Customer Information */}
+                <div className="border rounded-lg p-4 space-y-2">
+                  <h3 className="font-semibold text-lg mb-2">Información del Cliente</h3>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Nombre:</span>
+                      <p className="font-medium">{selectedOrder.customerName}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Email:</span>
+                      <p className="font-medium">{selectedOrder.customerEmail}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Teléfono:</span>
+                      <p className="font-medium">{selectedOrder.customerPhone || "No proporcionado"}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Fecha:</span>
+                      <p className="font-medium">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Shipping Address */}
+                {selectedOrder.shippingAddress && (
+                  <div className="border rounded-lg p-4 space-y-2">
+                    <h3 className="font-semibold text-lg mb-2">Dirección de Envío</h3>
+                    <div className="text-sm space-y-1">
+                      <p>{selectedOrder.shippingAddress}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Order Products */}
+                <div className="border rounded-lg p-4">
+                  <h3 className="font-semibold text-lg mb-3">Productos</h3>
+                  <div className="space-y-2">
+                    {selectedOrder.items?.map((item: any, idx: number) => (
+                      <div key={idx} className="flex justify-between items-center p-2 bg-muted/30 rounded">
+                        <div>
+                          <p className="font-medium">{item.productName || `Producto ${idx + 1}`}</p>
+                          <p className="text-sm text-muted-foreground">Cantidad: {item.quantity}</p>
+                        </div>
+                        <p className="font-semibold">€{parseFloat(item.price * item.quantity).toFixed(2)}</p>
+                      </div>
+                    ))}
+                    <div className="flex justify-between items-center pt-3 border-t font-bold text-lg">
+                      <span>Total:</span>
+                      <span>€{selectedOrder.total}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Order Status */}
+                <div className="border rounded-lg p-4 space-y-4">
+                  <h3 className="font-semibold text-lg mb-2">Estado de la Orden</h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">Estado Actual</label>
+                      <Select value={orderStatus} onValueChange={setOrderStatus}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pending">Pendiente</SelectItem>
+                          <SelectItem value="processing">Procesando</SelectItem>
+                          <SelectItem value="shipped">Enviado</SelectItem>
+                          <SelectItem value="delivered">Entregado</SelectItem>
+                          <SelectItem value="cancelled">Cancelado</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">Número de Seguimiento</label>
+                      <Input
+                        value={trackingNumber}
+                        onChange={(e) => setTrackingNumber(e.target.value)}
+                        placeholder="Ingresa el número de tracking"
+                        data-testid="input-tracking-number"
+                      />
+                      {selectedOrder.trackingNumber && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Tracking actual: {selectedOrder.trackingNumber}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <Badge variant={
+                        selectedOrder.paymentStatus === 'paid' ? 'default' : 
+                        selectedOrder.paymentStatus === 'failed' ? 'destructive' : 'secondary'
+                      }>
+                        Pago: {selectedOrder.paymentStatus === 'pending' && 'Pendiente'}
+                        {selectedOrder.paymentStatus === 'paid' && 'Pagado'}
+                        {selectedOrder.paymentStatus === 'failed' && 'Fallido'}
+                        {selectedOrder.paymentStatus === 'refunded' && 'Reembolsado'}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex justify-end gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setIsOrderDetailOpen(false);
+                      setSelectedOrder(null);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      updateOrderMutation.mutate({
+                        orderId: selectedOrder.id,
+                        data: {
+                          status: orderStatus,
+                          trackingNumber: trackingNumber || undefined,
+                        },
+                      });
+                    }}
+                    disabled={updateOrderMutation.isPending}
+                  >
+                    {updateOrderMutation.isPending ? 'Guardando...' : 'Guardar Cambios'}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

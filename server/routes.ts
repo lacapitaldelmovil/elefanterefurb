@@ -1914,6 +1914,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/admin/orders/:orderId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { orderId } = req.params;
+      const { status, trackingNumber } = req.body;
+
+      // Validate input
+      if (!orderId) {
+        return res.status(400).json({ message: "Order ID is required" });
+      }
+
+      // Update order
+      const updateData: Partial<Order> = {};
+      if (status) updateData.status = status;
+      if (trackingNumber !== undefined) updateData.trackingNumber = trackingNumber;
+
+      const updatedOrder = await storage.updateOrder(orderId, updateData);
+      
+      if (!updatedOrder) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      res.json(updatedOrder);
+    } catch (error) {
+      console.error("Error updating order:", error);
+      res.status(500).json({ message: "Failed to update order" });
+    }
+  });
+
   // Admin notification routes - require admin privileges
   app.post("/api/admin/notifications/broadcast", adminNotificationRateLimit, async (req, res) => {
     try {
