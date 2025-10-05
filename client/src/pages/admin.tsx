@@ -368,16 +368,16 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 rounded-xl border mb-6">
             <div>
-              <h1 className="text-3xl font-bold text-foreground" data-testid="text-admin-dashboard-title">
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent" data-testid="text-admin-dashboard-title">
                 Panel de Administración
               </h1>
-              <p className="text-muted-foreground mt-2" data-testid="text-admin-welcome">
+              <p className="text-muted-foreground mt-3 text-lg" data-testid="text-admin-welcome">
                 Gestiona tu tienda ElefanteRefurb
               </p>
             </div>
@@ -454,23 +454,44 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-1">
-            <TabsTrigger value="products" data-testid="tab-products">Productos</TabsTrigger>
-            <TabsTrigger value="orders" data-testid="tab-orders">Órdenes</TabsTrigger>
-            <TabsTrigger value="users" data-testid="tab-users">Usuarios</TabsTrigger>
-            <TabsTrigger value="trade-ins" data-testid="tab-trade-ins">Trade-ins</TabsTrigger>
-            <TabsTrigger value="enterprise" data-testid="tab-enterprise">Empresas</TabsTrigger>
-            <TabsTrigger value="quotes" data-testid="tab-quotes">
+          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-1 bg-muted/50 p-1.5">
+            <TabsTrigger value="products" data-testid="tab-products" className="data-[state=active]:bg-background">
+              <Package className="w-4 h-4 mr-2" />
+              Productos
+            </TabsTrigger>
+            <TabsTrigger value="orders" data-testid="tab-orders" className="data-[state=active]:bg-background">
+              <ShoppingBag className="w-4 h-4 mr-2" />
+              Órdenes
+            </TabsTrigger>
+            <TabsTrigger value="users" data-testid="tab-users" className="data-[state=active]:bg-background">
+              <Users className="w-4 h-4 mr-2" />
+              Usuarios
+            </TabsTrigger>
+            <TabsTrigger value="trade-ins" data-testid="tab-trade-ins" className="data-[state=active]:bg-background">
+              <Smartphone className="w-4 h-4 mr-2" />
+              Trade-ins
+            </TabsTrigger>
+            <TabsTrigger value="enterprise" data-testid="tab-enterprise" className="data-[state=active]:bg-background">
+              <Package className="w-4 h-4 mr-2" />
+              Empresas
+            </TabsTrigger>
+            <TabsTrigger value="quotes" data-testid="tab-quotes" className="data-[state=active]:bg-background">
               <FileText className="w-4 h-4 mr-2" />
               Cotizaciones
             </TabsTrigger>
-            <TabsTrigger value="subscriptions" data-testid="tab-subscriptions">Suscripciones</TabsTrigger>
-            <TabsTrigger value="renting-plans" data-testid="tab-renting-plans">Planes</TabsTrigger>
-            <TabsTrigger value="stock" data-testid="tab-stock">
+            <TabsTrigger value="subscriptions" data-testid="tab-subscriptions" className="data-[state=active]:bg-background">
+              <Calendar className="w-4 h-4 mr-2" />
+              Suscripciones
+            </TabsTrigger>
+            <TabsTrigger value="renting-plans" data-testid="tab-renting-plans" className="data-[state=active]:bg-background">
+              <TrendingUp className="w-4 h-4 mr-2" />
+              Planes
+            </TabsTrigger>
+            <TabsTrigger value="stock" data-testid="tab-stock" className="data-[state=active]:bg-background">
               <Warehouse className="w-4 h-4 mr-2" />
               Stock
             </TabsTrigger>
-            <TabsTrigger value="analytics" data-testid="tab-analytics">
+            <TabsTrigger value="analytics" data-testid="tab-analytics" className="data-[state=active]:bg-background">
               <BarChart3 className="w-4 h-4 mr-2" />
               Analytics
             </TabsTrigger>
@@ -1016,56 +1037,64 @@ export default function AdminDashboard() {
             ) : (
               <>
                 {/* KPI Cards Row */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Card>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <Card className="border-l-4 border-l-green-500 bg-gradient-to-br from-green-50/50 to-transparent dark:from-green-950/20">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
-                      <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-2 bg-green-100 dark:bg-green-900 rounded-lg">
+                        <TrendingUp className="h-4 w-4 text-green-600 dark:text-green-400" />
+                      </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">
+                      <div className="text-3xl font-bold text-green-700 dark:text-green-400">
                         €{dashboardStats?.totalRevenue?.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
                       </div>
-                      <p className={`text-xs ${(dashboardStats?.revenueGrowth || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {(dashboardStats?.revenueGrowth || 0) >= 0 ? '+' : ''}{dashboardStats?.revenueGrowth?.toFixed(1) || 0}% vs mes anterior
+                      <p className={`text-xs font-medium mt-1 ${(dashboardStats?.revenueGrowth || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                        {(dashboardStats?.revenueGrowth || 0) >= 0 ? '↑' : '↓'} {Math.abs(dashboardStats?.revenueGrowth || 0).toFixed(1)}% vs mes anterior
                       </p>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="border-l-4 border-l-blue-500 bg-gradient-to-br from-blue-50/50 to-transparent dark:from-blue-950/20">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Total Órdenes</CardTitle>
-                      <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
+                        <ShoppingBag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{dashboardStats?.totalOrders || 0}</div>
-                      <p className={`text-xs ${(dashboardStats?.ordersGrowth || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {(dashboardStats?.ordersGrowth || 0) >= 0 ? '+' : ''}{dashboardStats?.ordersGrowth?.toFixed(1) || 0}% vs mes anterior
+                      <div className="text-3xl font-bold text-blue-700 dark:text-blue-400">{dashboardStats?.totalOrders || 0}</div>
+                      <p className={`text-xs font-medium mt-1 ${(dashboardStats?.ordersGrowth || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                        {(dashboardStats?.ordersGrowth || 0) >= 0 ? '↑' : '↓'} {Math.abs(dashboardStats?.ordersGrowth || 0).toFixed(1)}% vs mes anterior
                       </p>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="border-l-4 border-l-purple-500 bg-gradient-to-br from-purple-50/50 to-transparent dark:from-purple-950/20">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Valor Promedio Orden</CardTitle>
-                      <Package className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-lg">
+                        <Package className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                      </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">
+                      <div className="text-3xl font-bold text-purple-700 dark:text-purple-400">
                         €{dashboardStats?.avgOrderValue?.toFixed(2) || '0.00'}
                       </div>
-                      <p className="text-xs text-muted-foreground">Por orden completada</p>
+                      <p className="text-xs text-muted-foreground mt-1">Por orden completada</p>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="border-l-4 border-l-orange-500 bg-gradient-to-br from-orange-50/50 to-transparent dark:from-orange-950/20">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Total Productos</CardTitle>
-                      <Smartphone className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-2 bg-orange-100 dark:bg-orange-900 rounded-lg">
+                        <Smartphone className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                      </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{dashboardStats?.totalProducts || 0}</div>
-                      <p className="text-xs text-muted-foreground">{dashboardStats?.totalUsers || 0} usuarios registrados</p>
+                      <div className="text-3xl font-bold text-orange-700 dark:text-orange-400">{dashboardStats?.totalProducts || 0}</div>
+                      <p className="text-xs text-muted-foreground mt-1">{dashboardStats?.totalUsers || 0} usuarios registrados</p>
                     </CardContent>
                   </Card>
                 </div>
