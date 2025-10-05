@@ -47,104 +47,126 @@ export default function Renting() {
       {/* Benefits Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 mb-12 sm:mb-16">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Smartphone className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="font-semibold text-lg mb-2">Dispositivo Premium</h3>
-            <p className="text-sm text-muted-foreground">
-              iPhones reacondicionados en perfecto estado, revisados y garantizados
-            </p>
-          </div>
+          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 group overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <CardContent className="pt-8 pb-6 text-center relative">
+              <div className="w-20 h-20 bg-gradient-to-br from-primary to-primary/70 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <Smartphone className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="font-bold text-xl mb-3 group-hover:text-primary transition-colors">Dispositivo Premium</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                iPhones reacondicionados en perfecto estado, completamente revisados y garantizados
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <RefreshCw className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="font-semibold text-lg mb-2">Cambio Flexible</h3>
-            <p className="text-sm text-muted-foreground">
-              Cambia a un modelo más nuevo cada 12 meses sin coste adicional
-            </p>
-          </div>
+          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 group overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-secondary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <CardContent className="pt-8 pb-6 text-center relative">
+              <div className="w-20 h-20 bg-gradient-to-br from-secondary to-secondary/70 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <RefreshCw className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="font-bold text-xl mb-3 group-hover:text-secondary transition-colors">Cambio Flexible</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Actualiza a un modelo más nuevo cada 12 meses sin coste adicional
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Shield className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="font-semibold text-lg mb-2">Seguro Incluido</h3>
-            <p className="text-sm text-muted-foreground">
-              Protección completa contra daños accidentales y averías
-            </p>
-          </div>
+          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 group overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <CardContent className="pt-8 pb-6 text-center relative">
+              <div className="w-20 h-20 bg-gradient-to-br from-accent to-accent/70 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <Shield className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="font-bold text-xl mb-3 group-hover:text-accent transition-colors">Seguro Incluido</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Protección total contra daños accidentales, líquidos y averías técnicas
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Headphones className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="font-semibold text-lg mb-2">Soporte Prioritario</h3>
-            <p className="text-sm text-muted-foreground">
-              Atención técnica preferente y asistencia inmediata
-            </p>
-          </div>
+          <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 group overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <CardContent className="pt-8 pb-6 text-center relative">
+              <div className="w-20 h-20 bg-gradient-to-br from-primary to-primary/70 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <Headphones className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="font-bold text-xl mb-3 group-hover:text-primary transition-colors">Soporte 24/7</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Atención técnica prioritaria y asistencia inmediata cuando lo necesites
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Pricing Plans */}
         <div className="mb-12">
-          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">Planes disponibles</h2>
+          <div className="flex items-center space-x-2 mb-8 sm:mb-12">
+            <div className="h-px flex-grow bg-gradient-to-r from-transparent via-border to-transparent"></div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground px-4">Planes disponibles</h2>
+            <div className="h-px flex-grow bg-gradient-to-r from-transparent via-border to-transparent"></div>
+          </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             {plans?.map((plan, index) => (
               <Card 
                 key={plan.id} 
-                className={`relative overflow-hidden transition-transform hover:scale-105 ${index === 0 ? 'border-primary shadow-lg' : ''}`}
+                className={`relative overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-2xl border-0 ${index === 0 ? 'shadow-2xl ring-2 ring-primary' : 'shadow-lg'}`}
                 data-testid={`card-plan-${plan.id}`}
               >
                 {index === 0 && (
-                  <div className="absolute top-0 right-0 bg-primary text-primary-foreground px-3 py-1 text-xs font-semibold">
+                  <div className="absolute top-0 right-0 bg-gradient-to-r from-primary to-secondary text-white px-4 py-1.5 text-xs font-bold rounded-bl-lg shadow-lg">
                     MÁS POPULAR
                   </div>
                 )}
+
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/5 opacity-0 hover:opacity-100 transition-opacity duration-300"></div>
                 
-                <CardHeader>
-                  <CardTitle className="text-2xl" data-testid={`text-plan-name-${plan.id}`}>
+                <CardHeader className="relative pb-4">
+                  <CardTitle className="text-2xl font-bold" data-testid={`text-plan-name-${plan.id}`}>
                     {plan.name}
                   </CardTitle>
-                  <CardDescription>{plan.description}</CardDescription>
+                  <CardDescription className="text-base">{plan.description}</CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-6">
-                  <div className="border-t border-b border-border py-4">
-                    <div className="text-4xl font-bold text-primary" data-testid={`text-plan-price-${plan.id}`}>
+                <CardContent className="space-y-6 relative">
+                  <div className="bg-gradient-to-br from-primary/10 to-secondary/10 rounded-2xl p-6 shadow-inner">
+                    <div className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent" data-testid={`text-plan-price-${plan.id}`}>
                       €{plan.priceMonthly}
-                      <span className="text-base font-normal text-muted-foreground">/mes</span>
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">
+                    <div className="text-base font-medium text-muted-foreground mt-1">
+                      por mes
+                    </div>
+                    <div className="text-sm text-muted-foreground mt-2 pt-2 border-t border-border/50">
                       Mínimo {plan.minimumMonths} meses
-                    </p>
+                    </div>
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex items-start gap-2">
-                      <Badge variant="secondary" className={`condition-${plan.condition.toLowerCase()}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary" className={`condition-${plan.condition.toLowerCase()} font-semibold`}>
                         Grado {plan.condition}
                       </Badge>
-                      <span className="text-sm">
+                      <span className="text-sm font-medium text-muted-foreground">
                         {plan.storage} • {plan.color}
                       </span>
                     </div>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-3 pt-4 border-t border-border">
                     {Array.isArray(plan.features) && plan.features.map((feature: string, idx: number) => (
-                      <div key={idx} className="flex items-start space-x-2">
-                        <Check className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                        <span className="text-sm">{feature}</span>
+                      <div key={idx} className="flex items-start space-x-3">
+                        <div className="flex-shrink-0 w-5 h-5 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mt-0.5">
+                          <Check className="w-3 h-3 text-white" />
+                        </div>
+                        <span className="text-sm leading-relaxed">{feature}</span>
                       </div>
                     ))}
                   </div>
 
                   <Button 
-                    className="w-full" 
+                    className={`w-full py-6 text-base font-bold shadow-lg ${index === 0 ? 'bg-gradient-to-r from-primary to-secondary hover:opacity-90' : ''}`}
                     variant={index === 0 ? "default" : "outline"}
                     data-testid={`button-subscribe-${plan.id}`}
                   >
@@ -158,52 +180,77 @@ export default function Renting() {
 
         {/* FAQ Section */}
         <div className="max-w-3xl mx-auto mt-12 sm:mt-16 lg:mt-20">
-          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">Preguntas frecuentes</h2>
+          <div className="flex items-center space-x-2 mb-8 sm:mb-12">
+            <div className="h-px flex-grow bg-gradient-to-r from-transparent via-border to-transparent"></div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground px-4">Preguntas frecuentes</h2>
+            <div className="h-px flex-grow bg-gradient-to-r from-transparent via-border to-transparent"></div>
+          </div>
           
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">¿Cómo funciona el renting?</CardTitle>
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
+                    1
+                  </div>
+                  ¿Cómo funciona el renting?
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground leading-relaxed">
                   Eliges el iPhone que quieres, pagas una cuota mensual fija y lo disfrutas con todas las ventajas incluidas. 
-                  Después del periodo mínimo de 6 meses, puedes cambiar a un modelo más nuevo, continuar con el mismo o devolverlo.
+                  Después del periodo mínimo de 6 meses, puedes cambiar a un modelo más nuevo, continuar con el mismo o devolverlo sin complicaciones.
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">¿Qué incluye el seguro?</CardTitle>
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
+                    2
+                  </div>
+                  ¿Qué incluye el seguro?
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground leading-relaxed">
                   Cobertura completa contra roturas de pantalla, daños por líquidos, fallos técnicos y averías. 
-                  Con franquicia reducida y reparación o sustitución en 24-48 horas.
+                  Con franquicia reducida y reparación o sustitución en 24-48 horas. Tu iPhone siempre protegido.
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">¿Puedo cambiar de modelo?</CardTitle>
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
+                    3
+                  </div>
+                  ¿Puedo cambiar de modelo?
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground leading-relaxed">
                   Sí, cada 12 meses puedes actualizar a un modelo más reciente sin coste adicional. 
-                  Solo devuelves tu iPhone actual en buen estado y recibes el nuevo.
+                  Solo devuelves tu iPhone actual en buen estado y recibes el nuevo. Así siempre tendrás la última tecnología.
                 </p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">¿Hay permanencia?</CardTitle>
+            <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl font-bold flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
+                    4
+                  </div>
+                  ¿Hay permanencia?
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
-                  El periodo mínimo es de 6 meses. Después, puedes cancelar cuando quieras con un preaviso de 30 días.
+                <p className="text-muted-foreground leading-relaxed">
+                  El periodo mínimo es de 6 meses. Después, puedes cancelar cuando quieras con un preaviso de 30 días. 
+                  Sin compromisos a largo plazo, total flexibilidad.
                 </p>
               </CardContent>
             </Card>
