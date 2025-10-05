@@ -32,25 +32,25 @@ export default function Home() {
       id: "budget",
       name: "Opciones económicas",
       description: "iPhones de calidad a precios accesibles",
-      image: "https://images.unsplash.com/photo-1512499617640-c74ae3a79d37?auto=format&fit=crop&w=800&h=600",
+      image: "https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&w=800&h=600",
     },
     {
       id: "parents",
       name: "Para padres",
       description: "Perfectos para adolescentes y uso familiar",
-      image: "https://images.unsplash.com/photo-1544306094-e2dcf9479da3?auto=format&fit=crop&w=800&h=600",
+      image: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&h=600",
     },
     {
       id: "cameras",
       name: "Mejores cámaras",
       description: "Para los amantes de la fotografía",
-      image: "https://images.unsplash.com/photo-1606925797300-0b35e9d1794e?auto=format&fit=crop&w=800&h=600",
+      image: "https://images.unsplash.com/photo-1591337676887-a217a6970a8a?auto=format&fit=crop&w=800&h=600",
     },
     {
       id: "storage",
       name: "Alto almacenamiento",
       description: "Máximo espacio para tus archivos",
-      image: "https://images.unsplash.com/photo-1589739900243-c961a7a97b51?auto=format&fit=crop&w=800&h=600",
+      image: "https://images.unsplash.com/photo-1616348436168-de43ad0db179?auto=format&fit=crop&w=800&h=600",
     },
   ];
 
