@@ -1365,8 +1365,8 @@ export class DatabaseStorage implements IStorage {
           eq(orders.status, 'delivered')
         )
       )
-      .groupBy(sql`date_trunc(${dateTrunc}, ${orders.createdAt})`)
-      .orderBy(sql`date_trunc(${dateTrunc}, ${orders.createdAt})`);
+      .groupBy(sql`to_char(date_trunc(${dateTrunc}, ${orders.createdAt}), ${dateFormat})`)
+      .orderBy(sql`to_char(date_trunc(${dateTrunc}, ${orders.createdAt}), ${dateFormat})`);
 
     const formattedResult = result.map(row => ({
       date: String(row.date),
@@ -1580,8 +1580,8 @@ export class DatabaseStorage implements IStorage {
           lte(users.createdAt, toDate)
         )
       )
-      .groupBy(sql`date_trunc(${dateTrunc}, ${users.createdAt})`)
-      .orderBy(sql`date_trunc(${dateTrunc}, ${users.createdAt})`);
+      .groupBy(sql`to_char(date_trunc(${dateTrunc}, ${users.createdAt}), ${dateFormat})`)
+      .orderBy(sql`to_char(date_trunc(${dateTrunc}, ${users.createdAt}), ${dateFormat})`);
 
     const formattedResult = result.map(row => ({
       date: String(row.date),
@@ -1606,25 +1606,28 @@ export class DatabaseStorage implements IStorage {
       return cached;
     }
 
-    // For this implementation, we'll simulate inventory tracking
-    // In a real system, you'd have an inventory table or stock field on products
+    // For this implementation, we'll use the stockQuantity field from products
     const result = await db
       .select({
         productId: products.id,
         productName: products.name,
         productModel: products.model,
-        // Simulate current stock - in reality this would be a proper inventory field
-        currentStock: sql`CASE WHEN ${products.inStock} = true THEN FLOOR(RANDOM() * ${threshold + 10}) ELSE 0 END`.as('currentStock'),
+        currentStock: products.stockQuantity,
       })
       .from(products)
-      .having(sql`CASE WHEN ${products.inStock} = true THEN FLOOR(RANDOM() * ${threshold + 10}) ELSE 0 END <= ${threshold}`)
+      .where(
+        and(
+          lte(products.stockQuantity, threshold),
+          eq(products.inStock, true)
+        )
+      )
       .limit(50);
 
     const formattedResult = result.map(row => ({
       productId: row.productId,
       productName: row.productName,
       productModel: row.productModel,
-      currentStock: parseInt(row.currentStock as string),
+      currentStock: row.currentStock || 0,
     }));
 
     this.setCache(cacheKey, formattedResult, 60000); // 1-minute cache (more dynamic)
@@ -1675,8 +1678,8 @@ export class DatabaseStorage implements IStorage {
           lte(tradeIns.createdAt, toDate)
         )
       )
-      .groupBy(sql`date_trunc(${dateTrunc}, ${tradeIns.createdAt})`)
-      .orderBy(sql`date_trunc(${dateTrunc}, ${tradeIns.createdAt})`);
+      .groupBy(sql`to_char(date_trunc(${dateTrunc}, ${tradeIns.createdAt}), ${dateFormat})`)
+      .orderBy(sql`to_char(date_trunc(${dateTrunc}, ${tradeIns.createdAt}), ${dateFormat})`);
 
     const formattedResult = result.map(row => ({
       date: String(row.date),
