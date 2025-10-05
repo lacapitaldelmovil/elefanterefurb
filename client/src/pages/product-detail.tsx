@@ -255,16 +255,17 @@ export default function ProductDetail() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
         {/* Back button */}
         <Link href="/catalog">
-          <Button variant="ghost" className="mb-8" data-testid="button-back">
+          <Button variant="ghost" className="mb-4 sm:mb-6 lg:mb-8" data-testid="button-back">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Volver al catálogo
+            <span className="hidden sm:inline">Volver al catálogo</span>
+            <span className="sm:hidden">Volver</span>
           </Button>
         </Link>
 
-        <div className="grid lg:grid-cols-2 gap-12">
+        <div className="grid lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-12">
           {/* Product Images */}
           <div className="space-y-4">
             {/* Swipeable Image Gallery */}
@@ -366,12 +367,12 @@ export default function ProductDetail() {
           </div>
 
           {/* Product Info */}
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             <div>
-              <h1 className="text-3xl font-bold text-foreground mb-2" data-testid="text-product-name">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2" data-testid="text-product-name">
                 {product.name}
               </h1>
-              <p className="text-lg text-muted-foreground" data-testid="text-product-specs">
+              <p className="text-base sm:text-lg text-muted-foreground" data-testid="text-product-specs">
                 {product.storage} • {product.color}
               </p>
             </div>
@@ -399,24 +400,24 @@ export default function ProductDetail() {
               </div>
             )}
 
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <span className="text-3xl font-bold text-foreground" data-testid="text-product-price">
+                  <span className="text-2xl sm:text-3xl font-bold text-foreground" data-testid="text-product-price">
                     €{product.price}
                   </span>
                   {product.originalPrice && (
-                    <span className="text-lg text-muted-foreground line-through ml-2" data-testid="text-original-price">
+                    <span className="text-base sm:text-lg text-muted-foreground line-through ml-2" data-testid="text-original-price">
                       €{product.originalPrice}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button variant="ghost" size="sm" data-testid="button-favorite">
-                    <Heart className="w-5 h-5" />
+                    <Heart className="w-4 h-4 sm:w-5 sm:h-5" />
                   </Button>
                   <Button variant="ghost" size="sm" data-testid="button-share">
-                    <Share2 className="w-5 h-5" />
+                    <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
                   </Button>
                 </div>
               </div>
