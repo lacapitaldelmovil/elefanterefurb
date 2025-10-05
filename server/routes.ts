@@ -8,6 +8,7 @@ import { z } from "zod";
 import { setupAuth, hashPassword } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 import { NotificationService } from "./notification-service";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
 // Input sanitization and validation helpers
 function sanitizeSearchInput(input: string): string {
@@ -2792,6 +2793,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error updating enterprise request:", error);
       return handleDatabaseError(res, error, "actualización de solicitud empresarial");
+    }
+  });
+
+  // Object Storage Routes - for product image uploads
+  
+  // Get presigned URL for uploading product images
+  app.post("/api/objects/upload", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ error: "Failed to get upload URL" });
+    }
+  });
+
+  // Confirm product image upload and set ACL to public
+  app.put("/api/product-images", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!req.body.imageURL) {
+        return res.status(400).json({ error: "imageURL is required" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(
+        req.body.imageURL,
+        {
+          owner: req.user!.id,
+          visibility: "public", // Product images should be publicly accessible
+        },
+      );
+
+      res.status(200).json({
+        objectPath: objectPath,
+      });
+    } catch (error) {
+      console.error("Error setting product image:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Serve uploaded objects (product images)
+  app.get("/objects/:objectPath(*)", async (req, res) => {
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const objectFile = await objectStorageService.getObjectEntityFile(
+        req.path,
+      );
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error serving object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
     }
   });
 

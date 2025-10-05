@@ -45,11 +45,14 @@ import {
   Warehouse,
   History,
   Upload,
-  FileText
+  FileText,
+  Image as ImageIcon
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import useStockMonitor from "@/hooks/use-stock-monitor";
+import { ObjectUploader } from "@/components/ObjectUploader";
+import type { UploadResult } from "@uppy/core";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -84,6 +87,7 @@ export default function AdminDashboard() {
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
 
   // Analytics state
   const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange>({
@@ -254,6 +258,7 @@ export default function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ['/api/products'] });
       toast({ description: "Producto creado exitosamente" });
       setIsCreateDialogOpen(false);
+      setUploadedImages([]);
       form.reset();
     },
     onError: () => {
@@ -503,9 +508,14 @@ export default function AdminDashboard() {
           <TabsContent value="products" className="space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
               <h2 className="text-lg sm:text-xl font-semibold">Gestión de Productos</h2>
-              <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+              <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+                setIsCreateDialogOpen(open);
+                if (!open) {
+                  setUploadedImages([]);
+                }
+              }}>
                 <DialogTrigger asChild>
-                  <Button data-testid="button-create-product">
+                  <Button data-testid="button-create-product" onClick={() => setUploadedImages([])}>
                     <Plus className="w-4 h-4 mr-2" />
                     Crear Producto
                   </Button>
@@ -665,44 +675,104 @@ export default function AdminDashboard() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={form.control}
-                          name="category"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Categoría</FormLabel>
+                      <FormField
+                        control={form.control}
+                        name="category"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Categoría</FormLabel>
+                            <FormControl>
+                              <Select onValueChange={field.onChange} defaultValue={field.value ?? undefined}>
+                                <SelectTrigger data-testid="select-product-category">
+                                  <SelectValue placeholder="Seleccionar" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="budget">Budget</SelectItem>
+                                  <SelectItem value="parents">Parents</SelectItem>
+                                  <SelectItem value="cameras">Cameras</SelectItem>
+                                  <SelectItem value="storage">Storage</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="images"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Imágenes del Producto</FormLabel>
+                            <div className="space-y-2">
+                              <ObjectUploader
+                                maxNumberOfFiles={5}
+                                maxFileSize={10485760}
+                                allowedFileTypes={['image/*']}
+                                onGetUploadParameters={async () => {
+                                  const response = await apiRequest('/api/objects/upload', { method: 'POST' });
+                                  return {
+                                    method: 'PUT' as const,
+                                    url: response.uploadURL,
+                                  };
+                                }}
+                                onComplete={async (result) => {
+                                  const newImages = await Promise.all(
+                                    result.successful.map(async (file) => {
+                                      const response = await apiRequest('/api/product-images', {
+                                        method: 'PUT',
+                                        body: JSON.stringify({ imageURL: file.uploadURL }),
+                                        headers: { 'Content-Type': 'application/json' }
+                                      });
+                                      return response.objectPath;
+                                    })
+                                  );
+                                  
+                                  const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
+                                  const allImages = [...currentImages, ...newImages];
+                                  field.onChange(allImages.join(', '));
+                                  setUploadedImages(allImages);
+                                  
+                                  toast({
+                                    title: "Imágenes subidas",
+                                    description: `${newImages.length} imagen(es) subida(s) correctamente`,
+                                  });
+                                }}
+                                buttonVariant="outline"
+                              >
+                                <Upload className="w-4 h-4 mr-2" />
+                                Subir Imágenes
+                              </ObjectUploader>
+                              
+                              {uploadedImages.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {uploadedImages.map((img, idx) => (
+                                    <div key={idx} className="relative w-20 h-20 border rounded">
+                                      <img src={img} alt={`Product ${idx + 1}`} className="w-full h-full object-cover rounded" />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              
                               <FormControl>
-                                <Select onValueChange={field.onChange} defaultValue={field.value ?? undefined}>
-                                  <SelectTrigger data-testid="select-product-category">
-                                    <SelectValue placeholder="Seleccionar" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="budget">Budget</SelectItem>
-                                    <SelectItem value="parents">Parents</SelectItem>
-                                    <SelectItem value="cameras">Cameras</SelectItem>
-                                    <SelectItem value="storage">Storage</SelectItem>
-                                  </SelectContent>
-                                </Select>
+                                <Input 
+                                  placeholder="O introduce URLs separadas por comas..." 
+                                  {...field} 
+                                  value={field.value || ""} 
+                                  onChange={(e) => {
+                                    field.onChange(e);
+                                    const urls = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+                                    setUploadedImages(urls);
+                                  }}
+                                  data-testid="input-product-images" 
+                                />
                               </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="images"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>URLs de Imágenes (separadas por comas)</FormLabel>
-                              <FormControl>
-                                <Input placeholder="https://example.com/image1.jpg, ..." {...field} value={field.value || ""} data-testid="input-product-images" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
+                            </div>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
                       <FormField
                         control={form.control}
