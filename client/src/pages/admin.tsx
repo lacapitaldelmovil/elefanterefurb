@@ -377,6 +377,9 @@ export default function AdminDashboard() {
 
   // Pre-fill form when editing
   const prefillFormForEdit = (product: any) => {
+    const imageUrls = product.images?.join(', ') || "";
+    const imageArray = product.images || [];
+    
     form.reset({
       name: product.name || "",
       model: product.model || "",
@@ -386,11 +389,13 @@ export default function AdminDashboard() {
       price: product.price || "",
       originalPrice: product.originalPrice || "",
       batteryHealth: product.batteryHealth || 0,
-      images: product.images?.join(', ') || "",
+      images: imageUrls,
       description: product.description || "",
       specs: JSON.stringify(product.specs || {}),
       category: product.category || "",
     });
+    
+    setUploadedImages(imageArray);
   };
 
   return (
@@ -851,7 +856,13 @@ export default function AdminDashboard() {
             </div>
 
             {/* Edit Product Dialog */}
-            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+            <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+              setIsEditDialogOpen(open);
+              if (!open) {
+                setSelectedProduct(null);
+                setUploadedImages([]);
+              }
+            }}>
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>Editar Producto</DialogTitle>
@@ -935,7 +946,23 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Color</FormLabel>
                             <FormControl>
-                              <Input placeholder="Azul" {...field} data-testid="input-edit-product-color" />
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger data-testid="select-edit-product-color">
+                                  <SelectValue placeholder="Seleccionar" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Negro">Negro</SelectItem>
+                                  <SelectItem value="Blanco">Blanco</SelectItem>
+                                  <SelectItem value="Azul">Azul</SelectItem>
+                                  <SelectItem value="Rojo">Rojo</SelectItem>
+                                  <SelectItem value="Verde">Verde</SelectItem>
+                                  <SelectItem value="Morado">Morado</SelectItem>
+                                  <SelectItem value="Oro">Oro</SelectItem>
+                                  <SelectItem value="Plata">Plata</SelectItem>
+                                  <SelectItem value="Grafito">Grafito</SelectItem>
+                                  <SelectItem value="Rosa">Rosa</SelectItem>
+                                </SelectContent>
+                              </Select>
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -1043,14 +1070,83 @@ export default function AdminDashboard() {
                       name="images"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Imágenes (URLs separadas por comas)</FormLabel>
-                          <FormControl>
-                            <Input 
-                              placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg" 
-                              {...field}
-                              data-testid="input-edit-product-images"
-                            />
-                          </FormControl>
+                          <FormLabel>Imágenes del Producto</FormLabel>
+                          <div className="space-y-2">
+                            <ObjectUploader
+                              maxNumberOfFiles={5}
+                              maxFileSize={10485760}
+                              allowedFileTypes={['image/*']}
+                              onGetUploadParameters={async () => {
+                                const response = await apiRequest('/api/objects/upload', { method: 'POST' });
+                                return {
+                                  method: 'PUT' as const,
+                                  url: response.uploadURL,
+                                };
+                              }}
+                              onComplete={async (result) => {
+                                const newImages = await Promise.all(
+                                  result.successful.map(async (file) => {
+                                    const response = await apiRequest('/api/product-images', {
+                                      method: 'PUT',
+                                      body: JSON.stringify({ imageURL: file.uploadURL }),
+                                      headers: { 'Content-Type': 'application/json' }
+                                    });
+                                    return response.objectPath;
+                                  })
+                                );
+                                
+                                const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
+                                const allImages = [...currentImages, ...newImages];
+                                field.onChange(allImages.join(', '));
+                                setUploadedImages(allImages);
+                                
+                                toast({
+                                  title: "Imágenes subidas",
+                                  description: `${newImages.length} imagen(es) subida(s) correctamente`,
+                                });
+                              }}
+                              buttonVariant="outline"
+                            >
+                              <Upload className="w-4 h-4 mr-2" />
+                              Subir Imágenes
+                            </ObjectUploader>
+                            
+                            {uploadedImages.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {uploadedImages.map((img, idx) => (
+                                  <div key={idx} className="relative w-20 h-20 border rounded">
+                                    <img src={img} alt={`Product ${idx + 1}`} className="w-full h-full object-cover rounded" />
+                                    <Button
+                                      size="sm"
+                                      variant="destructive"
+                                      className="absolute -top-2 -right-2 h-6 w-6 p-0 rounded-full"
+                                      onClick={() => {
+                                        const newImages = uploadedImages.filter((_, i) => i !== idx);
+                                        setUploadedImages(newImages);
+                                        field.onChange(newImages.join(', '));
+                                      }}
+                                    >
+                                      ×
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            
+                            <FormControl>
+                              <Input 
+                                placeholder="O introduce URLs separadas por comas..." 
+                                {...field}
+                                value={field.value || ""}
+                                onChange={(e) => {
+                                  field.onChange(e.target.value);
+                                  const urls = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+                                  setUploadedImages(urls);
+                                }}
+                                data-testid="input-edit-product-images"
+                              />
+                            </FormControl>
+                          </div>
                           <FormMessage />
                         </FormItem>
                       )}
