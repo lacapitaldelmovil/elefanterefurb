@@ -33,11 +33,6 @@ export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
 
-  // Redirect if already logged in (after hooks)
-  if (user) {
-    return <Redirect to="/" />;
-  }
-
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -94,6 +89,11 @@ export default function AuthPage() {
   const onRegisterSubmit = (data: RegisterFormData) => {
     registerMutation.mutate(data);
   };
+
+  // Redirect if already logged in (after all hooks)
+  if (user) {
+    return <Redirect to="/" />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
