@@ -2,6 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,14 +81,16 @@ export default function Dashboard() {
   });
 
   // Update form when user data loads
-  if (user && !form.formState.isDirty) {
-    form.reset({
-      firstName: user.firstName,
-      lastName: user.lastName,
-      phone: user.phone || "",
-      email: user.email,
-    });
-  }
+  useEffect(() => {
+    if (user && !form.formState.isDirty) {
+      form.reset({
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone || "",
+        email: user.email,
+      });
+    }
+  }, [user, form]);
 
   const onSubmit = (data: ProfileFormData) => {
     updateProfileMutation.mutate(data);
