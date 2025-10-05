@@ -369,24 +369,24 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 rounded-xl border mb-6">
+        <div className="mb-4 sm:mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4 sm:p-6 rounded-xl border mb-4 sm:mb-6 gap-4">
             <div>
-              <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent" data-testid="text-admin-dashboard-title">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent" data-testid="text-admin-dashboard-title">
                 Panel de Administración
               </h1>
-              <p className="text-muted-foreground mt-3 text-lg" data-testid="text-admin-welcome">
+              <p className="text-muted-foreground mt-2 sm:mt-3 text-sm sm:text-base lg:text-lg" data-testid="text-admin-welcome">
                 Gestiona tu tienda ElefanteRefurb
               </p>
             </div>
             
             {/* Real-time Stock Alerts */}
             {hasLowStockAlerts && (
-              <div className="flex items-center gap-2 px-4 py-3 bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg" data-testid="alert-stock-status">
-                <AlertCircle className="w-5 h-5 text-orange-600" />
-                <div className="text-sm">
+              <div className="flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-3 bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg w-full sm:w-auto" data-testid="alert-stock-status">
+                <AlertCircle className="w-4 sm:w-5 h-4 sm:h-5 text-orange-600 flex-shrink-0" />
+                <div className="text-xs sm:text-sm">
                   <span className="font-medium text-orange-700 dark:text-orange-300">
                     {lowStockCount} productos con stock bajo
                   </span>
@@ -454,53 +454,55 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-1 bg-muted/50 p-1.5">
-            <TabsTrigger value="products" data-testid="tab-products" className="data-[state=active]:bg-background">
-              <Package className="w-4 h-4 mr-2" />
-              Productos
-            </TabsTrigger>
-            <TabsTrigger value="orders" data-testid="tab-orders" className="data-[state=active]:bg-background">
-              <ShoppingBag className="w-4 h-4 mr-2" />
-              Órdenes
-            </TabsTrigger>
-            <TabsTrigger value="users" data-testid="tab-users" className="data-[state=active]:bg-background">
-              <Users className="w-4 h-4 mr-2" />
-              Usuarios
-            </TabsTrigger>
-            <TabsTrigger value="trade-ins" data-testid="tab-trade-ins" className="data-[state=active]:bg-background">
-              <Smartphone className="w-4 h-4 mr-2" />
-              Trade-ins
-            </TabsTrigger>
-            <TabsTrigger value="enterprise" data-testid="tab-enterprise" className="data-[state=active]:bg-background">
-              <Package className="w-4 h-4 mr-2" />
-              Empresas
-            </TabsTrigger>
-            <TabsTrigger value="quotes" data-testid="tab-quotes" className="data-[state=active]:bg-background">
-              <FileText className="w-4 h-4 mr-2" />
-              Cotizaciones
-            </TabsTrigger>
-            <TabsTrigger value="subscriptions" data-testid="tab-subscriptions" className="data-[state=active]:bg-background">
-              <Calendar className="w-4 h-4 mr-2" />
-              Suscripciones
-            </TabsTrigger>
-            <TabsTrigger value="renting-plans" data-testid="tab-renting-plans" className="data-[state=active]:bg-background">
-              <TrendingUp className="w-4 h-4 mr-2" />
-              Planes
-            </TabsTrigger>
-            <TabsTrigger value="stock" data-testid="tab-stock" className="data-[state=active]:bg-background">
-              <Warehouse className="w-4 h-4 mr-2" />
-              Stock
-            </TabsTrigger>
-            <TabsTrigger value="analytics" data-testid="tab-analytics" className="data-[state=active]:bg-background">
-              <BarChart3 className="w-4 h-4 mr-2" />
-              Analytics
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0 mb-4">
+            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:w-full sm:grid-cols-5 lg:grid-cols-10 gap-1 bg-muted/50 p-1.5">
+              <TabsTrigger value="products" data-testid="tab-products" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Package className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Productos
+              </TabsTrigger>
+              <TabsTrigger value="orders" data-testid="tab-orders" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <ShoppingBag className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Órdenes
+              </TabsTrigger>
+              <TabsTrigger value="users" data-testid="tab-users" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Users className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Usuarios
+              </TabsTrigger>
+              <TabsTrigger value="trade-ins" data-testid="tab-trade-ins" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Smartphone className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Trade-ins
+              </TabsTrigger>
+              <TabsTrigger value="enterprise" data-testid="tab-enterprise" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Package className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Empresas
+              </TabsTrigger>
+              <TabsTrigger value="quotes" data-testid="tab-quotes" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <FileText className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Cotizaciones
+              </TabsTrigger>
+              <TabsTrigger value="subscriptions" data-testid="tab-subscriptions" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Calendar className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Suscripciones
+              </TabsTrigger>
+              <TabsTrigger value="renting-plans" data-testid="tab-renting-plans" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Planes
+              </TabsTrigger>
+              <TabsTrigger value="stock" data-testid="tab-stock" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Warehouse className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Stock
+              </TabsTrigger>
+              <TabsTrigger value="analytics" data-testid="tab-analytics" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <BarChart3 className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Analytics
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Products Tab */}
           <TabsContent value="products" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">Gestión de Productos</h2>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
+              <h2 className="text-lg sm:text-xl font-semibold">Gestión de Productos</h2>
               <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-create-product">
@@ -759,17 +761,18 @@ export default function AdminDashboard() {
 
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Producto</TableHead>
-                      <TableHead>Modelo</TableHead>
-                      <TableHead>Precio</TableHead>
-                      <TableHead>Condición</TableHead>
-                      <TableHead>Stock</TableHead>
-                      <TableHead>Acciones</TableHead>
-                    </TableRow>
-                  </TableHeader>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="min-w-[150px]">Producto</TableHead>
+                        <TableHead className="min-w-[120px]">Modelo</TableHead>
+                        <TableHead className="min-w-[100px]">Precio</TableHead>
+                        <TableHead className="min-w-[100px]">Condición</TableHead>
+                        <TableHead className="min-w-[80px]">Stock</TableHead>
+                        <TableHead className="min-w-[150px]">Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
                   <TableBody>
                     {productsLoading ? (
                       <TableRow>
@@ -833,27 +836,29 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
           {/* Orders Tab */}
           <TabsContent value="orders" className="space-y-4">
-            <h2 className="text-xl font-semibold">Gestión de Órdenes</h2>
+            <h2 className="text-lg sm:text-xl font-semibold">Gestión de Órdenes</h2>
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>ID Orden</TableHead>
-                      <TableHead>Cliente</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead>Pago</TableHead>
-                      <TableHead>Fecha</TableHead>
-                      <TableHead>Acciones</TableHead>
-                    </TableRow>
-                  </TableHeader>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="min-w-[200px]">ID Orden</TableHead>
+                        <TableHead className="min-w-[150px]">Cliente</TableHead>
+                        <TableHead className="min-w-[100px]">Total</TableHead>
+                        <TableHead className="min-w-[100px]">Estado</TableHead>
+                        <TableHead className="min-w-[100px]">Pago</TableHead>
+                        <TableHead className="min-w-[120px]">Fecha</TableHead>
+                        <TableHead className="min-w-[100px]">Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
                   <TableBody>
                     {ordersLoading ? (
                       <TableRow>
@@ -909,25 +914,27 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
           {/* Users Tab */}
           <TabsContent value="users" className="space-y-4">
-            <h2 className="text-xl font-semibold">Gestión de Usuarios</h2>
+            <h2 className="text-lg sm:text-xl font-semibold">Gestión de Usuarios</h2>
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Usuario</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Teléfono</TableHead>
-                      <TableHead>Admin</TableHead>
-                      <TableHead>Fecha Registro</TableHead>
-                    </TableRow>
-                  </TableHeader>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="min-w-[150px]">Usuario</TableHead>
+                        <TableHead className="min-w-[200px]">Email</TableHead>
+                        <TableHead className="min-w-[120px]">Teléfono</TableHead>
+                        <TableHead className="min-w-[100px]">Admin</TableHead>
+                        <TableHead className="min-w-[130px]">Fecha Registro</TableHead>
+                      </TableRow>
+                    </TableHeader>
                   <TableBody>
                     {usersLoading ? (
                       <TableRow>
@@ -954,26 +961,28 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
           {/* Trade-ins Tab */}
           <TabsContent value="trade-ins" className="space-y-4">
-            <h2 className="text-xl font-semibold">Gestión de Trade-ins</h2>
+            <h2 className="text-lg sm:text-xl font-semibold">Gestión de Trade-ins</h2>
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Cliente</TableHead>
-                      <TableHead>Dispositivo</TableHead>
-                      <TableHead>Condición</TableHead>
-                      <TableHead>Valor Estimado</TableHead>
-                      <TableHead>Estado</TableHead>
-                      <TableHead>Fecha</TableHead>
-                    </TableRow>
-                  </TableHeader>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="min-w-[150px]">Cliente</TableHead>
+                        <TableHead className="min-w-[150px]">Dispositivo</TableHead>
+                        <TableHead className="min-w-[100px]">Condición</TableHead>
+                        <TableHead className="min-w-[120px]">Valor Estimado</TableHead>
+                        <TableHead className="min-w-[100px]">Estado</TableHead>
+                        <TableHead className="min-w-[120px]">Fecha</TableHead>
+                      </TableRow>
+                    </TableHeader>
                   <TableBody>
                     {tradeInsLoading ? (
                       <TableRow>
@@ -1020,6 +1029,7 @@ export default function AdminDashboard() {
                     )}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -1027,7 +1037,7 @@ export default function AdminDashboard() {
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">Dashboard de Analytics</h2>
+              <h2 className="text-lg sm:text-xl font-semibold">Dashboard de Analytics</h2>
             </div>
 
             {dashboardStatsLoading ? (
@@ -1142,15 +1152,16 @@ export default function AdminDashboard() {
                   </CardHeader>
                   <CardContent>
                     {dashboardStats?.recentOrders && dashboardStats.recentOrders.length > 0 ? (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Cliente</TableHead>
-                            <TableHead>Total</TableHead>
-                            <TableHead>Estado</TableHead>
-                            <TableHead>Fecha</TableHead>
-                          </TableRow>
-                        </TableHeader>
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="min-w-[150px]">Cliente</TableHead>
+                              <TableHead className="min-w-[100px]">Total</TableHead>
+                              <TableHead className="min-w-[100px]">Estado</TableHead>
+                              <TableHead className="min-w-[120px]">Fecha</TableHead>
+                            </TableRow>
+                          </TableHeader>
                         <TableBody>
                           {dashboardStats.recentOrders.map((order: any) => (
                             <TableRow key={order.id}>
@@ -1167,7 +1178,8 @@ export default function AdminDashboard() {
                             </TableRow>
                           ))}
                         </TableBody>
-                      </Table>
+                        </Table>
+                      </div>
                     ) : (
                       <div className="text-center py-8 text-muted-foreground">
                         <ShoppingBag className="w-12 h-12 mx-auto mb-2 opacity-50" />
