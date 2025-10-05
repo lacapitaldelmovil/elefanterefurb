@@ -34,12 +34,6 @@ export default function CartDrawer() {
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/50 z-40"
-        onClick={() => setCartOpen(false)}
-      />
-      
       {/* Drawer */}
       <div 
         ref={swipeRef}
