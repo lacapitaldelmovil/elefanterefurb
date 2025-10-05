@@ -186,22 +186,22 @@ export default function Cart() {
   if (items.length === 0 && step === 'cart') {
     return (
       <div className="min-h-screen bg-background">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           <Link href="/catalog">
-            <Button variant="ghost" className="mb-8" data-testid="button-back">
+            <Button variant="ghost" className="mb-6 sm:mb-8" data-testid="button-back">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Continuar comprando
             </Button>
           </Link>
 
-          <div className="text-center py-16">
-            <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-6">
-              <CreditCard className="w-8 h-8 text-muted-foreground" />
+          <div className="text-center py-12 sm:py-16">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6">
+              <CreditCard className="w-6 h-6 sm:w-8 sm:h-8 text-muted-foreground" />
             </div>
-            <h1 className="text-2xl font-bold text-foreground mb-2" data-testid="text-empty-cart-title">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground mb-2" data-testid="text-empty-cart-title">
               Tu carrito está vacío
             </h1>
-            <p className="text-muted-foreground mb-8" data-testid="text-empty-cart-description">
+            <p className="text-sm sm:text-base text-muted-foreground mb-6 sm:mb-8" data-testid="text-empty-cart-description">
               Agrega algunos productos para comenzar tu compra
             </p>
             <Link href="/catalog">
@@ -218,10 +218,10 @@ export default function Cart() {
   if (step === 'success') {
     return (
       <div className="min-h-screen bg-background">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center py-16">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Check className="w-8 h-8 text-green-600" />
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <div className="text-center py-12 sm:py-16">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6">
+              <Check className="w-6 h-6 sm:w-8 sm:h-8 text-green-600" />
             </div>
             <h1 className="text-3xl font-bold text-foreground mb-4" data-testid="text-success-title">
               ¡Pedido confirmado!
