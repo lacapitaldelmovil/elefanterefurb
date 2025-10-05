@@ -2178,6 +2178,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Analytics routes - require admin privileges
+  app.get("/api/admin/analytics/dashboard", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
   app.get("/api/admin/analytics/revenue", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {

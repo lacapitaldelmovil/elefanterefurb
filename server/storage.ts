@@ -239,6 +239,22 @@ export interface IStorage {
   createEnterpriseQuote(quote: InsertEnterpriseQuote): Promise<EnterpriseQuote>;
   updateEnterpriseQuote(id: string, quote: Partial<EnterpriseQuote>): Promise<EnterpriseQuote | undefined>;
   generateQuoteNumber(): Promise<string>;
+  
+  // Analytics methods
+  getDashboardStats(): Promise<{
+    totalRevenue: number;
+    totalOrders: number;
+    totalProducts: number;
+    totalUsers: number;
+    revenueGrowth: number;
+    ordersGrowth: number;
+    avgOrderValue: number;
+    topSellingProducts: Array<{ productName: string; totalSold: number; revenue: number }>;
+    recentOrders: Order[];
+    salesByMonth: Array<{ month: string; revenue: number; orders: number }>;
+    productsByCategory: Array<{ category: string; count: number }>;
+    ordersByStatus: Array<{ status: string; count: number }>;
+  }>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -5157,6 +5173,162 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     
     const sequenceStr = sequence.toString().padStart(4, '0');
     return `${prefix}-${year}${month}${sequenceStr}`;
+  }
+
+  // Analytics methods
+  async getDashboardStats() {
+    const now = new Date();
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+    
+    // Get ALL orders (for counts and status breakdown)
+    const allOrders = await db.select().from(orders).orderBy(desc(orders.createdAt));
+    const totalOrders = allOrders.length;
+    
+    // Get PAID orders only (for revenue calculations)
+    const paidOrders = allOrders.filter(o => o.paymentStatus === 'paid');
+    const totalRevenue = paidOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    
+    // Current month stats (revenue from paid orders only)
+    const currentMonthPaidOrders = paidOrders.filter(o => new Date(o.createdAt!) >= currentMonthStart);
+    const currentMonthRevenue = currentMonthPaidOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    
+    // Current month order count (all statuses)
+    const currentMonthOrders = allOrders.filter(o => new Date(o.createdAt!) >= currentMonthStart);
+    const currentMonthOrderCount = currentMonthOrders.length;
+    
+    // Previous month stats (revenue from paid orders only)
+    const lastMonthPaidOrders = paidOrders.filter(o => {
+      const date = new Date(o.createdAt!);
+      return date >= lastMonthStart && date <= lastMonthEnd;
+    });
+    const lastMonthRevenue = lastMonthPaidOrders.reduce((sum, order) => sum + parseFloat(order.total), 0);
+    
+    // Previous month order count (all statuses)
+    const lastMonthOrders = allOrders.filter(o => {
+      const date = new Date(o.createdAt!);
+      return date >= lastMonthStart && date <= lastMonthEnd;
+    });
+    const lastMonthOrderCount = lastMonthOrders.length;
+    
+    // Growth calculations (month-over-month)
+    const revenueGrowth = lastMonthRevenue > 0 
+      ? ((currentMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100 
+      : currentMonthRevenue > 0 ? 100 : 0;
+    const ordersGrowth = lastMonthOrderCount > 0 
+      ? ((currentMonthOrderCount - lastMonthOrderCount) / lastMonthOrderCount) * 100 
+      : currentMonthOrderCount > 0 ? 100 : 0;
+    
+    // Average order value
+    const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+    
+    // Total products and users
+    const allProducts = await db.select().from(products);
+    const totalProducts = allProducts.length;
+    
+    const allUsers = await db.select().from(users);
+    const totalUsers = allUsers.length;
+    
+    // Top selling products (aggregate from PAID order items only for accurate revenue)
+    const productSales = new Map<string, { name: string; quantity: number; revenue: number }>();
+    
+    for (const order of paidOrders) {
+      const items = order.items as any;
+      if (Array.isArray(items)) {
+        for (const item of items) {
+          const productId = item.productId || item.id;
+          const productName = item.name || 'Unknown Product';
+          const quantity = item.quantity || 1;
+          const price = parseFloat(item.price || '0');
+          
+          if (productSales.has(productId)) {
+            const existing = productSales.get(productId)!;
+            existing.quantity += quantity;
+            existing.revenue += price * quantity;
+          } else {
+            productSales.set(productId, {
+              name: productName,
+              quantity: quantity,
+              revenue: price * quantity
+            });
+          }
+        }
+      }
+    }
+    
+    const topSellingProducts = Array.from(productSales.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5)
+      .map(p => ({
+        productName: p.name,
+        totalSold: p.quantity,
+        revenue: p.revenue
+      }));
+    
+    // Recent orders (all statuses, already sorted by desc)
+    const recentOrders = allOrders.slice(0, 10);
+    
+    // Sales by month (last 6 months) - revenue from paid orders only
+    const salesByMonth = [];
+    for (let i = 5; i >= 0; i--) {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthPaidOrders = paidOrders.filter(o => {
+        const orderDate = new Date(o.createdAt!);
+        return orderDate.getMonth() === monthDate.getMonth() && 
+               orderDate.getFullYear() === monthDate.getFullYear();
+      });
+      const monthAllOrders = allOrders.filter(o => {
+        const orderDate = new Date(o.createdAt!);
+        return orderDate.getMonth() === monthDate.getMonth() && 
+               orderDate.getFullYear() === monthDate.getFullYear();
+      });
+      
+      salesByMonth.push({
+        month: monthDate.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }),
+        revenue: monthPaidOrders.reduce((sum, order) => sum + parseFloat(order.total), 0),
+        orders: monthAllOrders.length
+      });
+    }
+    
+    // Products by category
+    const productsByCategory = allProducts.reduce((acc, p) => {
+      const category = p.category || 'Sin categoría';
+      const existing = acc.find(c => c.category === category);
+      if (existing) {
+        existing.count++;
+      } else {
+        acc.push({ category, count: 1 });
+      }
+      return acc;
+    }, [] as Array<{ category: string; count: number }>);
+    
+    // Orders by status
+    const ordersByStatus = allOrders.reduce((acc, o) => {
+      const status = o.status || 'pending';
+      const existing = acc.find(s => s.status === status);
+      if (existing) {
+        existing.count++;
+      } else {
+        acc.push({ status, count: 1 });
+      }
+      return acc;
+    }, [] as Array<{ status: string; count: number }>);
+    
+    return {
+      totalRevenue,
+      totalOrders,
+      totalProducts,
+      totalUsers,
+      revenueGrowth,
+      ordersGrowth,
+      avgOrderValue,
+      topSellingProducts,
+      recentOrders,
+      salesByMonth,
+      productsByCategory,
+      ordersByStatus
+    };
   }
 }
 
