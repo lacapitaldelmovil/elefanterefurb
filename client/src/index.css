@@ -5,26 +5,26 @@
 @tailwind utilities;
 
 :root {
-  --background: hsl(0, 0%, 99%);
-  --foreground: hsl(240, 10%, 8%);
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(0, 0%, 15%);
   --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(240, 10%, 12%);
+  --card-foreground: hsl(0, 0%, 15%);
   --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(240, 10%, 12%);
-  --primary: hsl(240, 8%, 12%);
-  --primary-foreground: hsl(0, 0%, 98%);
-  --secondary: hsl(35, 84%, 58%);
-  --secondary-foreground: hsl(240, 10%, 8%);
-  --muted: hsl(240, 5%, 96%);
-  --muted-foreground: hsl(240, 4%, 46%);
-  --accent: hsl(217, 91%, 60%);
-  --accent-foreground: hsl(0, 0%, 98%);
+  --popover-foreground: hsl(0, 0%, 15%);
+  --primary: hsl(0, 0%, 20%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(24, 95%, 53%);
+  --secondary-foreground: hsl(0, 0%, 100%);
+  --muted: hsl(0, 0%, 96%);
+  --muted-foreground: hsl(0, 0%, 45%);
+  --accent: hsl(210, 100%, 50%);
+  --accent-foreground: hsl(0, 0%, 100%);
   --destructive: hsl(0, 84%, 60%);
   --destructive-foreground: hsl(0, 0%, 98%);
-  --border: hsl(240, 6%, 90%);
-  --input: hsl(240, 6%, 90%);
-  --ring: hsl(240, 8%, 12%);
-  --radius: 0.75rem;
+  --border: hsl(0, 0%, 88%);
+  --input: hsl(0, 0%, 88%);
+  --ring: hsl(0, 0%, 20%);
+  --radius: 0.5rem;
   
   /* Enhanced color palette for premium feel */
   --success: hsl(142, 76%, 36%);
@@ -127,37 +127,32 @@
 
 @layer utilities {
   .gradient-hero {
-    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    background: var(--background);
   }
 
   /* Enhanced visual utilities */
   .card-elevated {
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   }
 
   .card-elevated:hover {
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    transform: translateY(-1px);
   }
 
   .button-primary {
-    background: linear-gradient(135deg, var(--primary) 0%, hsl(240, 8%, 8%) 100%);
-    box-shadow: 0 4px 14px 0 rgb(0 0 0 / 0.15);
+    background: var(--primary);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     transition: all 0.2s ease;
   }
 
   .button-primary:hover {
-    box-shadow: 0 6px 20px 0 rgb(0 0 0 / 0.25);
-    transform: translateY(-1px);
+    box-shadow: 0 4px 6px 0 rgb(0 0 0 / 0.1);
+    transform: translateY(0);
   }
 
   .text-gradient {
-    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    /* Fallback for better accessibility - ensures readable text if gradient fails */
-    color: var(--primary);
+    color: var(--secondary);
   }
 
   .condition-a {
