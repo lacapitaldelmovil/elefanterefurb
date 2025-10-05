@@ -31,12 +31,21 @@ All major features and mobile optimizations have been successfully implemented a
 ### ✅ Recent Updates (October 2025)
 - **Renting/Subscription System**: Complete renting system with 4 subscription plans (monthly, quarterly, yearly, device rental)
 - **Enterprise Solutions**: B2B page with contact form for business inquiries and bulk orders
-- **New Database Tables**: Added renting_plans, subscriptions, and enterprise_requests tables
+- **Enterprise Quotation System**: Complete B2B quotation management with auto-generated quote numbers (EQ-YYMM####)
+- **Analytics Dashboard**: Comprehensive dashboard with accurate metrics segregating paid vs all orders:
+  - Total revenue, orders, products, and users
+  - Month-over-month growth calculations (revenue and orders)
+  - Top-selling products aggregated from real order items
+  - Sales by month (last 6 months) with revenue and order counts
+  - Products by category and orders by status breakdowns
+- **New Database Tables**: Added renting_plans, subscriptions, enterprise_requests, and enterprise_quotes tables
 - **Navigation Updates**: Header now includes "Renting" and "Empresas" links for easy access
-- **Admin Panel Extensions**: Added three new management sections:
+- **Admin Panel Extensions**: Added multiple management sections:
   - Enterprise Requests: View and manage B2B inquiries with status tracking
+  - Enterprise Quotes: Full CRUD operations for quotation management
   - Subscriptions: Monitor active renting subscriptions (placeholder for future implementation)
   - Renting Plans: Activate/deactivate plans and view all plan details
+  - Analytics: Comprehensive dashboard with accurate business metrics
 
 ### 🎯 Next Phase: Visual Design & Product Expansion
 Ready to proceed with visual design improvements and addition of all iPhone models with real specifications.
