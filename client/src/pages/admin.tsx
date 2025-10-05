@@ -388,7 +388,9 @@ export default function AdminDashboard() {
       condition: product.condition || "",
       price: product.price || "",
       originalPrice: product.originalPrice || "",
-      batteryHealth: product.batteryHealth || 0,
+      batteryHealth: product.batteryHealth ?? 0,
+      stockQuantity: product.stockQuantity ?? 0,
+      lowStockThreshold: product.lowStockThreshold ?? 5,
       images: imageUrls,
       description: product.description || "",
       specs: JSON.stringify(product.specs || {}),
@@ -694,6 +696,50 @@ export default function AdminDashboard() {
                               <FormLabel>Salud Batería (%)</FormLabel>
                               <FormControl>
                                 <Input type="number" placeholder="95" {...field} onChange={(e) => field.onChange(parseInt(e.target.value))} data-testid="input-product-battery" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="stockQuantity"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Cantidad en Stock</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  placeholder="10" 
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} 
+                                  data-testid="input-product-stock" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="lowStockThreshold"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Umbral de Stock Bajo</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  placeholder="5" 
+                                  {...field} 
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? null : parseInt(e.target.value);
+                                    field.onChange(val ?? 5);
+                                  }} 
+                                  data-testid="input-product-low-stock" 
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -1040,6 +1086,50 @@ export default function AdminDashboard() {
                       />
                     </div>
 
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="stockQuantity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Cantidad en Stock</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                placeholder="10" 
+                                {...field} 
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} 
+                                data-testid="input-edit-product-stock" 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="lowStockThreshold"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Umbral de Stock Bajo</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                placeholder="5" 
+                                {...field} 
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : parseInt(e.target.value);
+                                  field.onChange(val ?? 5);
+                                }} 
+                                data-testid="input-edit-product-low-stock" 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
                     <FormField
                       control={form.control}
                       name="category"
@@ -1213,6 +1303,7 @@ export default function AdminDashboard() {
                       <TableRow>
                         <TableHead className="min-w-[150px]">Producto</TableHead>
                         <TableHead className="min-w-[120px]">Modelo</TableHead>
+                        <TableHead className="min-w-[100px]">Variantes</TableHead>
                         <TableHead className="min-w-[100px]">Precio</TableHead>
                         <TableHead className="min-w-[100px]">Condición</TableHead>
                         <TableHead className="min-w-[80px]">Stock</TableHead>
@@ -1222,63 +1313,73 @@ export default function AdminDashboard() {
                   <TableBody>
                     {productsLoading ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center">Cargando productos...</TableCell>
+                        <TableCell colSpan={7} className="text-center">Cargando productos...</TableCell>
                       </TableRow>
                     ) : (
-                      (products as any[]).map((product: any) => (
-                        <TableRow key={product.id} data-testid={`product-row-${product.id}`}>
-                          <TableCell>
-                            <div className="flex items-center space-x-3">
-                              <img 
-                                src={product.images[0]} 
-                                alt={product.name}
-                                className="w-10 h-10 rounded object-cover"
-                              />
-                              <div>
-                                <div className="font-medium">{product.name}</div>
-                                <div className="text-sm text-muted-foreground">{product.storage} • {product.color}</div>
+                      (products as any[]).map((product: any) => {
+                        // Count variants with same model
+                        const variantCount = (products as any[]).filter((p: any) => p.model === product.model).length;
+                        
+                        return (
+                          <TableRow key={product.id} data-testid={`product-row-${product.id}`}>
+                            <TableCell>
+                              <div className="flex items-center space-x-3">
+                                <img 
+                                  src={product.images[0]} 
+                                  alt={product.name}
+                                  className="w-10 h-10 rounded object-cover"
+                                />
+                                <div>
+                                  <div className="font-medium">{product.name}</div>
+                                  <div className="text-sm text-muted-foreground">{product.storage} • {product.color}</div>
+                                </div>
                               </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>{product.model}</TableCell>
-                          <TableCell>€{product.price}</TableCell>
-                          <TableCell>
-                            <Badge variant={product.condition === 'A' ? 'default' : product.condition === 'B' ? 'secondary' : 'outline'}>
-                              {product.condition}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={product.inStock ? 'default' : 'destructive'}>
-                              {product.inStock ? 'En Stock' : 'Agotado'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex space-x-2">
-                              <Button 
-                                size="sm" 
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedProduct(product);
-                                  prefillFormForEdit(product);
-                                  setIsEditDialogOpen(true);
-                                }}
-                                data-testid={`button-edit-product-${product.id}`}
-                              >
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant="destructive"
-                                onClick={() => onDeleteProduct(product.id)}
-                                disabled={deleteProductMutation.isPending}
-                                data-testid={`button-delete-product-${product.id}`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
+                            </TableCell>
+                            <TableCell>{product.model}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{variantCount} variante(s)</Badge>
+                            </TableCell>
+                            <TableCell>€{product.price}</TableCell>
+                            <TableCell>
+                              <Badge variant={product.condition === 'A' ? 'default' : product.condition === 'B' ? 'secondary' : 'outline'}>
+                                {product.condition}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <Badge variant={product.stockQuantity > 0 ? 'default' : 'destructive'}>
+                                  {product.stockQuantity} uds
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex space-x-2">
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedProduct(product);
+                                    prefillFormForEdit(product);
+                                    setIsEditDialogOpen(true);
+                                  }}
+                                  data-testid={`button-edit-product-${product.id}`}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  variant="destructive"
+                                  onClick={() => onDeleteProduct(product.id)}
+                                  disabled={deleteProductMutation.isPending}
+                                  data-testid={`button-delete-product-${product.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>
