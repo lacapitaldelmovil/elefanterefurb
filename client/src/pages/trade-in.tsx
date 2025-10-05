@@ -28,30 +28,30 @@ export default function TradeIn() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Back button */}
         <Link href="/">
-          <Button variant="ghost" className="mb-8" data-testid="button-back">
+          <Button variant="ghost" className="mb-6 sm:mb-8" data-testid="button-back">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Volver al inicio
           </Button>
         </Link>
 
-        <div className="grid lg:grid-cols-2 gap-12 items-start">
+        <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 items-start">
           {/* Left side - Information */}
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             <div>
-              <h1 className="text-3xl font-bold text-foreground mb-4" data-testid="text-trade-in-title">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-3 sm:mb-4" data-testid="text-trade-in-title">
                 Intercambia tu iPhone
               </h1>
-              <p className="text-lg text-muted-foreground">
+              <p className="text-base sm:text-lg text-muted-foreground">
                 Obtén dinero instantáneo por tu iPhone actual. Nuestro proceso de evaluación es rápido, justo y transparente.
               </p>
             </div>
 
             {/* Steps */}
-            <div className="space-y-6">
-              <h2 className="text-xl font-semibold text-foreground">¿Cómo funciona?</h2>
+            <div className="space-y-4 sm:space-y-6">
+              <h2 className="text-lg sm:text-xl font-semibold text-foreground">¿Cómo funciona?</h2>
               <div className="space-y-4">
                 {steps.map((step) => (
                   <div key={step.number} className="flex items-start space-x-4" data-testid={`step-${step.number}`}>
