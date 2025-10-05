@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Smartphone, Shield, Recycle, Users } from "lucide-react";
+import logoElefante from "@assets/logo final elefante_1759643391495.png";
 
 // Form schemas
 const loginSchema = z.object({
@@ -101,8 +102,13 @@ export default function AuthPage() {
           {/* Left side - Authentication Form */}
           <div className="w-full max-w-md mx-auto lg:mx-0">
             <div className="text-center mb-8">
+              <div className="flex items-center justify-center mb-4">
+                <div className="w-20 h-20 rounded-full bg-white dark:bg-gray-800 shadow-lg flex items-center justify-center p-3">
+                  <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-contain" />
+                </div>
+              </div>
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                🐘 ElefanteRefurb
+                ElefanteRefurb
               </h1>
               <p className="text-gray-600 dark:text-gray-400">
                 {isLogin ? "Bienvenido de vuelta" : "Únete a nosotros"}
