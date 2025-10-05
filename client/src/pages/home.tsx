@@ -21,10 +21,10 @@ export default function Home() {
   });
 
   const popularModels = [
-    { id: "iphone-14", name: "iPhone 14", price: "Desde €549", image: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=300&h=300" },
-    { id: "iphone-13", name: "iPhone 13", price: "Desde €449", image: "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=300&h=300" },
+    { id: "iphone-14", name: "iPhone 14", price: "Desde €549", image: "https://images.unsplash.com/photo-1663499482523-1c0d6245a8f9?auto=format&fit=crop&w=300&h=300" },
+    { id: "iphone-13", name: "iPhone 13", price: "Desde €449", image: "https://images.unsplash.com/photo-1632633728024-e1fd4bef561a?auto=format&fit=crop&w=300&h=300" },
     { id: "iphone-12", name: "iPhone 12", price: "Desde €349", image: "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=300&h=300" },
-    { id: "iphone-se", name: "iPhone SE", price: "Desde €249", image: "https://images.unsplash.com/photo-1556656793-08538906a9f8?auto=format&fit=crop&w=300&h=300" },
+    { id: "iphone-se", name: "iPhone SE", price: "Desde €249", image: "https://images.unsplash.com/photo-1592286927505-b0c100fef2ee?auto=format&fit=crop&w=300&h=300" },
   ];
 
   const categories = [
