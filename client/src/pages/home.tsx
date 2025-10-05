@@ -58,18 +58,18 @@ export default function Home() {
     <div>
       {/* Hero Section */}
       <section className="gradient-hero border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="space-y-6">
-              <div className="space-y-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
+          <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 items-center">
+            <div className="space-y-4 sm:space-y-6">
+              <div className="space-y-2 sm:space-y-3">
                 <span className="inline-block text-xs font-semibold tracking-wide uppercase text-muted-foreground">
                   iPhone Reacondicionados
                 </span>
-                <h1 className="text-3xl lg:text-5xl font-bold leading-tight text-foreground" data-testid="text-hero-title">
+                <h1 className="text-2xl sm:text-3xl lg:text-5xl font-bold leading-tight text-foreground" data-testid="text-hero-title">
                   iPhones <span className="text-gradient">Reacondicionados</span> con 12 Meses de Garantía
                 </h1>
               </div>
-              <p className="text-lg text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
+              <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
                 iPhones reacondicionados con baterías de larga duración y garantía de 12 meses. Envío gratis en 24h.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 pt-2">
@@ -126,33 +126,33 @@ export default function Home() {
       </section>
 
       {/* Popular Models */}
-      <section className="py-20 bg-muted/30">
+      <section className="py-12 sm:py-16 lg:py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-4">Modelos Populares</h2>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+          <div className="text-center mb-8 sm:mb-12 lg:mb-16">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground mb-3 sm:mb-4">Modelos Populares</h2>
+            <p className="text-base sm:text-lg lg:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
               Encuentra el iPhone perfecto para ti con nuestros modelos más demandados
             </p>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
             {popularModels.map((model) => (
               <Link key={model.id} href={`/catalog?model=${model.id}`}>
                 <Card className="card-elevated text-center cursor-pointer group border-0 overflow-hidden" data-testid={`card-model-${model.id}`}>
-                  <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/50 p-8">
+                  <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/50 p-4 sm:p-6 lg:p-8">
                     <img
                       src={model.image}
                       alt={model.name}
-                      className="w-24 h-24 mx-auto mb-6 object-contain transition-transform duration-300 group-hover:scale-110 filter drop-shadow-xl"
+                      className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 mx-auto mb-3 sm:mb-4 lg:mb-6 object-contain transition-transform duration-300 group-hover:scale-110 filter drop-shadow-xl"
                       data-testid={`img-model-${model.id}`}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                   </div>
-                  <CardContent className="p-6 bg-card">
-                    <h3 className="font-bold text-lg text-foreground mb-2 group-hover:text-accent transition-colors duration-200" data-testid={`text-model-name-${model.id}`}>
+                  <CardContent className="p-3 sm:p-4 lg:p-6 bg-card">
+                    <h3 className="font-bold text-sm sm:text-base lg:text-lg text-foreground mb-1 sm:mb-2 group-hover:text-accent transition-colors duration-200" data-testid={`text-model-name-${model.id}`}>
                       {model.name}
                     </h3>
-                    <p className="text-base text-accent font-semibold" data-testid={`text-model-price-${model.id}`}>
+                    <p className="text-sm sm:text-base text-accent font-semibold" data-testid={`text-model-price-${model.id}`}>
                       {model.price}
                     </p>
                   </CardContent>
@@ -164,16 +164,16 @@ export default function Home() {
       </section>
 
       {/* Categories */}
-      <section className="py-20 bg-background">
+      <section className="py-12 sm:py-16 lg:py-20 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-6">Descubre nuestras categorías</h2>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+          <div className="text-center mb-8 sm:mb-12 lg:mb-16">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground mb-3 sm:mb-4 lg:mb-6">Descubre nuestras categorías</h2>
+            <p className="text-base sm:text-lg lg:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
               Encuentre el iPhone perfecto según sus necesidades específicas y presupuesto
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
             {categories.map((category) => (
               <Link key={category.id} href={`/catalog?category=${category.id}`}>
                 <Card className="card-elevated overflow-hidden cursor-pointer group border-0" data-testid={`card-category-${category.id}`}>
@@ -207,15 +207,15 @@ export default function Home() {
       </section>
 
       {/* Featured Products */}
-      <section className="py-20 bg-muted/30">
+      <section className="py-12 sm:py-16 lg:py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-16">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-8 sm:mb-12 lg:mb-16">
             <div>
-              <h2 className="text-4xl lg:text-5xl font-bold text-foreground mb-4">Productos destacados</h2>
-              <p className="text-xl text-muted-foreground leading-relaxed">Los mejores iPhones reacondicionados del momento con garantía y calidad certificada</p>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground mb-2 sm:mb-3 lg:mb-4">Productos destacados</h2>
+              <p className="text-base sm:text-lg lg:text-xl text-muted-foreground leading-relaxed">Los mejores iPhones reacondicionados del momento con garantía y calidad certificada</p>
             </div>
             <Link href="/catalog">
-              <Button size="lg" className="mt-8 lg:mt-0 shadow-lg" data-testid="button-view-all">
+              <Button size="lg" className="mt-6 sm:mt-8 lg:mt-0 shadow-lg w-full sm:w-auto" data-testid="button-view-all">
                 Ver todo el catálogo
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
@@ -246,11 +246,11 @@ export default function Home() {
       </section>
 
       {/* Reviews Section */}
-      <section id="reviews" className="py-16 bg-background">
+      <section id="reviews" className="py-12 sm:py-16 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-foreground mb-4">Lo que dicen nuestros clientes</h2>
-            <p className="text-lg text-muted-foreground mb-6">Más de 10,000 clientes satisfechos confían en ElefanteRefurb</p>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3 sm:mb-4">Lo que dicen nuestros clientes</h2>
+            <p className="text-base sm:text-lg text-muted-foreground mb-4 sm:mb-6">Más de 10,000 clientes satisfechos confían en ElefanteRefurb</p>
             
             <div className="flex items-center justify-center space-x-4 mb-8">
               <div className="flex items-center space-x-1">
@@ -293,12 +293,12 @@ export default function Home() {
       </section>
 
       {/* CTA Section */}
-      <section className="py-16 bg-muted">
+      <section className="py-12 sm:py-16 bg-muted">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold text-foreground mb-4" data-testid="text-cta-title">
+          <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3 sm:mb-4" data-testid="text-cta-title">
             ¿Listo para tu próximo iPhone?
           </h2>
-          <p className="text-lg text-muted-foreground mb-8" data-testid="text-cta-description">
+          <p className="text-base sm:text-lg text-muted-foreground mb-6 sm:mb-8" data-testid="text-cta-description">
             Únete a miles de clientes satisfechos que ya han encontrado su iPhone perfecto con ElefanteRefurb
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
