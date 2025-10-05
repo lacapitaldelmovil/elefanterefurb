@@ -34,7 +34,7 @@ export default function Header() {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-3 group" data-testid="link-home">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all duration-200 group-hover:scale-105">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all duration-200 group-hover:scale-105">
               <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-contain" />
             </div>
             <span className="text-2xl font-bold text-foreground tracking-tight">ElefanteRefurb</span>
