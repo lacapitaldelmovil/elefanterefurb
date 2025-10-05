@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,26 +13,6 @@ interface StripePaymentFormProps {
   orderTotal: number;
 }
 
-const cardElementOptions = {
-  style: {
-    base: {
-      fontSize: '16px',
-      color: 'hsl(var(--foreground))',
-      backgroundColor: 'hsl(var(--background))',
-      '::placeholder': {
-        color: 'hsl(var(--muted-foreground))',
-      },
-      fontFamily: 'Inter, system-ui, sans-serif',
-      fontSmoothing: 'antialiased',
-    },
-    invalid: {
-      color: 'hsl(var(--destructive))',
-      iconColor: 'hsl(var(--destructive))',
-    },
-  },
-  hidePostalCode: false,
-};
-
 export function StripePaymentForm({
   clientSecret,
   onPaymentSuccess,
@@ -43,7 +23,7 @@ export function StripePaymentForm({
   const stripe = useStripe();
   const elements = useElements();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [cardError, setCardError] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string>("");
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -53,60 +33,47 @@ export function StripePaymentForm({
       return;
     }
 
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) {
-      onPaymentError("Formulario de tarjeta no encontrado. Por favor, recarga la página.");
-      return;
-    }
-
     setIsSubmitting(true);
-    setCardError("");
+    setErrorMessage("");
 
     try {
       // Confirm the payment with Stripe
-      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: {
-          card: cardElement,
-        }
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${window.location.origin}/order-confirmation`,
+        },
+        redirect: 'if_required',
       });
 
       if (error) {
         console.error("Payment confirmation error:", error);
-        
-        // Handle specific error types
-        if (error.type === 'card_error' || error.type === 'validation_error') {
-          setCardError(error.message || "Error en los datos de la tarjeta");
-        } else {
-          onPaymentError(error.message || "Error procesando el pago");
-        }
+        setErrorMessage(error.message || "Error al procesar el pago");
+        onPaymentError(error.message || "Error al procesar el pago");
+        setIsSubmitting(false);
       } else if (paymentIntent && paymentIntent.status === 'succeeded') {
-        console.log("Payment succeeded:", paymentIntent.id);
         onPaymentSuccess(paymentIntent.id);
       } else {
+        setErrorMessage("El pago no se completó correctamente");
         onPaymentError("El pago no se completó correctamente");
+        setIsSubmitting(false);
       }
-    } catch (error) {
-      console.error("Unexpected payment error:", error);
-      onPaymentError("Error inesperado procesando el pago");
-    } finally {
+    } catch (err) {
+      console.error("Payment error:", err);
+      const message = err instanceof Error ? err.message : "Error inesperado al procesar el pago";
+      setErrorMessage(message);
+      onPaymentError(message);
       setIsSubmitting(false);
     }
   };
 
-  const handleCardChange = (event: any) => {
-    setCardError(event.error ? event.error.message : "");
-  };
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CreditCard className="w-5 h-5" />
-          Información de pago
+    <Card className="w-full max-w-2xl mx-auto" data-testid="stripe-payment-card">
+      <CardHeader className="space-y-1">
+        <CardTitle className="text-2xl font-bold flex items-center gap-2">
+          <CreditCard className="w-6 h-6" />
+          Pago Seguro
         </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Security badges */}
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-1">
             <Shield className="w-4 h-4" />
@@ -117,28 +84,39 @@ export function StripePaymentForm({
             <span>Encriptado 256-bit</span>
           </div>
         </div>
-
+      </CardHeader>
+      <CardContent>
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Card Element */}
+          {/* Payment Element - Shows all available payment methods */}
           <div className="space-y-2">
-            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-              Información de la tarjeta
-            </label>
-            <div 
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid="stripe-card-element"
-            >
-              <CardElement
-                options={cardElementOptions}
-                onChange={handleCardChange}
-              />
-            </div>
-            {cardError && (
-              <Alert variant="destructive">
-                <AlertDescription>{cardError}</AlertDescription>
-              </Alert>
-            )}
+            <PaymentElement 
+              options={{
+                layout: {
+                  type: 'tabs',
+                  defaultCollapsed: false,
+                  radios: false,
+                  spacedAccordionItems: true
+                },
+                fields: {
+                  billingDetails: {
+                    address: {
+                      country: 'never',
+                    }
+                  }
+                },
+                wallets: {
+                  applePay: 'auto',
+                  googlePay: 'auto',
+                },
+              }}
+            />
           </div>
+
+          {errorMessage && (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          )}
 
           {/* Payment summary */}
           <div className="bg-muted/50 rounded-lg p-4 space-y-2">
@@ -147,7 +125,7 @@ export function StripePaymentForm({
               <span className="text-lg font-bold" data-testid="payment-total">€{orderTotal.toFixed(2)}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Tu tarjeta será cobrada inmediatamente
+              Tu pago será procesado de forma segura
             </p>
           </div>
 
@@ -168,11 +146,16 @@ export function StripePaymentForm({
             )}
           </Button>
 
-          {/* Payment security notice */}
-          <p className="text-xs text-muted-foreground text-center">
-            Tus datos de pago están protegidos con encriptación de nivel bancario.
-            Powered by Stripe.
-          </p>
+          {/* Payment methods notice */}
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground text-center">
+              Acepta tarjetas de crédito/débito, Apple Pay, Google Pay, Klarna y más
+            </p>
+            <p className="text-xs text-muted-foreground text-center">
+              Tus datos de pago están protegidos con encriptación de nivel bancario.
+              Powered by Stripe.
+            </p>
+          </div>
         </form>
       </CardContent>
     </Card>
