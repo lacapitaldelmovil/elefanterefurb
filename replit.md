@@ -33,6 +33,10 @@ All major features and mobile optimizations have been successfully implemented a
 - **Enterprise Solutions**: B2B page with contact form for business inquiries and bulk orders
 - **New Database Tables**: Added renting_plans, subscriptions, and enterprise_requests tables
 - **Navigation Updates**: Header now includes "Renting" and "Empresas" links for easy access
+- **Admin Panel Extensions**: Added three new management sections:
+  - Enterprise Requests: View and manage B2B inquiries with status tracking
+  - Subscriptions: Monitor active renting subscriptions (placeholder for future implementation)
+  - Renting Plans: Activate/deactivate plans and view all plan details
 
 ### 🎯 Next Phase: Visual Design & Product Expansion
 Ready to proceed with visual design improvements and addition of all iPhone models with real specifications.
