@@ -2533,6 +2533,174 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Renting Plans routes
+  app.get("/api/renting/plans", async (req, res) => {
+    try {
+      const isActive = req.query.isActive === 'true' ? true : req.query.isActive === 'false' ? false : undefined;
+      const plans = await storage.getRentingPlans({ isActive });
+      res.json(plans);
+    } catch (error: any) {
+      console.error("Error fetching renting plans:", error);
+      return handleDatabaseError(res, error, "consulta de planes de renting");
+    }
+  });
+
+  app.get("/api/renting/plans/:id", async (req, res) => {
+    try {
+      const plan = await storage.getRentingPlan(req.params.id);
+      if (!plan) {
+        return sendError(res, 404, "Plan no encontrado", "El plan de renting solicitado no existe.");
+      }
+      res.json(plan);
+    } catch (error: any) {
+      console.error("Error fetching renting plan:", error);
+      return handleDatabaseError(res, error, "consulta de plan de renting");
+    }
+  });
+
+  // Subscriptions routes
+  app.get("/api/subscriptions", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const subscriptions = await storage.getSubscriptionsByUser(req.user!.id);
+      res.json(subscriptions);
+    } catch (error: any) {
+      console.error("Error fetching subscriptions:", error);
+      return handleDatabaseError(res, error, "consulta de suscripciones");
+    }
+  });
+
+  app.post("/api/subscriptions", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const subscriptionData = {
+        ...req.body,
+        userId: req.user!.id,
+      };
+
+      const subscription = await storage.createSubscription(subscriptionData);
+      res.json(subscription);
+    } catch (error: any) {
+      console.error("Error creating subscription:", error);
+      return handleDatabaseError(res, error, "creación de suscripción");
+    }
+  });
+
+  app.patch("/api/subscriptions/:id/cancel", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const subscription = await storage.getSubscription(req.params.id);
+      if (!subscription) {
+        return sendError(res, 404, "Suscripción no encontrada", "La suscripción solicitada no existe.");
+      }
+
+      // Ensure user owns this subscription
+      if (subscription.userId !== req.user!.id) {
+        return sendError(res, 403, "Acceso denegado", "No tienes permisos para cancelar esta suscripción.");
+      }
+
+      const { cancelAtPeriodEnd } = req.body;
+      const updated = await storage.cancelSubscription(req.params.id, cancelAtPeriodEnd);
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error canceling subscription:", error);
+      return handleDatabaseError(res, error, "cancelación de suscripción");
+    }
+  });
+
+  // Enterprise Requests routes
+  app.post("/api/enterprise/requests", async (req, res) => {
+    try {
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const requestData = {
+        companyName: req.body.companyName,
+        contactName: req.body.contactName,
+        email: req.body.email,
+        phone: req.body.phone,
+        employeeCount: req.body.employeeCount,
+        interestedDevices: req.body.interestedDevices,
+        estimatedQuantity: req.body.estimatedQuantity,
+        message: req.body.message,
+      };
+
+      const enterpriseRequest = await storage.createEnterpriseRequest(requestData);
+      
+      // TODO: Send notification to admins about new enterprise request
+      
+      res.json(enterpriseRequest);
+    } catch (error: any) {
+      console.error("Error creating enterprise request:", error);
+      return handleDatabaseError(res, error, "creación de solicitud empresarial");
+    }
+  });
+
+  app.get("/api/admin/enterprise/requests", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const status = req.query.status as string | undefined;
+      const requests = await storage.getAllEnterpriseRequests({ status });
+      res.json(requests);
+    } catch (error: any) {
+      console.error("Error fetching enterprise requests:", error);
+      return handleDatabaseError(res, error, "consulta de solicitudes empresariales");
+    }
+  });
+
+  app.patch("/api/admin/enterprise/requests/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const updated = await storage.updateEnterpriseRequest(req.params.id, req.body);
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating enterprise request:", error);
+      return handleDatabaseError(res, error, "actualización de solicitud empresarial");
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

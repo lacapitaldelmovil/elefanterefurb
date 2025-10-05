@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -212,6 +212,25 @@ export interface IStorage {
   // Bulk notification methods
   createBulkNotifications(notifications: InsertNotification[]): Promise<Notification[]>;
   getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]>;
+
+  // Renting Plans
+  getRentingPlans(filters?: { isActive?: boolean }): Promise<RentingPlan[]>;
+  getRentingPlan(id: string): Promise<RentingPlan | undefined>;
+  createRentingPlan(plan: InsertRentingPlan): Promise<RentingPlan>;
+  updateRentingPlan(id: string, plan: Partial<RentingPlan>): Promise<RentingPlan | undefined>;
+
+  // Subscriptions
+  getSubscription(id: string): Promise<Subscription | undefined>;
+  getSubscriptionsByUser(userId: string): Promise<Subscription[]>;
+  createSubscription(subscription: InsertSubscription): Promise<Subscription>;
+  updateSubscription(id: string, subscription: Partial<Subscription>): Promise<Subscription | undefined>;
+  cancelSubscription(id: string, cancelAtPeriodEnd: boolean): Promise<Subscription | undefined>;
+
+  // Enterprise Requests
+  getEnterpriseRequest(id: string): Promise<EnterpriseRequest | undefined>;
+  getAllEnterpriseRequests(filters?: { status?: string }): Promise<EnterpriseRequest[]>;
+  createEnterpriseRequest(request: InsertEnterpriseRequest): Promise<EnterpriseRequest>;
+  updateEnterpriseRequest(id: string, request: Partial<EnterpriseRequest>): Promise<EnterpriseRequest | undefined>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -4969,6 +4988,101 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     
     const result = await query;
     return result as User[];
+  }
+
+  // Renting Plans methods
+  async getRentingPlans(filters?: { isActive?: boolean }): Promise<RentingPlan[]> {
+    let query = db.select().from(rentingPlans);
+    
+    if (filters?.isActive !== undefined) {
+      query = query.where(eq(rentingPlans.isActive, filters.isActive));
+    }
+    
+    const plans = await query.orderBy(asc(rentingPlans.displayOrder));
+    return plans;
+  }
+
+  async getRentingPlan(id: string): Promise<RentingPlan | undefined> {
+    const plan = await db.select().from(rentingPlans).where(eq(rentingPlans.id, id));
+    return plan[0];
+  }
+
+  async createRentingPlan(plan: InsertRentingPlan): Promise<RentingPlan> {
+    const newPlan = await db.insert(rentingPlans).values(plan).returning();
+    return newPlan[0];
+  }
+
+  async updateRentingPlan(id: string, plan: Partial<RentingPlan>): Promise<RentingPlan | undefined> {
+    const updated = await db.update(rentingPlans).set(plan).where(eq(rentingPlans.id, id)).returning();
+    return updated[0];
+  }
+
+  // Subscriptions methods
+  async getSubscription(id: string): Promise<Subscription | undefined> {
+    const subscription = await db.select().from(subscriptions).where(eq(subscriptions.id, id));
+    return subscription[0];
+  }
+
+  async getSubscriptionsByUser(userId: string): Promise<Subscription[]> {
+    const userSubscriptions = await db.select().from(subscriptions)
+      .where(eq(subscriptions.userId, userId))
+      .orderBy(desc(subscriptions.createdAt));
+    return userSubscriptions;
+  }
+
+  async createSubscription(subscription: InsertSubscription): Promise<Subscription> {
+    const newSubscription = await db.insert(subscriptions).values(subscription).returning();
+    return newSubscription[0];
+  }
+
+  async updateSubscription(id: string, subscription: Partial<Subscription>): Promise<Subscription | undefined> {
+    const updated = await db.update(subscriptions)
+      .set({ ...subscription, updatedAt: new Date() })
+      .where(eq(subscriptions.id, id))
+      .returning();
+    return updated[0];
+  }
+
+  async cancelSubscription(id: string, cancelAtPeriodEnd: boolean): Promise<Subscription | undefined> {
+    const updated = await db.update(subscriptions)
+      .set({ 
+        cancelAtPeriodEnd, 
+        status: cancelAtPeriodEnd ? 'active' : 'cancelled',
+        updatedAt: new Date() 
+      })
+      .where(eq(subscriptions.id, id))
+      .returning();
+    return updated[0];
+  }
+
+  // Enterprise Requests methods
+  async getEnterpriseRequest(id: string): Promise<EnterpriseRequest | undefined> {
+    const request = await db.select().from(enterpriseRequests).where(eq(enterpriseRequests.id, id));
+    return request[0];
+  }
+
+  async getAllEnterpriseRequests(filters?: { status?: string }): Promise<EnterpriseRequest[]> {
+    let query = db.select().from(enterpriseRequests);
+    
+    if (filters?.status) {
+      query = query.where(eq(enterpriseRequests.status, filters.status));
+    }
+    
+    const requests = await query.orderBy(desc(enterpriseRequests.createdAt));
+    return requests;
+  }
+
+  async createEnterpriseRequest(request: InsertEnterpriseRequest): Promise<EnterpriseRequest> {
+    const newRequest = await db.insert(enterpriseRequests).values(request).returning();
+    return newRequest[0];
+  }
+
+  async updateEnterpriseRequest(id: string, request: Partial<EnterpriseRequest>): Promise<EnterpriseRequest | undefined> {
+    const updated = await db.update(enterpriseRequests)
+      .set({ ...request, updatedAt: new Date() })
+      .where(eq(enterpriseRequests.id, id))
+      .returning();
+    return updated[0];
   }
 }
 

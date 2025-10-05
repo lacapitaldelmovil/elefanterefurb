@@ -18,6 +18,8 @@ import OrderDetailPage from "@/pages/order-detail";
 import OrderTrackingPage from "@/pages/order-tracking";
 import AdminDashboard from "@/pages/admin";
 import NotificationPreferencesPage from "@/pages/notification-preferences";
+import Renting from "@/pages/renting";
+import Enterprise from "@/pages/enterprise";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import BottomNav from "@/components/layout/bottom-nav";
@@ -61,6 +63,8 @@ function AppWithAuth() {
           <Route path="/wishlist" component={Wishlist} />
           <Route path="/comparison" component={ComparisonPage} />
           <Route path="/track" component={OrderTrackingPage} />
+          <Route path="/renting" component={Renting} />
+          <Route path="/enterprise" component={Enterprise} />
           <ProtectedRoute path="/dashboard" component={Dashboard} />
           <ProtectedRoute path="/orders" component={OrdersPage} />
           <ProtectedRoute path="/orders/:id" component={OrderDetailPage} />
