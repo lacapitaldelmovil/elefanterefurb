@@ -12,6 +12,8 @@ export const users = pgTable("users", {
   lastName: text("last_name").notNull(),
   phone: text("phone"),
   isAdmin: boolean("is_admin").default(false),
+  role: text("role").default("customer").notNull(), // customer, vendor, admin
+  isVendorVerified: boolean("is_vendor_verified").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -33,8 +35,16 @@ export const products = pgTable("products", {
   lowStockThreshold: integer("low_stock_threshold").default(5).notNull(),
   stockStatus: text("stock_status").default("in_stock").notNull(), // 'in_stock', 'low_stock', 'out_of_stock', 'discontinued'
   category: text("category"), // budget, parents, cameras, storage
+  // Dropshipping/Vendor fields
+  vendorId: varchar("vendor_id"), // null = platform-owned product
+  isPlatformOwned: boolean("is_platform_owned").default(true).notNull(),
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("15.00"), // Platform commission percentage (e.g., 15.00%)
+  vendorSku: varchar("vendor_sku", { length: 100 }), // Vendor's internal SKU
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  // Unique vendor SKU per vendor
+  vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
+}));
 
 export const tradeIns = pgTable("trade_ins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -280,6 +290,106 @@ export const enterpriseQuotes = pgTable("enterprise_quotes", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Vendor Profiles - Company information for certified vendors
+export const vendorProfiles = pgTable("vendor_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id),
+  companyName: text("company_name").notNull(),
+  taxId: varchar("tax_id", { length: 50 }).notNull(), // CIF/NIF
+  companyAddress: jsonb("company_address").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  businessType: text("business_type"), // "wholesaler", "retailer", "repair_shop", "other"
+  website: text("website"),
+  logo: text("logo"),
+  description: text("description"),
+  // Payout settings
+  payoutMethod: text("payout_method").default("bank_transfer"), // "bank_transfer", "paypal"
+  bankAccountIban: varchar("bank_account_iban", { length: 34 }),
+  bankAccountName: text("bank_account_name"),
+  paypalEmail: text("paypal_email"),
+  // Status and verification
+  status: text("status").default("pending_approval").notNull(), // pending_approval, active, suspended, rejected
+  verificationNotes: text("verification_notes"),
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  // Settings
+  defaultCommissionRate: decimal("default_commission_rate", { precision: 5, scale: 2 }).default("15.00"),
+  autoApproveProducts: boolean("auto_approve_products").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Vendor Applications - Initial application to become a vendor
+export const vendorApplications = pgTable("vendor_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  companyName: text("company_name").notNull(),
+  taxId: varchar("tax_id", { length: 50 }).notNull(),
+  companyAddress: jsonb("company_address").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  businessType: text("business_type").notNull(),
+  website: text("website"),
+  yearsInBusiness: integer("years_in_business"),
+  averageMonthlyVolume: integer("average_monthly_volume"), // Expected units per month
+  references: jsonb("references"), // Array of business references
+  documents: jsonb("documents"), // Array of document URLs (business license, tax cert, etc)
+  message: text("message"), // Why they want to become a vendor
+  status: text("status").default("pending").notNull(), // pending, approved, rejected
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewNotes: text("review_notes"),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Vendor Commissions - Track commissions owed to vendors
+export const vendorCommissions = pgTable("vendor_commissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id),
+  orderItemId: varchar("order_item_id").notNull(), // Reference to order_items table
+  vendorId: varchar("vendor_id").notNull(),
+  productId: varchar("product_id").notNull().references(() => products.id),
+  // Financial details
+  saleAmount: decimal("sale_amount", { precision: 10, scale: 2 }).notNull(), // Product price
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).notNull(), // Platform commission %
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(), // Calculated fee
+  vendorPayout: decimal("vendor_payout", { precision: 10, scale: 2 }).notNull(), // Amount vendor receives
+  // Payout status
+  payoutStatus: text("payout_status").default("pending").notNull(), // pending, processing, paid, failed
+  payoutMethod: text("payout_method"), // How vendor was paid
+  payoutReference: varchar("payout_reference", { length: 100 }), // Transaction/transfer ID
+  payoutDate: timestamp("payout_date"),
+  payoutNotes: text("payout_notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Order Items - Individual items in an order (separated from orders table for vendor support)
+export const orderItems = pgTable("order_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id),
+  productId: varchar("product_id").notNull().references(() => products.id),
+  vendorId: varchar("vendor_id"), // null = platform-owned product
+  productName: text("product_name").notNull(),
+  productModel: text("product_model").notNull(),
+  productImage: text("product_image"),
+  quantity: integer("quantity").notNull().default(1),
+  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  // Dropshipping/fulfillment fields
+  fulfillmentStatus: text("fulfillment_status").default("pending").notNull(), // pending, processing, shipped, delivered
+  trackingNumber: varchar("tracking_number", { length: 100 }),
+  carrier: varchar("carrier", { length: 50 }),
+  shippedAt: timestamp("shipped_at"),
+  deliveredAt: timestamp("delivered_at"),
+  // Vendor payout
+  payoutStatus: text("payout_status").default("pending").notNull(), // pending, processing, paid
+  payoutAmount: decimal("payout_amount", { precision: 10, scale: 2 }), // Amount vendor receives after commission
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -394,6 +504,36 @@ export const insertEnterpriseRequestSchema = createInsertSchema(enterpriseReques
 });
 
 export const insertEnterpriseQuoteSchema = createInsertSchema(enterpriseQuotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertVendorProfileSchema = createInsertSchema(vendorProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+  approvedAt: true,
+  approvedBy: true,
+});
+
+export const insertVendorApplicationSchema = createInsertSchema(vendorApplications).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+  reviewedBy: true,
+  reviewNotes: true,
+  reviewedAt: true,
+});
+
+export const insertVendorCommissionSchema = createInsertSchema(vendorCommissions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderItemSchema = createInsertSchema(orderItems).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -535,6 +675,18 @@ export type InsertEnterpriseRequest = z.infer<typeof insertEnterpriseRequestSche
 
 export type EnterpriseQuote = typeof enterpriseQuotes.$inferSelect;
 export type InsertEnterpriseQuote = z.infer<typeof insertEnterpriseQuoteSchema>;
+
+export type VendorProfile = typeof vendorProfiles.$inferSelect;
+export type InsertVendorProfile = z.infer<typeof insertVendorProfileSchema>;
+
+export type VendorApplication = typeof vendorApplications.$inferSelect;
+export type InsertVendorApplication = z.infer<typeof insertVendorApplicationSchema>;
+
+export type VendorCommission = typeof vendorCommissions.$inferSelect;
+export type InsertVendorCommission = z.infer<typeof insertVendorCommissionSchema>;
+
+export type OrderItem = typeof orderItems.$inferSelect;
+export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {

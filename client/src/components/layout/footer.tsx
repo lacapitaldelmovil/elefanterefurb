@@ -69,7 +69,34 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="border-t border-border mt-12 pt-8 flex flex-col md:flex-row justify-between items-center">
+        {/* ElefanteRepair Banner */}
+        <div className="mt-12 border-t border-border pt-8">
+          <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent rounded-lg p-6 border border-primary/20">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="text-center md:text-left">
+                <h3 className="font-bold text-lg text-foreground mb-1">
+                  ¿Tienes una empresa o taller de reparación?
+                </h3>
+                <p className="text-muted-foreground text-sm">
+                  Descubre <strong className="text-primary">ElefanteRepair.es</strong> - Software de gestión profesional para empresas y talleres
+                </p>
+              </div>
+              <a 
+                href="https://elefanterepair.es" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center px-6 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg transition-colors shadow-md hover:shadow-lg whitespace-nowrap"
+              >
+                Visitar ElefanteRepair.es
+                <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-border mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
           <p className="text-muted-foreground text-sm">
             © 2024 ElefanteRefurb. Todos los derechos reservados.
           </p>
