@@ -57,34 +57,29 @@ export default function Home() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="gradient-hero text-primary-foreground relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5"></div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28 relative">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <div className="space-y-8">
-              <div className="space-y-4">
-                <div className="flex items-center space-x-3 text-primary-foreground/90">
-                  <span className="inline-block w-2.5 h-2.5 bg-secondary rounded-full animate-pulse"></span>
-                  <span className="text-sm font-semibold tracking-wide uppercase">Reacondicionados por ElefanteRefurb</span>
-                </div>
-                <h1 className="text-4xl lg:text-7xl font-bold leading-[0.9] tracking-tight" data-testid="text-hero-title">
-                  <span className="block">iPhones</span>
-                  <span className="block text-gradient">reacondicionados</span>
-                  <span className="block">para momentos</span>
-                  <span className="block">duraderos</span>
+      <section className="gradient-hero border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <span className="inline-block text-xs font-semibold tracking-wide uppercase text-muted-foreground">
+                  iPhone Reacondicionados
+                </span>
+                <h1 className="text-3xl lg:text-5xl font-bold leading-tight text-foreground" data-testid="text-hero-title">
+                  iPhones <span className="text-gradient">Reacondicionados</span> con 12 Meses de Garantía
                 </h1>
               </div>
-              <p className="text-xl lg:text-2xl text-primary-foreground/80 max-w-2xl leading-relaxed" data-testid="text-hero-description">
-                iPhones reacondicionados con baterías de larga duración, probados por ElefanteRefurb con garantía de 12 meses.
+              <p className="text-lg text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
+                iPhones reacondicionados con baterías de larga duración y garantía de 12 meses. Envío gratis en 24h.
               </p>
-              <div className="flex flex-col sm:flex-row gap-6 pt-4">
+              <div className="flex flex-col sm:flex-row gap-4 pt-2">
                 <Link href="/catalog">
                   <Button 
                     size="lg"
-                    className="bg-secondary hover:bg-secondary/90 text-secondary-foreground px-10 py-4 text-base font-bold shadow-2xl hover:shadow-2xl/50"
+                    className="bg-secondary hover:bg-secondary/90 text-secondary-foreground px-8 py-3 text-base font-semibold"
                     data-testid="button-shop-now"
                   >
-                    Compra tu próximo teléfono
+                    Ver Catálogo
                     <ArrowRight className="w-5 h-5 ml-2" />
                   </Button>
                 </Link>
@@ -92,44 +87,39 @@ export default function Home() {
                   <Button 
                     variant="outline"
                     size="lg"
-                    className="border-2 border-primary-foreground/30 hover:bg-primary-foreground/10 text-primary-foreground px-10 py-4 text-base font-bold backdrop-blur-sm"
+                    className="border-2 px-8 py-3 text-base font-semibold"
                     data-testid="button-trade-in"
                   >
-                    Intercambia el tuyo
+                    Intercambia tu iPhone
                   </Button>
                 </Link>
               </div>
               
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8">
-                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
-                  <Shield className="w-6 h-6 text-secondary flex-shrink-0" />
-                  <span className="text-sm font-semibold">Garantía 12 meses</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-border mt-8">
+                <div className="flex items-center space-x-2">
+                  <Shield className="w-5 h-5 text-secondary flex-shrink-0" />
+                  <span className="text-sm font-medium text-foreground">Garantía 12 meses</span>
                 </div>
-                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
-                  <Check className="w-6 h-6 text-secondary flex-shrink-0" />
-                  <span className="text-sm font-semibold">Funciona como nuevo</span>
+                <div className="flex items-center space-x-2">
+                  <Check className="w-5 h-5 text-secondary flex-shrink-0" />
+                  <span className="text-sm font-medium text-foreground">Como nuevo</span>
                 </div>
-                <div className="flex items-center space-x-3 bg-primary-foreground/5 backdrop-blur-sm rounded-2xl px-4 py-3">
-                  <svg className="w-6 h-6 text-secondary flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <div className="flex items-center space-x-2">
+                  <svg className="w-5 h-5 text-secondary flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"></path>
                   </svg>
-                  <span className="text-sm font-semibold">Envío gratis</span>
+                  <span className="text-sm font-medium text-foreground">Envío gratis</span>
                 </div>
               </div>
             </div>
 
-            <div className="relative lg:pl-8">
-              <div className="relative">
-                <img
-                  src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&h=800"
-                  alt="iPhone lineup showcasing refurbished quality"
-                  className="rounded-3xl shadow-2xl w-full h-auto transform hover:scale-105 transition-transform duration-500"
-                  data-testid="img-hero"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent rounded-3xl"></div>
-                <div className="absolute -bottom-4 -right-4 w-32 h-32 bg-secondary/20 rounded-full blur-3xl"></div>
-                <div className="absolute -top-4 -left-4 w-24 h-24 bg-accent/20 rounded-full blur-2xl"></div>
-              </div>
+            <div className="relative">
+              <img
+                src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&h=800"
+                alt="iPhone lineup showcasing refurbished quality"
+                className="rounded-lg shadow-md w-full h-auto"
+                data-testid="img-hero"
+              />
             </div>
           </div>
         </div>
