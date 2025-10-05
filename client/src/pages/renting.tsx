@@ -32,12 +32,12 @@ export default function Renting() {
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
       {/* Hero Section */}
       <div className="bg-primary text-primary-foreground">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="text-center">
-            <h1 className="text-4xl md:text-5xl font-bold mb-6" data-testid="text-renting-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-6" data-testid="text-renting-title">
               Renting de iPhones
             </h1>
-            <p className="text-xl md:text-2xl mb-8 text-primary-foreground/90 max-w-3xl mx-auto">
+            <p className="text-lg sm:text-xl md:text-2xl mb-6 sm:mb-8 text-primary-foreground/90 max-w-3xl mx-auto">
               Disfruta del último iPhone con total flexibilidad. Paga mensualmente y cambia de dispositivo cuando quieras.
             </p>
           </div>
@@ -45,8 +45,8 @@ export default function Renting() {
       </div>
 
       {/* Benefits Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 mb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 mb-12 sm:mb-16">
           <div className="text-center">
             <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <Smartphone className="w-8 h-8 text-primary" />
@@ -90,9 +90,9 @@ export default function Renting() {
 
         {/* Pricing Plans */}
         <div className="mb-12">
-          <h2 className="text-3xl font-bold text-center mb-12">Planes disponibles</h2>
+          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">Planes disponibles</h2>
           
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             {plans?.map((plan, index) => (
               <Card 
                 key={plan.id} 
@@ -157,8 +157,8 @@ export default function Renting() {
         </div>
 
         {/* FAQ Section */}
-        <div className="max-w-3xl mx-auto mt-20">
-          <h2 className="text-3xl font-bold text-center mb-12">Preguntas frecuentes</h2>
+        <div className="max-w-3xl mx-auto mt-12 sm:mt-16 lg:mt-20">
+          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">Preguntas frecuentes</h2>
           
           <div className="space-y-6">
             <Card>
