@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement, type EnterpriseRequest, type Subscription, type RentingPlan } from "@shared/schema";
+import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement, type EnterpriseRequest, type EnterpriseQuote, type Subscription, type RentingPlan } from "@shared/schema";
 import { z } from "zod";
 import { 
   BarChart3, 
@@ -44,7 +44,8 @@ import {
   Calendar,
   Warehouse,
   History,
-  Upload
+  Upload,
+  FileText
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -130,6 +131,10 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/enterprise/requests'],
   });
 
+  const { data: enterpriseQuotes = [], isLoading: enterpriseQuotesLoading } = useQuery<EnterpriseQuote[]>({
+    queryKey: ['/api/admin/enterprise/quotes'],
+  });
+
   const { data: rentingPlans = [], isLoading: rentingPlansLoading } = useQuery<RentingPlan[]>({
     queryKey: ['/api/renting/plans'],
   });
@@ -199,6 +204,11 @@ export default function AdminDashboard() {
       const params = new URLSearchParams(dateRangeToQueryParams(analyticsFilters));
       return fetch(`/api/admin/analytics/reviews/summary?${params}`).then(res => res.json());
     },
+  });
+
+  // Dashboard Analytics Query (New comprehensive endpoint)
+  const { data: dashboardStats, isLoading: dashboardStatsLoading } = useQuery({
+    queryKey: ['/api/admin/analytics/dashboard'],
   });
 
   // Stock Management Queries
@@ -444,12 +454,16 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-1">
+          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-1">
             <TabsTrigger value="products" data-testid="tab-products">Productos</TabsTrigger>
             <TabsTrigger value="orders" data-testid="tab-orders">Órdenes</TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">Usuarios</TabsTrigger>
             <TabsTrigger value="trade-ins" data-testid="tab-trade-ins">Trade-ins</TabsTrigger>
             <TabsTrigger value="enterprise" data-testid="tab-enterprise">Empresas</TabsTrigger>
+            <TabsTrigger value="quotes" data-testid="tab-quotes">
+              <FileText className="w-4 h-4 mr-2" />
+              Cotizaciones
+            </TabsTrigger>
             <TabsTrigger value="subscriptions" data-testid="tab-subscriptions">Suscripciones</TabsTrigger>
             <TabsTrigger value="renting-plans" data-testid="tab-renting-plans">Planes</TabsTrigger>
             <TabsTrigger value="stock" data-testid="tab-stock">
@@ -992,188 +1006,149 @@ export default function AdminDashboard() {
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">Panel de Analytics</h2>
-              <div className="flex items-center gap-4">
-                <DateRangePicker
-                  dateRange={analyticsDateRange}
-                  onDateRangeChange={setAnalyticsDateRange}
-                />
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  data-testid="button-export-analytics"
-                  onClick={() => {
-                    if (revenueData.length > 0) {
-                      exportToCSV(revenueData, 'revenue-analytics');
-                      toast({ description: "Datos exportados exitosamente" });
-                    }
-                  }}
-                >
-                  Exportar Datos
-                </Button>
+              <h2 className="text-xl font-semibold">Dashboard de Analytics</h2>
+            </div>
+
+            {dashboardStatsLoading ? (
+              <div className="text-center py-12">
+                <div className="text-muted-foreground">Cargando analytics...</div>
               </div>
-            </div>
-
-            {/* KPI Cards Row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <KpiCard
-                data={{
-                  title: "Ingresos Totales",
-                  value: ordersKpiData ? `€${ordersKpiData.totalRevenue?.toLocaleString() || 0}` : "€0",
-                  change: "+20.1% vs mes anterior",
-                  changeType: "increase",
-                  icon: <TrendingUp className="h-4 w-4 text-muted-foreground" />,
-                  loading: ordersKpiLoading,
-                }}
-              />
-
-              <KpiCard
-                data={{
-                  title: "Órdenes Totales",
-                  value: ordersKpiData ? ordersKpiData.totalOrders?.toLocaleString() || 0 : 0,
-                  change: "+12.5% vs mes anterior",
-                  changeType: "increase",
-                  icon: <ShoppingBag className="h-4 w-4 text-muted-foreground" />,
-                  loading: ordersKpiLoading,
-                }}
-              />
-
-              <KpiCard
-                data={{
-                  title: "Valor Promedio",
-                  value: ordersKpiData ? `€${ordersKpiData.averageOrderValue?.toFixed(0) || 0}` : "€0",
-                  change: "+3.2% vs mes anterior",
-                  changeType: "increase",
-                  icon: <Package className="h-4 w-4 text-muted-foreground" />,
-                  loading: ordersKpiLoading,
-                }}
-              />
-
-              <KpiCard
-                data={{
-                  title: "Tasa Completado",
-                  value: ordersKpiData ? `${ordersKpiData.completionRate?.toFixed(1) || 0}%` : "0%",
-                  change: "+2.1% vs mes anterior",
-                  changeType: "increase",
-                  icon: <BarChart3 className="h-4 w-4 text-muted-foreground" />,
-                  loading: ordersKpiLoading,
-                }}
-              />
-            </div>
-
-            {/* Charts Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Revenue Chart */}
-              <LineChart
-                data={revenueData}
-                xAxisKey="date"
-                yAxisKey="revenue"
-                title="Tendencia de Ingresos"
-                description={`Ingresos ${analyticsInterval === 'day' ? 'diarios' : analyticsInterval === 'week' ? 'semanales' : 'mensuales'} durante el período seleccionado`}
-                color="#2563eb"
-                loading={revenueLoading}
-                height={300}
-                className="data-testid-card-revenue-chart"
-              />
-
-              {/* Top Products Chart */}
-              <BarChart
-                data={topProductsData.map((product: any) => ({
-                  name: product.productName || product.productModel || 'Producto',
-                  revenue: product.totalRevenue || 0,
-                }))}
-                xAxisKey="name"
-                yAxisKey="revenue"
-                title="Productos Top"
-                description="Productos más vendidos por ingresos"
-                color="#16a34a"
-                loading={topProductsLoading}
-                height={300}
-                className="data-testid-card-top-products-chart"
-              />
-
-              {/* User Registrations Chart */}
-              <LineChart
-                data={userRegistrationsData}
-                xAxisKey="date"
-                yAxisKey="registrations"
-                title="Registros de Usuarios"
-                description={`Nuevos registros ${analyticsInterval === 'day' ? 'diarios' : analyticsInterval === 'week' ? 'semanales' : 'mensuales'} durante el período`}
-                color="#7c3aed"
-                loading={userRegistrationsLoading}
-                height={300}
-                className="data-testid-card-user-registrations-chart"
-              />
-
-              {/* Reviews Summary */}
-              <PieChart
-                data={reviewsSummaryData?.ratingDistribution ? 
-                  Object.entries(reviewsSummaryData.ratingDistribution).map(([rating, count]) => ({
-                    name: `${rating} Estrellas`,
-                    value: count as number,
-                    rating: parseInt(rating),
-                  })) : []
-                }
-                dataKey="value"
-                nameKey="name"
-                title="Resumen de Reviews"
-                description={`${reviewsSummaryData?.totalReviews || 0} reviews total - Promedio: ${reviewsSummaryData?.averageRating?.toFixed(1) || 0} estrellas`}
-                colors={["#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#2563eb"]}
-                loading={reviewsSummaryLoading}
-                height={300}
-                className="data-testid-card-reviews-summary"
-              />
-            </div>
-
-            {/* Low Inventory Alert */}
-            <Card data-testid="card-low-inventory">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-orange-500" />
-                  Alertas de Inventario Bajo
-                </CardTitle>
-                <CardDescription>
-                  Productos que requieren reabastecimiento
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {lowInventoryLoading ? (
-                  <div className="space-y-2">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <div key={i} className="flex items-center justify-between p-2 rounded">
-                        <div className="space-y-1">
-                          <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-                          <div className="h-3 w-24 bg-muted rounded animate-pulse" />
-                        </div>
-                        <div className="h-6 w-20 bg-muted rounded animate-pulse" />
+            ) : (
+              <>
+                {/* KPI Cards Row */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">
+                        €{dashboardStats?.totalRevenue?.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
                       </div>
-                    ))}
-                  </div>
-                ) : lowInventoryData.length > 0 ? (
-                  <div className="space-y-2">
-                    {lowInventoryData.map((item: any, index: number) => (
-                      <div key={index} className="flex items-center justify-between p-2 bg-orange-50 dark:bg-orange-950 rounded">
-                        <div>
-                          <p className="font-medium">{item.productName}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {item.productModel} - Stock: {item.currentStock} unidades
-                          </p>
-                        </div>
-                        <Badge variant="outline" className="text-orange-600">
-                          Bajo Stock
-                        </Badge>
+                      <p className={`text-xs ${(dashboardStats?.revenueGrowth || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {(dashboardStats?.revenueGrowth || 0) >= 0 ? '+' : ''}{dashboardStats?.revenueGrowth?.toFixed(1) || 0}% vs mes anterior
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Órdenes</CardTitle>
+                      <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{dashboardStats?.totalOrders || 0}</div>
+                      <p className={`text-xs ${(dashboardStats?.ordersGrowth || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {(dashboardStats?.ordersGrowth || 0) >= 0 ? '+' : ''}{dashboardStats?.ordersGrowth?.toFixed(1) || 0}% vs mes anterior
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Valor Promedio Orden</CardTitle>
+                      <Package className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">
+                        €{dashboardStats?.avgOrderValue?.toFixed(2) || '0.00'}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                    <p>No hay productos con inventario bajo</p>
-                    <p className="text-sm">Todos los productos tienen stock suficiente</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      <p className="text-xs text-muted-foreground">Por orden completada</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Productos</CardTitle>
+                      <Smartphone className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{dashboardStats?.totalProducts || 0}</div>
+                      <p className="text-xs text-muted-foreground">{dashboardStats?.totalUsers || 0} usuarios registrados</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Top Selling Products */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Top 5 Productos Más Vendidos</CardTitle>
+                    <CardDescription>Productos ordenados por ingresos generados</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {dashboardStats?.topSellingProducts && dashboardStats.topSellingProducts.length > 0 ? (
+                      <div className="space-y-3">
+                        {dashboardStats.topSellingProducts.map((product: any, index: number) => (
+                          <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="flex items-center justify-center w-8 h-8 bg-primary/10 rounded-full">
+                                <span className="text-sm font-bold text-primary">#{index + 1}</span>
+                              </div>
+                              <div>
+                                <p className="font-medium">{product.productName}</p>
+                                <p className="text-sm text-muted-foreground">{product.totalSold} unidades vendidas</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-semibold">€{product.revenue.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Package className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                        <p>No hay datos de productos vendidos</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Recent Orders */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Órdenes Recientes</CardTitle>
+                    <CardDescription>Últimas 10 órdenes recibidas</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {dashboardStats?.recentOrders && dashboardStats.recentOrders.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Cliente</TableHead>
+                            <TableHead>Total</TableHead>
+                            <TableHead>Estado</TableHead>
+                            <TableHead>Fecha</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {dashboardStats.recentOrders.map((order: any) => (
+                            <TableRow key={order.id}>
+                              <TableCell>{order.email}</TableCell>
+                              <TableCell className="font-medium">€{parseFloat(order.total).toFixed(2)}</TableCell>
+                              <TableCell>
+                                <Badge variant={order.paymentStatus === 'paid' ? 'default' : 'secondary'}>
+                                  {order.paymentStatus}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {order.createdAt ? new Date(order.createdAt).toLocaleDateString('es-ES') : 'N/A'}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <ShoppingBag className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                        <p>No hay órdenes recientes</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </TabsContent>
 
           {/* Stock Management Tab */}
@@ -1514,6 +1489,124 @@ export default function AdminDashboard() {
                                   <SelectItem value="contacted">Contactado</SelectItem>
                                   <SelectItem value="completed">Completado</SelectItem>
                                   <SelectItem value="rejected">Rechazado</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Enterprise Quotes Tab */}
+          <TabsContent value="quotes" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Cotizaciones Empresariales</CardTitle>
+                <CardDescription>
+                  Gestiona las cotizaciones generadas para solicitudes empresariales
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {enterpriseQuotesLoading ? (
+                  <div className="text-center py-8">Cargando cotizaciones...</div>
+                ) : enterpriseQuotes.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No hay cotizaciones generadas</p>
+                    <p className="text-sm mt-1">Las cotizaciones aparecerán aquí una vez sean creadas</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Número Cotización</TableHead>
+                        <TableHead>Empresa</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Vigencia</TableHead>
+                        <TableHead>Creada</TableHead>
+                        <TableHead>Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {enterpriseQuotes.map((quote) => (
+                        <TableRow key={quote.id} data-testid={`row-quote-${quote.id}`}>
+                          <TableCell className="font-mono font-medium">{quote.quoteNumber}</TableCell>
+                          <TableCell>
+                            {enterpriseRequests.find(r => r.id === quote.enterpriseRequestId)?.companyName || 'N/A'}
+                          </TableCell>
+                          <TableCell className="font-semibold">
+                            €{quote.total ? parseFloat(quote.total).toFixed(2) : '0.00'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={
+                                quote.status === 'draft' ? 'outline' :
+                                quote.status === 'sent' ? 'secondary' :
+                                quote.status === 'accepted' ? 'default' : 'destructive'
+                              }
+                            >
+                              {quote.status === 'draft' && 'Borrador'}
+                              {quote.status === 'sent' && 'Enviada'}
+                              {quote.status === 'accepted' && 'Aceptada'}
+                              {quote.status === 'rejected' && 'Rechazada'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {quote.validUntil ? new Date(quote.validUntil).toLocaleDateString('es-ES') : 'N/A'}
+                          </TableCell>
+                          <TableCell>
+                            {quote.createdAt ? new Date(quote.createdAt).toLocaleDateString('es-ES') : 'N/A'}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-2">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => {
+                                  // TODO: Implement view/edit quote functionality
+                                  toast({
+                                    title: "Visualizar cotización",
+                                    description: `Cotización ${quote.quoteNumber}`,
+                                  });
+                                }}
+                                data-testid={`button-view-quote-${quote.id}`}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              <Select
+                                defaultValue={quote.status || 'draft'}
+                                onValueChange={(value) => {
+                                  apiRequest('PATCH', `/api/admin/enterprise/quotes/${quote.id}`, { status: value })
+                                    .then(() => {
+                                      queryClient.invalidateQueries({ queryKey: ['/api/admin/enterprise/quotes'] });
+                                      toast({
+                                        title: "Estado actualizado",
+                                        description: "El estado de la cotización se ha actualizado correctamente",
+                                      });
+                                    })
+                                    .catch((error) => {
+                                      toast({
+                                        title: "Error",
+                                        description: error.message || "No se pudo actualizar el estado",
+                                        variant: "destructive",
+                                      });
+                                    });
+                                }}
+                              >
+                                <SelectTrigger className="w-32" data-testid={`select-status-quote-${quote.id}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="draft">Borrador</SelectItem>
+                                  <SelectItem value="sent">Enviada</SelectItem>
+                                  <SelectItem value="accepted">Aceptada</SelectItem>
+                                  <SelectItem value="rejected">Rechazada</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
