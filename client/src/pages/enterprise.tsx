@@ -81,12 +81,12 @@ export default function Enterprise() {
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
       {/* Hero Section */}
       <div className="bg-primary text-primary-foreground">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="text-center">
-            <h1 className="text-4xl md:text-5xl font-bold mb-6" data-testid="text-enterprise-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 sm:mb-6" data-testid="text-enterprise-title">
               Soluciones para Empresas
             </h1>
-            <p className="text-xl md:text-2xl mb-8 text-primary-foreground/90 max-w-3xl mx-auto">
+            <p className="text-lg sm:text-xl md:text-2xl mb-6 sm:mb-8 text-primary-foreground/90 max-w-3xl mx-auto">
               Equipa a tu equipo con iPhones reacondicionados de alta calidad. Ahorro garantizado sin renunciar a la excelencia.
             </p>
           </div>
@@ -94,8 +94,8 @@ export default function Enterprise() {
       </div>
 
       {/* Benefits Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 mb-12 sm:mb-16">
           <div className="text-center">
             <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <TrendingUp className="w-8 h-8 text-primary" />
@@ -158,18 +158,18 @@ export default function Enterprise() {
         </div>
 
         {/* Stats Section */}
-        <div className="grid md:grid-cols-3 gap-8 mb-16 text-center">
-          <div className="bg-card p-8 rounded-lg border border-border">
-            <div className="text-4xl font-bold text-primary mb-2">500+</div>
-            <p className="text-muted-foreground">Empresas confían en nosotros</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 mb-12 sm:mb-16 text-center">
+          <div className="bg-card p-6 sm:p-8 rounded-lg border border-border">
+            <div className="text-3xl sm:text-4xl font-bold text-primary mb-2">500+</div>
+            <p className="text-sm sm:text-base text-muted-foreground">Empresas confían en nosotros</p>
           </div>
-          <div className="bg-card p-8 rounded-lg border border-border">
-            <div className="text-4xl font-bold text-primary mb-2">10,000+</div>
-            <p className="text-muted-foreground">Dispositivos entregados</p>
+          <div className="bg-card p-6 sm:p-8 rounded-lg border border-border">
+            <div className="text-3xl sm:text-4xl font-bold text-primary mb-2">10,000+</div>
+            <p className="text-sm sm:text-base text-muted-foreground">Dispositivos entregados</p>
           </div>
-          <div className="bg-card p-8 rounded-lg border border-border">
-            <div className="text-4xl font-bold text-primary mb-2">98%</div>
-            <p className="text-muted-foreground">Tasa de satisfacción</p>
+          <div className="bg-card p-6 sm:p-8 rounded-lg border border-border">
+            <div className="text-3xl sm:text-4xl font-bold text-primary mb-2">98%</div>
+            <p className="text-sm sm:text-base text-muted-foreground">Tasa de satisfacción</p>
           </div>
         </div>
 
