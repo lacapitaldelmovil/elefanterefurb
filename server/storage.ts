@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -231,6 +231,14 @@ export interface IStorage {
   getAllEnterpriseRequests(filters?: { status?: string }): Promise<EnterpriseRequest[]>;
   createEnterpriseRequest(request: InsertEnterpriseRequest): Promise<EnterpriseRequest>;
   updateEnterpriseRequest(id: string, request: Partial<EnterpriseRequest>): Promise<EnterpriseRequest | undefined>;
+  
+  // Enterprise Quotes
+  getEnterpriseQuote(id: string): Promise<EnterpriseQuote | undefined>;
+  getEnterpriseQuotesByRequest(requestId: string): Promise<EnterpriseQuote[]>;
+  getAllEnterpriseQuotes(filters?: { status?: string; companyName?: string }): Promise<EnterpriseQuote[]>;
+  createEnterpriseQuote(quote: InsertEnterpriseQuote): Promise<EnterpriseQuote>;
+  updateEnterpriseQuote(id: string, quote: Partial<EnterpriseQuote>): Promise<EnterpriseQuote | undefined>;
+  generateQuoteNumber(): Promise<string>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -5083,6 +5091,72 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       .where(eq(enterpriseRequests.id, id))
       .returning();
     return updated[0];
+  }
+
+  // Enterprise Quotes methods
+  async getEnterpriseQuote(id: string): Promise<EnterpriseQuote | undefined> {
+    const quote = await db.select().from(enterpriseQuotes).where(eq(enterpriseQuotes.id, id));
+    return quote[0];
+  }
+
+  async getEnterpriseQuotesByRequest(requestId: string): Promise<EnterpriseQuote[]> {
+    const quotes = await db.select().from(enterpriseQuotes)
+      .where(eq(enterpriseQuotes.enterpriseRequestId, requestId))
+      .orderBy(desc(enterpriseQuotes.createdAt));
+    return quotes;
+  }
+
+  async getAllEnterpriseQuotes(filters?: { status?: string; companyName?: string }): Promise<EnterpriseQuote[]> {
+    let query = db.select().from(enterpriseQuotes);
+    
+    const conditions = [];
+    if (filters?.status) {
+      conditions.push(eq(enterpriseQuotes.status, filters.status));
+    }
+    if (filters?.companyName) {
+      conditions.push(ilike(enterpriseQuotes.companyName, `%${filters.companyName}%`));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+    
+    const quotes = await query.orderBy(desc(enterpriseQuotes.createdAt));
+    return quotes;
+  }
+
+  async createEnterpriseQuote(quote: InsertEnterpriseQuote): Promise<EnterpriseQuote> {
+    const newQuote = await db.insert(enterpriseQuotes).values(quote).returning();
+    return newQuote[0];
+  }
+
+  async updateEnterpriseQuote(id: string, quote: Partial<EnterpriseQuote>): Promise<EnterpriseQuote | undefined> {
+    const updated = await db.update(enterpriseQuotes)
+      .set({ ...quote, updatedAt: new Date() })
+      .where(eq(enterpriseQuotes.id, id))
+      .returning();
+    return updated[0];
+  }
+
+  async generateQuoteNumber(): Promise<string> {
+    const prefix = "EQ";
+    const date = new Date();
+    const year = date.getFullYear().toString().substr(-2);
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    
+    const existingQuotes = await db.select().from(enterpriseQuotes)
+      .where(like(enterpriseQuotes.quoteNumber, `${prefix}-${year}${month}%`))
+      .orderBy(desc(enterpriseQuotes.quoteNumber));
+    
+    let sequence = 1;
+    if (existingQuotes.length > 0) {
+      const lastNumber = existingQuotes[0].quoteNumber;
+      const lastSequence = parseInt(lastNumber.split('-')[1].substr(4));
+      sequence = lastSequence + 1;
+    }
+    
+    const sequenceStr = sequence.toString().padStart(4, '0');
+    return `${prefix}-${year}${month}${sequenceStr}`;
   }
 }
 

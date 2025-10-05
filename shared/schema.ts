@@ -254,6 +254,32 @@ export const enterpriseRequests = pgTable("enterprise_requests", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Enterprise Quotes table - Formal quotes sent to businesses
+export const enterpriseQuotes = pgTable("enterprise_quotes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  enterpriseRequestId: varchar("enterprise_request_id").notNull().references(() => enterpriseRequests.id),
+  quoteNumber: varchar("quote_number", { length: 50 }).notNull().unique(),
+  companyName: text("company_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  items: jsonb("items").notNull(), // Array of quote items with product details and pricing
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  tax: decimal("tax", { precision: 10, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  validUntil: timestamp("valid_until").notNull(),
+  status: text("status").default("draft"), // draft, sent, accepted, rejected, expired
+  terms: text("terms"), // Payment terms and conditions
+  notes: text("notes"),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  acceptedAt: timestamp("accepted_at"),
+  rejectedAt: timestamp("rejected_at"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -365,6 +391,12 @@ export const insertEnterpriseRequestSchema = createInsertSchema(enterpriseReques
   createdAt: true,
   updatedAt: true,
   status: true,
+});
+
+export const insertEnterpriseQuoteSchema = createInsertSchema(enterpriseQuotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 // Relations
@@ -500,6 +532,9 @@ export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 
 export type EnterpriseRequest = typeof enterpriseRequests.$inferSelect;
 export type InsertEnterpriseRequest = z.infer<typeof insertEnterpriseRequestSchema>;
+
+export type EnterpriseQuote = typeof enterpriseQuotes.$inferSelect;
+export type InsertEnterpriseQuote = z.infer<typeof insertEnterpriseQuoteSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {
