@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement } from "@shared/schema";
+import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement, type EnterpriseRequest, type Subscription, type RentingPlan } from "@shared/schema";
 import { z } from "zod";
 import { 
   BarChart3, 
@@ -124,6 +124,14 @@ export default function AdminDashboard() {
 
   const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery<TradeIn[]>({
     queryKey: ['/api/admin/trade-ins'],
+  });
+
+  const { data: enterpriseRequests = [], isLoading: enterpriseRequestsLoading } = useQuery<EnterpriseRequest[]>({
+    queryKey: ['/api/admin/enterprise/requests'],
+  });
+
+  const { data: rentingPlans = [], isLoading: rentingPlansLoading } = useQuery<RentingPlan[]>({
+    queryKey: ['/api/renting/plans'],
   });
 
   // Analytics queries
@@ -436,11 +444,14 @@ export default function AdminDashboard() {
 
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-1">
             <TabsTrigger value="products" data-testid="tab-products">Productos</TabsTrigger>
             <TabsTrigger value="orders" data-testid="tab-orders">Órdenes</TabsTrigger>
             <TabsTrigger value="users" data-testid="tab-users">Usuarios</TabsTrigger>
             <TabsTrigger value="trade-ins" data-testid="tab-trade-ins">Trade-ins</TabsTrigger>
+            <TabsTrigger value="enterprise" data-testid="tab-enterprise">Empresas</TabsTrigger>
+            <TabsTrigger value="subscriptions" data-testid="tab-subscriptions">Suscripciones</TabsTrigger>
+            <TabsTrigger value="renting-plans" data-testid="tab-renting-plans">Planes</TabsTrigger>
             <TabsTrigger value="stock" data-testid="tab-stock">
               <Warehouse className="w-4 h-4 mr-2" />
               Stock
@@ -1413,6 +1424,207 @@ export default function AdminDashboard() {
                     <p>No hay movimientos de stock registrados</p>
                     <p className="text-sm">Los cambios de inventario aparecerán aquí</p>
                   </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Enterprise Requests Tab */}
+          <TabsContent value="enterprise" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Solicitudes Empresariales</CardTitle>
+                <CardDescription>
+                  Gestiona las solicitudes de empresas interesadas en compras al por mayor
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {enterpriseRequestsLoading ? (
+                  <div className="text-center py-8">Cargando solicitudes...</div>
+                ) : enterpriseRequests.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No hay solicitudes empresariales
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Empresa</TableHead>
+                        <TableHead>Contacto</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Empleados</TableHead>
+                        <TableHead>Cantidad</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Fecha</TableHead>
+                        <TableHead>Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {enterpriseRequests.map((request) => (
+                        <TableRow key={request.id} data-testid={`row-enterprise-${request.id}`}>
+                          <TableCell className="font-medium">{request.companyName}</TableCell>
+                          <TableCell>{request.contactName}</TableCell>
+                          <TableCell>{request.email}</TableCell>
+                          <TableCell>{request.employeeCount}</TableCell>
+                          <TableCell>{request.estimatedQuantity} dispositivos</TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={
+                                request.status === 'pending' ? 'secondary' :
+                                request.status === 'contacted' ? 'default' :
+                                request.status === 'completed' ? 'default' : 'secondary'
+                              }
+                            >
+                              {request.status === 'pending' ? 'Pendiente' :
+                               request.status === 'contacted' ? 'Contactado' :
+                               request.status === 'completed' ? 'Completado' :
+                               request.status === 'rejected' ? 'Rechazado' : request.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {request.createdAt ? new Date(request.createdAt).toLocaleDateString('es-ES') : 'N/A'}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-2">
+                              <Select
+                                defaultValue={request.status || 'pending'}
+                                onValueChange={(value) => {
+                                  apiRequest('PATCH', `/api/admin/enterprise/requests/${request.id}`, { status: value })
+                                    .then(() => {
+                                      queryClient.invalidateQueries({ queryKey: ['/api/admin/enterprise/requests'] });
+                                      toast({
+                                        title: "Estado actualizado",
+                                        description: "El estado de la solicitud se ha actualizado correctamente",
+                                      });
+                                    })
+                                    .catch((error) => {
+                                      toast({
+                                        title: "Error",
+                                        description: error.message || "No se pudo actualizar el estado",
+                                        variant: "destructive",
+                                      });
+                                    });
+                                }}
+                              >
+                                <SelectTrigger className="w-32" data-testid={`select-status-${request.id}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="pending">Pendiente</SelectItem>
+                                  <SelectItem value="contacted">Contactado</SelectItem>
+                                  <SelectItem value="completed">Completado</SelectItem>
+                                  <SelectItem value="rejected">Rechazado</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Subscriptions Tab */}
+          <TabsContent value="subscriptions" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Suscripciones Activas</CardTitle>
+                <CardDescription>
+                  Gestiona todas las suscripciones de renting activas
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-muted-foreground">
+                  <p className="mb-2">Sistema de suscripciones en desarrollo</p>
+                  <p className="text-sm">Las suscripciones activas se mostrarán aquí una vez que los usuarios comiencen a suscribirse</p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Renting Plans Tab */}
+          <TabsContent value="renting-plans" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Planes de Renting</CardTitle>
+                <CardDescription>
+                  Gestiona los planes de renting disponibles para los clientes
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {rentingPlansLoading ? (
+                  <div className="text-center py-8">Cargando planes...</div>
+                ) : rentingPlans.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No hay planes de renting configurados
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nombre</TableHead>
+                        <TableHead>Descripción</TableHead>
+                        <TableHead>Precio/Mes</TableHead>
+                        <TableHead>Mínimo Meses</TableHead>
+                        <TableHead>Dispositivo</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rentingPlans.map((plan) => (
+                        <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
+                          <TableCell className="font-medium">{plan.name}</TableCell>
+                          <TableCell className="max-w-xs truncate">{plan.description}</TableCell>
+                          <TableCell>€{plan.priceMonthly}</TableCell>
+                          <TableCell>{plan.minimumMonths} meses</TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <div>{plan.storage} • {plan.color}</div>
+                              <Badge variant="secondary" className="mt-1">
+                                Grado {plan.condition}
+                              </Badge>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={plan.isActive ? 'default' : 'secondary'}>
+                              {plan.isActive ? 'Activo' : 'Inactivo'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                const newStatus = !plan.isActive;
+                                apiRequest('PATCH', `/api/admin/renting/plans/${plan.id}`, { isActive: newStatus })
+                                  .then(() => {
+                                    queryClient.invalidateQueries({ queryKey: ['/api/renting/plans'] });
+                                    toast({
+                                      title: "Plan actualizado",
+                                      description: `El plan ha sido ${newStatus ? 'activado' : 'desactivado'} correctamente`,
+                                    });
+                                  })
+                                  .catch((error) => {
+                                    toast({
+                                      title: "Error",
+                                      description: error.message || "No se pudo actualizar el plan",
+                                      variant: "destructive",
+                                    });
+                                  });
+                              }}
+                              data-testid={`button-toggle-plan-${plan.id}`}
+                            >
+                              {plan.isActive ? 'Desactivar' : 'Activar'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 )}
               </CardContent>
             </Card>

@@ -392,7 +392,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else if (notificationIds && notificationIds.length > 0) {
         // Mark specific notifications as read
         const results = await Promise.all(
-          notificationIds.map(id => storage.markNotificationAsRead(id, req.user.id))
+          notificationIds.map(id => storage.markNotificationAsRead(id, req.user!.id))
         );
         const successCount = results.filter(Boolean).length;
         return res.json({ 
@@ -2555,6 +2555,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching renting plan:", error);
       return handleDatabaseError(res, error, "consulta de plan de renting");
+    }
+  });
+
+  app.patch("/api/admin/renting/plans/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const updated = await storage.updateRentingPlan(req.params.id, req.body);
+      if (!updated) {
+        return sendError(res, 404, "Plan no encontrado", "El plan de renting solicitado no existe.");
+      }
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating renting plan:", error);
+      return handleDatabaseError(res, error, "actualización de plan de renting");
     }
   });
 
