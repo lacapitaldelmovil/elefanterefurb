@@ -197,6 +197,63 @@ export const notificationTemplates = pgTable("notification_templates", {
   typeNameUnique: unique().on(table.type, table.name),
 }));
 
+// Renting Plans table - Available subscription plans
+export const rentingPlans = pgTable("renting_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  priceMonthly: decimal("price_monthly", { precision: 10, scale: 2 }).notNull(),
+  stripePriceId: varchar("stripe_price_id", { length: 100 }),
+  stripeProductId: varchar("stripe_product_id", { length: 100 }),
+  deviceModel: text("device_model").notNull(), // iphone-15-pro, iphone-14, etc
+  storage: text("storage").notNull(),
+  color: text("color").notNull(),
+  condition: text("condition").notNull(), // A, B, C
+  features: jsonb("features"), // Array of plan features
+  minimumMonths: integer("minimum_months").default(6).notNull(),
+  isActive: boolean("is_active").default(true),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User Subscriptions table
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  planId: varchar("plan_id").notNull().references(() => rentingPlans.id),
+  stripeSubscriptionId: varchar("stripe_subscription_id", { length: 100 }),
+  stripeCustomerId: varchar("stripe_customer_id", { length: 100 }),
+  status: text("status").default("active"), // active, paused, cancelled, expired
+  startDate: timestamp("start_date").defaultNow(),
+  endDate: timestamp("end_date"),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
+  monthsActive: integer("months_active").default(0),
+  shippingAddress: jsonb("shipping_address"),
+  deviceSerialNumber: varchar("device_serial_number", { length: 100 }),
+  deviceDeliveredAt: timestamp("device_delivered_at"),
+  deviceReturnedAt: timestamp("device_returned_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Enterprise Requests table - For B2B inquiries
+export const enterpriseRequests = pgTable("enterprise_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyName: text("company_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  employeeCount: text("employee_count"), // "1-10", "11-50", "51-200", etc
+  interestedDevices: jsonb("interested_devices"), // Array of device models
+  estimatedQuantity: integer("estimated_quantity"),
+  message: text("message"),
+  status: text("status").default("pending"), // pending, contacted, in_negotiation, closed, rejected
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -291,6 +348,24 @@ export const insertNotificationTemplateSchema = createInsertSchema(notificationT
       errorMap: () => ({ message: "Tipo de plantilla inválido" })
     }),
   });
+
+export const insertRentingPlanSchema = createInsertSchema(rentingPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEnterpriseRequestSchema = createInsertSchema(enterpriseRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+});
 
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -416,6 +491,15 @@ export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 
 export type NotificationTemplate = typeof notificationTemplates.$inferSelect;
 export type InsertNotificationTemplate = z.infer<typeof insertNotificationTemplateSchema>;
+
+export type RentingPlan = typeof rentingPlans.$inferSelect;
+export type InsertRentingPlan = z.infer<typeof insertRentingPlanSchema>;
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+
+export type EnterpriseRequest = typeof enterpriseRequests.$inferSelect;
+export type InsertEnterpriseRequest = z.infer<typeof insertEnterpriseRequestSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {
