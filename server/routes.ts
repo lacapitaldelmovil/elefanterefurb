@@ -256,15 +256,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes - from javascript_auth_all_persistance integration
   setupAuth(app);
 
-  // User routes
-  app.get("/api/user", (req, res) => {
-    if (req.user) {
-      res.json(req.user);
-    } else {
-      res.status(401).json({ message: "Authentication required" });
-    }
-  });
-
+  // User profile update route
   app.patch("/api/user/profile", async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ message: "Authentication required" });
