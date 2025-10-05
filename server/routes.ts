@@ -683,6 +683,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all variants for a specific model
+  app.get("/api/products/model/:model/variants", async (req, res) => {
+    try {
+      const model = req.params.model;
+      const variants = await storage.getProductsByModel(model);
+      res.json(variants);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de variantes de modelo");
+    }
+  });
+
   // Trade-ins routes - require authentication
   app.post("/api/trade-ins", async (req, res) => {
     try {

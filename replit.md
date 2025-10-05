@@ -51,9 +51,16 @@ All major features and mobile optimizations have been successfully implemented a
   - Subscriptions: Monitor active renting subscriptions (placeholder for future implementation)
   - Renting Plans: Activate/deactivate plans and view all plan details
   - Analytics: Comprehensive dashboard with accurate business metrics
+- **Dynamic Product Variant Selection** (October 2025):
+  - Product detail page now displays variant selectors for storage and color
+  - Users can switch between variants (e.g., 128GB vs 256GB, Blue vs Black) dynamically
+  - Price and availability update in real-time when selecting different variants
+  - Storage sorting handles both GB and TB units correctly (64GB < 128GB < 256GB < 512GB < 1TB)
+  - Added `/api/products/model/:model/variants` endpoint for efficient variant fetching
+  - Expanded product seed data with multiple variants for iPhone 14 Pro Max, iPhone 13, and iPhone 12
 
-### 🎯 Next Phase: Visual Design & Product Expansion
-Ready to proceed with visual design improvements and addition of all iPhone models with real specifications.
+### 🎯 Next Phase: Visual Design & Full Model Expansion
+Ready to add all iPhone models (15 Pro Max, 15, 14, 13, 12, 11, etc.) with complete variant combinations and real specifications.
 
 ## System Architecture
 

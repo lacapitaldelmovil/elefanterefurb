@@ -10,12 +10,16 @@ import { User as SelectUser, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Server-side registration schema with password and email validation
-const registerSchema = insertUserSchema.extend({
-  email: z.string().email("Introduce un email válido"),
-  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
-  firstName: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
-  lastName: z.string().min(2, "El apellido debe tener al menos 2 caracteres"),
-}).omit({ passwordHash: true });
+const registerSchema = insertUserSchema
+  .extend({
+    email: z.string().email("Introduce un email válido"),
+    password: z
+      .string()
+      .min(6, "La contraseña debe tener al menos 6 caracteres"),
+    firstName: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
+    lastName: z.string().min(2, "El apellido debe tener al menos 2 caracteres"),
+  })
+  .omit({ passwordHash: true });
 
 declare global {
   namespace Express {
@@ -40,20 +44,23 @@ async function comparePasswords(supplied: string, stored: string) {
 
 export function setupAuth(app: Express) {
   // Secure session secret handling
-  const sessionSecret = process.env.SESSION_SECRET || 
-    (process.env.NODE_ENV === 'production' 
-      ? (() => { throw new Error('SESSION_SECRET is required in production'); })()
-      : 'dev-secret-change-in-production');
-      
+  const sessionSecret =
+    process.env.SESSION_SECRET ||
+    (process.env.NODE_ENV === "production"
+      ? (() => {
+          throw new Error("SESSION_SECRET is required in production");
+        })()
+      : "dev-secret-change-in-production");
+
   const sessionSettings: session.SessionOptions = {
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     store: storage.sessionStore,
     cookie: {
-      secure: process.env.NODE_ENV === 'production', // Enable secure cookies in production
+      secure: process.env.NODE_ENV === "production", // Enable secure cookies in production
       httpOnly: true,
-      sameSite: 'lax', // CSRF protection
+      sameSite: "lax", // CSRF protection
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
     },
   };
@@ -75,15 +82,18 @@ export function setupAuth(app: Express) {
             console.log("User not found for email:", email);
             return done(null, false);
           }
-          
-          const passwordValid = await comparePasswords(password, user.passwordHash);
+
+          const passwordValid = await comparePasswords(
+            password,
+            user.passwordHash,
+          );
           console.log("Password validation result:", passwordValid);
-          
+
           if (!passwordValid) {
             console.log("Password validation failed for user:", email);
             return done(null, false);
           }
-          
+
           console.log("Login successful for user:", email);
           return done(null, user);
         } catch (error) {
@@ -113,7 +123,9 @@ export function setupAuth(app: Express) {
 
       const existingUser = await storage.getUserByEmail(email);
       if (existingUser) {
-        return res.status(400).json({ message: "Ya existe un usuario con este email" });
+        return res
+          .status(400)
+          .json({ message: "Ya existe un usuario con este email" });
       }
 
       const user = await storage.createUser({
@@ -127,7 +139,7 @@ export function setupAuth(app: Express) {
       // Regenerate session before login for security
       req.session.regenerate((err) => {
         if (err) return next(err);
-        
+
         req.login(user, (loginErr) => {
           if (loginErr) return next(loginErr);
           // Don't send password hash to client
@@ -138,9 +150,12 @@ export function setupAuth(app: Express) {
     } catch (error) {
       console.error("Registration error:", error);
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: "Datos de registro inválidos",
-          errors: error.errors.map(err => ({ field: err.path.join('.'), message: err.message }))
+          errors: error.errors.map((err) => ({
+            field: err.path.join("."),
+            message: err.message,
+          })),
         });
       }
       next(error);
@@ -152,13 +167,15 @@ export function setupAuth(app: Express) {
     passport.authenticate("local", (err: any, user: SelectUser | false) => {
       if (err) return next(err);
       if (!user) {
-        return res.status(401).json({ message: "Email o contraseña incorrectos" });
+        return res
+          .status(401)
+          .json({ message: "Email o contraseña incorrectos" });
       }
-      
+
       // Regenerate session before login for security
       req.session.regenerate((err) => {
         if (err) return next(err);
-        
+
         req.login(user, (loginErr) => {
           if (loginErr) return next(loginErr);
           // Don't send password hash to client
@@ -173,7 +190,7 @@ export function setupAuth(app: Express) {
   app.post("/api/logout", (req, res, next) => {
     req.logout((err) => {
       if (err) return next(err);
-      
+
       // Destroy session for complete logout
       req.session.destroy((destroyErr) => {
         if (destroyErr) return next(destroyErr);

@@ -23,6 +23,9 @@ export default function ProductDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [quantity, setQuantity] = useState(1);
+  const [selectedStorage, setSelectedStorage] = useState<string>("");
+  const [selectedColor, setSelectedColor] = useState<string>("");
+  const [selectedCondition, setSelectedCondition] = useState<string>("");
   const [reviewFilters, setReviewFilters] = useState({
     rating: "all",
     verified: "all",
@@ -41,11 +44,103 @@ export default function ProductDetail() {
     enabled: !!id,
   });
 
-  // Real-time stock updates for this product
-  const { data: updatedProduct } = useProductStockUpdates(id);
+  // Fetch all variants of this product model using the new endpoint
+  const { data: modelVariants = [] } = useQuery<Product[]>({
+    queryKey: ["/api/products/model", product?.model, "variants"],
+    enabled: !!product?.model,
+  });
+
+  // Get available condition options for this model
+  const conditionOptions = useMemo(() => {
+    const conditions = new Set(modelVariants.map(p => p.condition));
+    return Array.from(conditions).sort();
+  }, [modelVariants]);
+
+  // Get available storage options for selected condition
+  const storageOptions = useMemo(() => {
+    if (!selectedCondition) return [];
+    const storages = new Set(
+      modelVariants
+        .filter(p => p.condition === selectedCondition)
+        .map(p => p.storage)
+    );
+    return Array.from(storages).sort((a, b) => {
+      // Normalize storage sizes to GB for comparison
+      const normalizeStorage = (storage: string): number => {
+        const match = storage.match(/(\d+)(GB|TB)/i);
+        if (!match) return 0;
+        const size = parseInt(match[1]);
+        const unit = match[2].toUpperCase();
+        return unit === 'TB' ? size * 1024 : size;
+      };
+      return normalizeStorage(a) - normalizeStorage(b);
+    });
+  }, [modelVariants, selectedCondition]);
+
+  // Get available colors for selected condition and storage
+  const colorOptions = useMemo(() => {
+    if (!selectedCondition || !selectedStorage) return [];
+    const colors = new Set(
+      modelVariants
+        .filter(p => p.condition === selectedCondition && p.storage === selectedStorage)
+        .map(p => p.color)
+    );
+    return Array.from(colors);
+  }, [modelVariants, selectedCondition, selectedStorage]);
+
+  // Initialize selected condition, storage and color from current product
+  useEffect(() => {
+    if (product && !selectedCondition) {
+      setSelectedCondition(product.condition);
+      setSelectedStorage(product.storage);
+      setSelectedColor(product.color);
+    }
+  }, [product, selectedCondition]);
+
+  // Reset storage and color when condition changes (only if invalid)
+  useEffect(() => {
+    if (selectedCondition && storageOptions.length > 0) {
+      // Only reset if current storage is not available for selected condition
+      if (!storageOptions.includes(selectedStorage)) {
+        const firstAvailableStorage = storageOptions[0];
+        setSelectedStorage(firstAvailableStorage);
+        
+        // Find first available color for this storage
+        const colorsForStorage = modelVariants
+          .filter(p => p.condition === selectedCondition && p.storage === firstAvailableStorage)
+          .map(p => p.color);
+        if (colorsForStorage.length > 0) {
+          setSelectedColor(colorsForStorage[0]);
+        }
+      }
+    }
+  }, [selectedCondition, storageOptions, modelVariants, selectedStorage]);
+
+  // Reset color when storage changes to ensure color is available
+  useEffect(() => {
+    if (selectedStorage && colorOptions.length > 0) {
+      // Only reset color if current color is not in the available options
+      if (!colorOptions.includes(selectedColor)) {
+        setSelectedColor(colorOptions[0]);
+      }
+    }
+  }, [selectedStorage, colorOptions, selectedColor]);
+
+  // Find the product variant that matches selected condition, storage and color
+  const selectedVariant = useMemo(() => {
+    if (!selectedCondition || !selectedStorage || !selectedColor) return product;
+    return modelVariants.find(
+      p => p.condition === selectedCondition && 
+           p.storage === selectedStorage && 
+           p.color === selectedColor
+    ) || product;
+  }, [modelVariants, selectedCondition, selectedStorage, selectedColor, product]);
+
+  // Real-time stock updates for the selected variant
+  const { data: updatedProduct } = useProductStockUpdates(selectedVariant?.id);
   
-  // Use updated product data if available, fallback to original product
-  const currentProduct = updatedProduct || product;
+  // Use updated product data if available, fallback to selected variant
+  const currentProduct = updatedProduct || selectedVariant;
 
   // Dynamic SEO configuration (computed safely)
   const seoConfig = useMemo(() => {
@@ -310,8 +405,8 @@ export default function ProductDetail() {
                           />
                         )}
                         <div className="absolute top-4 left-4">
-                          <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(product.condition))}>
-                            {getConditionText(product.condition)}
+                          <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(currentProduct.condition))}>
+                            {getConditionText(currentProduct.condition)}
                           </Badge>
                         </div>
                       </div>
@@ -373,7 +468,7 @@ export default function ProductDetail() {
                 {product.name}
               </h1>
               <p className="text-base sm:text-lg text-muted-foreground" data-testid="text-product-specs">
-                {product.storage} • {product.color}
+                {currentProduct.storage} • {currentProduct.color}
               </p>
             </div>
 
@@ -400,15 +495,121 @@ export default function ProductDetail() {
               </div>
             )}
 
+            {/* Variant Selectors */}
+            {(conditionOptions.length > 1 || storageOptions.length > 0 || colorOptions.length > 0) && (
+              <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                {/* Condition Selector */}
+                {conditionOptions.length > 1 && (
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Condición del Dispositivo</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {conditionOptions.map((condition) => {
+                        const isAvailable = modelVariants.some(
+                          v => v.condition === condition && v.stockQuantity && v.stockQuantity > 0
+                        );
+                        return (
+                          <button
+                            key={condition}
+                            onClick={() => setSelectedCondition(condition)}
+                            className={cn(
+                              "py-2 px-3 rounded-lg border-2 font-medium transition-all",
+                              selectedCondition === condition
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : isAvailable
+                                ? "border-muted-foreground/20 hover:border-primary/50"
+                                : "border-muted-foreground/10 opacity-50 cursor-not-allowed",
+                            )}
+                            disabled={!isAvailable}
+                            data-testid={`button-condition-${condition}`}
+                          >
+                            {getConditionText(condition)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Storage Selector */}
+                {storageOptions.length > 0 && (
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Almacenamiento</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {storageOptions.map((storage) => {
+                        const isAvailable = modelVariants.some(
+                          v => v.condition === selectedCondition && 
+                               v.storage === storage && 
+                               v.stockQuantity && v.stockQuantity > 0
+                        );
+                        return (
+                          <button
+                            key={storage}
+                            onClick={() => setSelectedStorage(storage)}
+                            className={cn(
+                              "py-2 px-3 rounded-lg border-2 font-medium transition-all",
+                              selectedStorage === storage
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : isAvailable
+                                ? "border-muted-foreground/20 hover:border-primary/50"
+                                : "border-muted-foreground/10 opacity-50 cursor-not-allowed",
+                            )}
+                            disabled={!isAvailable}
+                            data-testid={`button-storage-${storage}`}
+                          >
+                            {storage}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Color Selector */}
+                {colorOptions.length > 0 && (
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Color</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {colorOptions.map((color) => {
+                        const variant = modelVariants.find(
+                          v => v.condition === selectedCondition && 
+                               v.storage === selectedStorage && 
+                               v.color === color
+                        );
+                        const isAvailable = variant && variant.stockQuantity && variant.stockQuantity > 0;
+                        return (
+                          <button
+                            key={color}
+                            onClick={() => setSelectedColor(color)}
+                            className={cn(
+                              "py-2 px-3 rounded-lg border-2 font-medium transition-all text-sm",
+                              selectedColor === color
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : isAvailable
+                                ? "border-muted-foreground/20 hover:border-primary/50"
+                                : "border-muted-foreground/10 opacity-50 cursor-not-allowed",
+                            )}
+                            disabled={!isAvailable}
+                            data-testid={`button-color-${color.toLowerCase().replace(/\s+/g, '-')}`}
+                          >
+                            {color}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <span className="text-2xl sm:text-3xl font-bold text-foreground" data-testid="text-product-price">
-                    €{product.price}
+                    €{currentProduct.price}
                   </span>
-                  {product.originalPrice && (
+                  {currentProduct.originalPrice && (
                     <span className="text-base sm:text-lg text-muted-foreground line-through ml-2" data-testid="text-original-price">
-                      €{product.originalPrice}
+                      €{currentProduct.originalPrice}
                     </span>
                   )}
                 </div>
@@ -427,13 +628,13 @@ export default function ProductDetail() {
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Estado de la batería:</span>
                   <div className="flex items-center space-x-2">
-                    <div className={cn("w-3 h-3 rounded-full", getBatteryColor(product.batteryHealth))}></div>
-                    <span className="font-medium" data-testid="text-battery-health">{product.batteryHealth}%</span>
+                    <div className={cn("w-3 h-3 rounded-full", getBatteryColor(currentProduct.batteryHealth))}></div>
+                    <span className="font-medium" data-testid="text-battery-health">{currentProduct.batteryHealth}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Condición:</span>
-                  <span className="font-medium" data-testid="text-condition">{getConditionText(product.condition)}</span>
+                  <span className="font-medium" data-testid="text-condition">{getConditionText(currentProduct.condition)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Garantía:</span>
@@ -523,12 +724,12 @@ export default function ProductDetail() {
                       : "bg-primary hover:bg-primary/90 text-primary-foreground"
                   )}
                   onClick={handleAddToCart}
-                  disabled={isOutOfStock() || quantity > (product.stockQuantity || 0)}
+                  disabled={isOutOfStock() || quantity > (currentProduct.stockQuantity || 0)}
                   data-testid="button-add-to-cart"
                 >
                   {isOutOfStock() 
                     ? 'Producto Agotado'
-                    : `Añadir al carrito - €${(parseFloat(product.price) * quantity).toFixed(2)}`
+                    : `Añadir al carrito - €${(parseFloat(currentProduct.price) * quantity).toFixed(2)}`
                   }
                 </Button>
                 
