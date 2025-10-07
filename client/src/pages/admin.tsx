@@ -73,6 +73,17 @@ const createProductSchema = createProductFormSchema.extend({
 type CreateProductFormData = z.infer<typeof createProductFormSchema>;
 type CreateProductData = z.infer<typeof createProductSchema>;
 
+interface ProductVariant {
+  storage: string;
+  color: string;
+  condition: string;
+  batteryHealth: number;
+  price: string;
+  originalPrice?: string;
+  stockQuantity: number;
+  lowStockThreshold: number;
+}
+
 export default function AdminDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -236,18 +247,16 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/stock/movements'],
   });
 
-  // Product form
+  // State for managing variants
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [editingVariantIndex, setEditingVariantIndex] = useState<number | null>(null);
+
+  // Product form (base product)
   const form = useForm<CreateProductFormData>({
     resolver: zodResolver(createProductFormSchema),
     defaultValues: {
       name: "",
       model: "",
-      storage: "",
-      color: "",
-      condition: "",
-      price: "",
-      originalPrice: "",
-      batteryHealth: 0,
       images: "",
       description: "",
       specs: "",
@@ -352,10 +361,33 @@ export default function AdminDashboard() {
     },
   });
 
-  const onCreateProduct = (data: CreateProductFormData) => {
-    // Transform form data to API format
-    const transformedData = createProductSchema.parse(data);
-    createProductMutation.mutate(transformedData);
+  const onCreateProduct = async (data: CreateProductFormData) => {
+    try {
+      if (variants.length === 0) {
+        toast({ variant: "destructive", description: "Debes agregar al menos una variante" });
+        return;
+      }
+
+      // Transform form data to API format (base product)
+      const baseProduct = createProductSchema.parse(data);
+      
+      // Create base product first
+      const createdProduct = await apiRequest('POST', '/api/admin/products', baseProduct);
+      
+      // Then create all variants
+      for (const variant of variants) {
+        await apiRequest('POST', `/api/admin/products/${createdProduct.id}/variants`, variant);
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+      toast({ description: "Producto y variantes creados exitosamente" });
+      setIsCreateDialogOpen(false);
+      setUploadedImages([]);
+      setVariants([]);
+      form.reset();
+    } catch (error) {
+      toast({ variant: "destructive", description: "Error al crear producto" });
+    }
   };
 
   const onDeleteProduct = (productId: string) => {
