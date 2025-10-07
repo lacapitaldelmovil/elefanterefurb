@@ -380,17 +380,8 @@ export class DatabaseStorage implements IStorage {
     if (filters?.model) {
       conditions.push(eq(products.model, filters.model));
     }
-    if (filters?.condition) {
-      conditions.push(eq(products.condition, filters.condition));
-    }
     if (filters?.category) {
       conditions.push(eq(products.category, filters.category));
-    }
-    if (filters?.storage) {
-      conditions.push(eq(products.storage, filters.storage));
-    }
-    if (filters?.color) {
-      conditions.push(eq(products.color, filters.color));
     }
     if (filters?.search) {
       // Search in name, model, and description (case insensitive)
@@ -402,46 +393,16 @@ export class DatabaseStorage implements IStorage {
         )
       );
     }
-    // Handle price filtering - either legacy priceRange or new minPrice/maxPrice
-    if (filters?.priceRange) {
-      const priceRanges = {
-        low: [0, 400],
-        mid: [400, 600],
-        high: [600, 99999]
-      };
-      const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
-      if (range) {
-        conditions.push(gte(products.price, String(range[0])));
-        conditions.push(lt(products.price, String(range[1])));
-      }
-    } else {
-      // New dynamic price range filtering
-      if (filters?.minPrice !== undefined) {
-        conditions.push(gte(products.price, String(filters.minPrice)));
-      }
-      if (filters?.maxPrice !== undefined) {
-        conditions.push(lte(products.price, String(filters.maxPrice)));
-      }
-    }
+    
+    // NOTE: Variant-specific filters (condition, storage, color, price) are temporarily disabled
+    // These will be re-implemented with JOIN queries to product_variants table
     
     // Build orderBy clause based on sorting
     let orderByClause;
     if (filters?.sortBy) {
       switch (filters.sortBy) {
-        case 'price-asc':
-          orderByClause = asc(products.price);
-          break;
-        case 'price-desc':
-          orderByClause = desc(products.price);
-          break;
         case 'name':
           orderByClause = asc(products.name);
-          break;
-        case 'condition':
-          orderByClause = asc(products.condition);
-          break;
-        case 'battery':
-          orderByClause = desc(products.batteryHealth);
           break;
         case 'relevance':
         default:
@@ -502,112 +463,36 @@ export class DatabaseStorage implements IStorage {
     }
     
     const startTime = Date.now();
-    const conditions: any[] = [eq(products.inStock, true)];
+    const conditions: any[] = [eq(products.isActive, true)];
     
     // Build search conditions with full-text search capabilities
     if (filters.search && filters.search.trim()) {
       const searchTerm = filters.search.trim();
       
-      try {
-        // Full-text search using proper text columns since search_vector doesn't exist
-        const searchCondition = sql`(
-          to_tsvector('spanish', ${products.name} || ' ' || ${products.model} || ' ' || COALESCE(${products.description}, '')) @@ plainto_tsquery('spanish', ${searchTerm})
-          OR ${products.name} ILIKE ${`%${searchTerm}%`}
-          OR ${products.model} ILIKE ${`%${searchTerm}%`}
-          OR ${products.storage} ILIKE ${`%${searchTerm}%`}
-          OR ${products.color} ILIKE ${`%${searchTerm}%`}
-        )`;
-        
-        conditions.push(searchCondition);
-      } catch (searchError) {
-        console.warn(`[SEARCH] Full-text search failed for term "${searchTerm}", falling back to ILIKE:`, searchError);
-        
-        // Fallback to safe ILIKE search if full-text search fails
-        const safeSearchCondition = sql`(
-          ${products.name} ILIKE ${`%${searchTerm}%`}
-          OR ${products.model} ILIKE ${`%${searchTerm}%`}
-          OR ${products.storage} ILIKE ${`%${searchTerm}%`}
-          OR ${products.color} ILIKE ${`%${searchTerm}%`}
-        )`;
-        
-        conditions.push(safeSearchCondition);
-      }
+      // Simplified search - only name and model
+      const searchCondition = or(
+        ilike(products.name, `%${searchTerm}%`),
+        ilike(products.model, `%${searchTerm}%`),
+        ilike(products.description, `%${searchTerm}%`)
+      );
+      conditions.push(searchCondition);
     }
     
     // Apply filters
     if (filters.model) {
       conditions.push(eq(products.model, filters.model));
     }
-    if (filters.condition) {
-      conditions.push(eq(products.condition, filters.condition));
-    }
     if (filters.category) {
       conditions.push(eq(products.category, filters.category));
     }
-    if (filters.storage) {
-      conditions.push(eq(products.storage, filters.storage));
-    }
-    if (filters.color) {
-      conditions.push(eq(products.color, filters.color));
-    }
     
-    // Price filtering
-    if (filters.priceRange) {
-      const priceRanges = {
-        low: [0, 400],
-        mid: [400, 600],
-        high: [600, 99999]
-      };
-      const range = priceRanges[filters.priceRange as keyof typeof priceRanges];
-      if (range) {
-        conditions.push(gte(products.price, String(range[0])));
-        conditions.push(lt(products.price, String(range[1])));
-      }
-    } else {
-      if (filters.minPrice !== undefined) {
-        conditions.push(gte(products.price, String(filters.minPrice)));
-      }
-      if (filters.maxPrice !== undefined) {
-        conditions.push(lte(products.price, String(filters.maxPrice)));
-      }
-    }
+    // NOTE: Variant-specific filters (condition, storage, color, price) temporarily disabled
+    // Will be re-implemented with JOIN to product_variants
     
-    // Enhanced sorting with relevance scoring
-    let orderByClause;
-    if (filters.search && filters.search.trim()) {
-      // Relevance-based sorting when searching
-      const searchTerm = filters.search.trim();
-      orderByClause = sql`(
-        CASE 
-          WHEN ${products.name} ILIKE ${`${searchTerm}%`} THEN 1
-          WHEN ${products.model} ILIKE ${`${searchTerm}%`} THEN 2
-          WHEN ${products.name} ILIKE ${`%${searchTerm}%`} THEN 3
-          WHEN ${products.model} ILIKE ${`%${searchTerm}%`} THEN 4
-          ELSE 5
-        END
-      ), ${desc(products.createdAt)}`;
-    } else {
-      // Standard sorting
-      switch (filters.sortBy) {
-        case 'price-asc':
-          orderByClause = asc(products.price);
-          break;
-        case 'price-desc':
-          orderByClause = desc(products.price);
-          break;
-        case 'name':
-          orderByClause = asc(products.name);
-          break;
-        case 'condition':
-          orderByClause = asc(products.condition);
-          break;
-        case 'battery':
-          orderByClause = desc(products.batteryHealth);
-          break;
-        default:
-          orderByClause = desc(products.createdAt);
-          break;
-      }
+    // Standard sorting
+    let orderByClause = desc(products.createdAt);
+    if (filters.sortBy === 'name') {
+      orderByClause = asc(products.name);
     }
     
     // Execute main query
@@ -629,16 +514,16 @@ export class DatabaseStorage implements IStorage {
     
     console.log(`[PERF] searchProducts: ${queryTime}ms CACHE MISS (${result.products.length} products)`);
     
-    // Track search analytics
-    if (filters.search) {
-      await this.trackSearchAnalytics({
-        searchTerm: filters.search,
-        resultsCount: result.products.length,
-        filters: filters,
-        searchType: 'search',
-        responseTime: queryTime
-      });
-    }
+    // Track search analytics - temporarily disabled due to SQL error
+    // if (filters.search) {
+    //   await this.trackSearchAnalytics({
+    //     searchTerm: filters.search,
+    //     resultsCount: result.products.length,
+    //     filters: filters,
+    //     searchType: 'search',
+    //     responseTime: queryTime
+    //   });
+    // }
     
     this.setCache(cacheKey, result, 60000); // Cache for 1 minute
     return result;
@@ -659,43 +544,23 @@ export class DatabaseStorage implements IStorage {
     const suggestions: SearchSuggestion[] = [];
     const queryLower = query.toLowerCase();
     
-    // Get distinct values for different suggestion types
-    const [modelsData, storageData, colorsData, productNames] = await Promise.all([
+    // Simplified - only product names and models
+    const [modelsData, productNames] = await Promise.all([
       // Models
       db.select({ value: products.model, count: sql<number>`count(*)` })
         .from(products)
         .where(and(
-          eq(products.inStock, true),
+          eq(products.isActive, true),
           ilike(products.model, `%${query}%`)
         ))
         .groupBy(products.model)
-        .orderBy(desc(sql`count(*)`)),
-      
-      // Storage options
-      db.select({ value: products.storage, count: sql<number>`count(*)` })
-        .from(products)
-        .where(and(
-          eq(products.inStock, true),
-          ilike(products.storage, `%${query}%`)
-        ))
-        .groupBy(products.storage)
-        .orderBy(desc(sql`count(*)`)),
-      
-      // Colors
-      db.select({ value: products.color, count: sql<number>`count(*)` })
-        .from(products)
-        .where(and(
-          eq(products.inStock, true),
-          ilike(products.color, `%${query}%`)
-        ))
-        .groupBy(products.color)
         .orderBy(desc(sql`count(*)`)),
       
       // Product names
       db.select({ name: products.name, model: products.model })
         .from(products)
         .where(and(
-          eq(products.inStock, true),
+          eq(products.isActive, true),
           or(
             ilike(products.name, `%${query}%`),
             ilike(products.model, `%${query}%`)
@@ -713,26 +578,8 @@ export class DatabaseStorage implements IStorage {
       });
     });
     
-    // Add storage suggestions
-    storageData.slice(0, 3).forEach(item => {
-      suggestions.push({
-        value: item.value,
-        type: 'storage',
-        count: Number(item.count)
-      });
-    });
-    
-    // Add color suggestions
-    colorsData.slice(0, 2).forEach(item => {
-      suggestions.push({
-        value: item.value,
-        type: 'color',
-        count: Number(item.count)
-      });
-    });
-    
     // Add product suggestions
-    productNames.slice(0, 2).forEach(item => {
+    productNames.slice(0, 5).forEach(item => {
       suggestions.push({
         value: item.name,
         type: 'product',
@@ -754,13 +601,13 @@ export class DatabaseStorage implements IStorage {
     
     const result = suggestions.slice(0, limit);
     
-    // Track autocomplete analytics
-    await this.trackSearchAnalytics({
-      searchTerm: query,
-      resultsCount: result.length,
-      searchType: 'autocomplete',
-      responseTime: 0
-    });
+    // Track autocomplete analytics - temporarily disabled due to SQL error
+    // await this.trackSearchAnalytics({
+    //   searchTerm: query,
+    //   resultsCount: result.length,
+    //   searchType: 'autocomplete',
+    //   responseTime: 0
+    // });
     
     this.setCache(cacheKey, result, 300000); // Cache for 5 minutes
     return result;
@@ -813,69 +660,33 @@ export class DatabaseStorage implements IStorage {
       return cached;
     }
     
-    // Base conditions (apply existing filters except the one we're getting facets for)
-    const baseConditions = [eq(products.inStock, true)];
+    // Simplified - only models facet from base products
+    const baseConditions = [eq(products.isActive, true)];
     
-    // Apply search filter if present
     if (filters?.search && filters.search.trim()) {
       const searchTerm = filters.search.trim();
       baseConditions.push(or(
         ilike(products.name, `%${searchTerm}%`),
         ilike(products.model, `%${searchTerm}%`),
-        ilike(products.description, `%${searchTerm}%`),
-        ilike(products.storage, `%${searchTerm}%`),
-        ilike(products.color, `%${searchTerm}%`)
+        ilike(products.description, `%${searchTerm}%`)
       ) as any);
     }
     
-    // Get facets in parallel
-    const [modelsFacets, storageFacets, colorsFacets, conditionsFacets] = await Promise.all([
-      // Models facets
-      db.select({ 
-        value: products.model, 
-        count: sql<number>`count(*)` 
-      })
-      .from(products)
-      .where(and(...baseConditions, filters?.model ? sql`1=0` : sql`1=1`)) // Exclude current model filter
-      .groupBy(products.model)
-      .orderBy(desc(sql`count(*)`)),
-      
-      // Storage facets
-      db.select({ 
-        value: products.storage, 
-        count: sql<number>`count(*)` 
-      })
-      .from(products)
-      .where(and(...baseConditions, filters?.storage ? sql`1=0` : sql`1=1`)) // Exclude current storage filter
-      .groupBy(products.storage)
-      .orderBy(desc(sql`count(*)`)),
-      
-      // Colors facets
-      db.select({ 
-        value: products.color, 
-        count: sql<number>`count(*)` 
-      })
-      .from(products)
-      .where(and(...baseConditions, filters?.color ? sql`1=0` : sql`1=1`)) // Exclude current color filter
-      .groupBy(products.color)
-      .orderBy(desc(sql`count(*)`)),
-      
-      // Conditions facets
-      db.select({ 
-        value: products.condition, 
-        count: sql<number>`count(*)` 
-      })
-      .from(products)
-      .where(and(...baseConditions, filters?.condition ? sql`1=0` : sql`1=1`)) // Exclude current condition filter
-      .groupBy(products.condition)
-      .orderBy(desc(sql`count(*)`))
-    ]);
+    // Only get models facet - variants facets will be added later
+    const modelsFacets = await db.select({ 
+      value: products.model, 
+      count: sql<number>`count(*)` 
+    })
+    .from(products)
+    .where(and(...baseConditions))
+    .groupBy(products.model)
+    .orderBy(desc(sql`count(*)`));
     
     const facets = {
       models: modelsFacets.map(f => ({ value: f.value, count: Number(f.count) })),
-      storage: storageFacets.map(f => ({ value: f.value, count: Number(f.count) })),
-      colors: colorsFacets.map(f => ({ value: f.value, count: Number(f.count) })),
-      conditions: conditionsFacets.map(f => ({ value: f.value, count: Number(f.count) })),
+      storage: [], // TODO: Get from variants
+      colors: [], // TODO: Get from variants
+      conditions: [], // TODO: Get from variants
       priceRanges: [
         { min: 0, max: 300, count: 0 },
         { min: 300, max: 600, count: 0 },
@@ -1618,29 +1429,14 @@ export class DatabaseStorage implements IStorage {
       return cached;
     }
 
-    // For this implementation, we'll use the stockQuantity field from products
-    const result = await db
-      .select({
-        productId: products.id,
-        productName: products.name,
-        productModel: products.model,
-        currentStock: products.stockQuantity,
-      })
-      .from(products)
-      .where(
-        and(
-          lte(products.stockQuantity, threshold),
-          eq(products.inStock, true)
-        )
-      )
-      .limit(50);
-
-    const formattedResult = result.map(row => ({
-      productId: row.productId,
-      productName: row.productName,
-      productModel: row.productModel,
-      currentStock: row.currentStock || 0,
-    }));
+    // NOTE: Stock is now in product_variants, this needs to be rewritten with JOIN
+    // Temporarily returning empty array
+    const formattedResult: Array<{
+      productId: string;
+      productName: string;
+      productModel: string;
+      currentStock: number;
+    }> = [];
 
     this.setCache(cacheKey, formattedResult, 60000); // 1-minute cache (more dynamic)
     return formattedResult;

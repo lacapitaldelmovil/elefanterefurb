@@ -67,8 +67,34 @@ All major features and mobile optimizations have been successfully implemented a
   - Added PATCH endpoint `/api/admin/orders/:orderId` for order modifications
   - Full admin dashboard with product inventory selection and stock management
 
-### 🎯 System Complete
-All major e-commerce features, mobile optimizations, admin management tools, renting system, enterprise solutions, analytics dashboard, and dynamic variant selection are production-ready.
+### ⚠️ Product Variants Refactoring (In Progress - October 2025)
+**Schema Migration Completed:**
+- Restructured database: `products` table now stores base product info only (name, model, description, specs, images, category)
+- Added `product_variants` table for variant-specific data (storage, color, condition, batteryHealth, price, stockQuantity)
+- Prevents duplicate products like "iPhone 15 128GB Black Grade A" as separate entries
+- Migrated 33 existing products to new structure (1 base product → multiple variants)
+
+**Current Status:**
+- ✅ Database schema refactored successfully
+- ✅ Added CRUD endpoints for variants (`/api/admin/products/:productId/variants`)
+- ✅ Backend storage methods updated (basic functionality)
+- ⚠️ **Incomplete:** Many storage.ts functions temporarily simplified (search/filter/analytics need JOIN implementation)
+- ⚠️ **Incomplete:** Admin form still has old schema fields, needs variant management UI
+- ⚠️ **Incomplete:** Frontend catalog/detail pages not updated to display variants properly
+
+**What's Needed to Complete:**
+1. Implement JOIN queries in storage.ts to restore variant-based filtering/sorting (price, storage, color, condition)
+2. Create transactional API endpoint to create product + variants in one call
+3. Refactor admin form to manage variant arrays with proper validation
+4. Update catalog and product detail pages to work with new variant system
+
+**Technical Debt:**
+- Search analytics temporarily disabled due to SQL error
+- Low inventory tracking disabled (needs JOIN to product_variants)
+- Price-based filters/sorting commented out (needs aggregate functions on variants)
+
+### 🎯 System Status
+Core e-commerce features, mobile optimizations, admin tools, renting system, enterprise solutions, and analytics are production-ready. Product variants refactor is partially complete - basic structure works but advanced features need JOIN implementation.
 
 ## System Architecture
 
