@@ -375,7 +375,7 @@ export class DatabaseStorage implements IStorage {
       return cached;
     }
     
-    const conditions: any[] = [eq(products.inStock, true)];
+    const conditions: any[] = [eq(products.isActive, true)];
     
     if (filters?.model) {
       conditions.push(eq(products.model, filters.model));
