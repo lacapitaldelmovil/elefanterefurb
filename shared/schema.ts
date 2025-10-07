@@ -19,42 +19,28 @@ export const users = pgTable("users", {
 
 export const products = pgTable("products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(), // iPhone 14 Pro
-  model: text("model").notNull(), // iphone-14-pro, iphone-13, etc
-  images: text("images").array().notNull(), // General product images
-  description: text("description"),
-  specs: jsonb("specs"), // JSON with technical specifications
-  category: text("category"), // budget, parents, cameras, storage
-  // Dropshipping/Vendor fields
-  vendorId: varchar("vendor_id"), // null = platform-owned product
-  isPlatformOwned: boolean("is_platform_owned").default(true).notNull(),
-  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("15.00"), // Platform commission percentage (e.g., 15.00%)
-  vendorSku: varchar("vendor_sku", { length: 100 }), // Vendor's internal SKU
-  isActive: boolean("is_active").default(true).notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => ({
-  // Unique vendor SKU per vendor
-  vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
-}));
-
-export const productVariants = pgTable("product_variants", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
-  storage: text("storage").notNull(), // 128GB, 256GB, etc
-  color: text("color").notNull(), // Negro, Blanco, etc
-  condition: text("condition").notNull(), // A, B, C
-  batteryHealth: integer("battery_health").notNull(), // 85-100%
-  sku: varchar("sku", { length: 100 }), // Unique SKU per variant
+  name: text("name").notNull(),
+  model: text("model").notNull(),
+  storage: text("storage").notNull(),
+  color: text("color").notNull(),
+  condition: text("condition").notNull(),
+  batteryHealth: integer("battery_health").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   originalPrice: decimal("original_price", { precision: 10, scale: 2 }),
   stockQuantity: integer("stock_quantity").default(0).notNull(),
   lowStockThreshold: integer("low_stock_threshold").default(5).notNull(),
-  images: text("images").array(), // Variant-specific images (optional)
+  images: text("images").array().notNull(),
+  description: text("description"),
+  specs: jsonb("specs"),
+  category: text("category"),
+  vendorId: varchar("vendor_id"),
+  isPlatformOwned: boolean("is_platform_owned").default(true).notNull(),
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("15.00"),
+  vendorSku: varchar("vendor_sku", { length: 100 }),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
-  // Ensure unique combination of product, storage, color, and condition
-  productVariantUnique: unique().on(table.productId, table.storage, table.color, table.condition),
+  vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
 }));
 
 export const tradeIns = pgTable("trade_ins", {
@@ -406,11 +392,6 @@ export const insertProductSchema = createInsertSchema(products).omit({
   createdAt: true,
 });
 
-export const insertProductVariantSchema = createInsertSchema(productVariants).omit({
-  id: true,
-  createdAt: true,
-});
-
 export const insertTradeInSchema = createInsertSchema(tradeIns).omit({
   id: true,
   createdAt: true,
@@ -597,17 +578,9 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
 }));
 
 export const productsRelations = relations(products, ({ many }) => ({
-  variants: many(productVariants),
   reviews: many(reviews),
   wishlist: many(wishlist),
   stockMovements: many(stockMovements),
-}));
-
-export const productVariantsRelations = relations(productVariants, ({ one }) => ({
-  product: one(products, {
-    fields: [productVariants.productId],
-    references: [products.id],
-  }),
 }));
 
 export const wishlistRelations = relations(wishlist, ({ one }) => ({
@@ -654,9 +627,6 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type Product = typeof products.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;
-
-export type ProductVariant = typeof productVariants.$inferSelect;
-export type InsertProductVariant = z.infer<typeof insertProductVariantSchema>;
 
 export type TradeIn = typeof tradeIns.$inferSelect;
 export type InsertTradeIn = z.infer<typeof insertTradeInSchema>;
