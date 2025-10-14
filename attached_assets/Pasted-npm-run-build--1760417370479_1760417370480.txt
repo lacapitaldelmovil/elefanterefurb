@@ -1,0 +1,97 @@
+npm run build                                                                                                                                    
+pablosalas@MacBook-Air-2 RefurbSwap % npm run build
+Debugger attached.
+
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+
+sh: vite: command not found
+Waiting for the debugger to disconnect...
+pablosalas@MacBook-Air-2 RefurbSwap % npm install vite --save-dev
+Debugger attached.
+npm warn deprecated csurf@1.11.0: This package is archived and no longer maintained. For support, visit https://github.com/expressjs/express/discussions
+npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.is
+npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.is
+
+added 605 packages, and audited 606 packages in 23s
+
+79 packages are looking for funding
+  run `npm fund` for details
+
+10 vulnerabilities (5 low, 5 moderate)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+Waiting for the debugger to disconnect...
+pablosalas@MacBook-Air-2 RefurbSwap % npm install esbuild --save-dev
+Debugger attached.
+
+changed 2 packages, and audited 606 packages in 5s
+
+79 packages are looking for funding
+  run `npm fund` for details
+
+10 vulnerabilities (5 low, 5 moderate)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+Waiting for the debugger to disconnect...
+pablosalas@MacBook-Air-2 RefurbSwap % npm run build
+Debugger attached.
+
+> rest-express@1.0.0 build
+> vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist
+
+Debugger attached.
+vite v5.4.20 building for production...
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 3750 modules transformed.
+../dist/public/index.html                                                 2.79 kB │ gzip:   1.09 kB
+../dist/public/assets/logo final elefante_1759643391495-BcX9ntUD.png    615.82 kB
+../dist/public/assets/index-pS3ohRty.css                                 89.26 kB │ gzip:  14.73 kB
+../dist/public/assets/index-Bit_YJYj.js                               1,173.30 kB │ gzip: 334.88 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 13.61s
+Waiting for the debugger to disconnect...
+
+  dist/index.js  266.5kb
+
+⚡ Done in 34ms
+Waiting for the debugger to disconnect...
+pablosalas@MacBook-Air-2 RefurbSwap % npm start
+Debugger attached.
+
+> rest-express@1.0.0 start
+> NODE_ENV=production node dist/index.js
+
+Debugger attached.
+Waiting for the debugger to disconnect...
+file:///Users/pablosalas/elefanterefurb%202025/RefurbSwap/dist/index.js:686
+  throw new Error(
+        ^
+
+Error: DATABASE_URL must be set. Did you forget to provision a database?
+    at file:///Users/pablosalas/elefanterefurb%202025/RefurbSwap/dist/index.js:686:9
+    at ModuleJob.run (node:internal/modules/esm/module_job:274:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:644:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:98:5)
+
+Node.js v23.11.0
+Waiting for the debugger to disconnect...
+pablosalas@MacBook-Air-2 RefurbSwap % 
