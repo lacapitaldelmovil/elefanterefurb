@@ -86,11 +86,11 @@ export default function Home() {
   ];
 
   return (
-    <div>
+    <div className="bg-red-500">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-background via-background to-muted/30">
+      <section className="relative overflow-hidden bg-red-600">
         {/* Animated background elements */}
-        <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 overflow-hidden bg-red-700">
           <div className="absolute -top-1/2 -right-1/2 w-[1000px] h-[1000px] rounded-full bg-primary/5 blur-3xl animate-pulse"></div>
           <div className="absolute -bottom-1/2 -left-1/2 w-[800px] h-[800px] rounded-full bg-secondary/5 blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
         </div>
