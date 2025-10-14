@@ -25,8 +25,12 @@ export const products = pgTable("products", {
   color: text("color").notNull(),
   condition: text("condition").notNull(),
   batteryHealth: integer("battery_health").notNull(),
-  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(), // Deprecated: kept for backwards compatibility, use priceEur
+  priceEur: decimal("price_eur", { precision: 10, scale: 2 }).notNull().default('0'),
+  priceMxn: decimal("price_mxn", { precision: 10, scale: 2 }),
   originalPrice: decimal("original_price", { precision: 10, scale: 2 }),
+  originalPriceEur: decimal("original_price_eur", { precision: 10, scale: 2 }),
+  originalPriceMxn: decimal("original_price_mxn", { precision: 10, scale: 2 }),
   stockQuantity: integer("stock_quantity").default(0).notNull(),
   lowStockThreshold: integer("low_stock_threshold").default(5).notNull(),
   images: text("images").array().notNull(),

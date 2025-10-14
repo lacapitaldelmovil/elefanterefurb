@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { RegionSwitcher } from "@/components/layout/region-switcher";
 import logoElefante from "@assets/logo final elefante_1759643391495.png";
 
 export default function Header() {
@@ -34,9 +35,9 @@ export default function Header() {
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-2 sm:space-x-3 group" data-testid="link-home">
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all duration-200 group-hover:scale-105 bg-white dark:bg-slate-800">
-              <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-cover" />
+              <img src={logoElefante} alt="RefurbSwap Logo" className="w-full h-full object-cover" />
             </div>
-            <span className="text-lg sm:text-xl lg:text-2xl font-bold text-foreground tracking-tight">ElefanteRefurb</span>
+            <span className="text-lg sm:text-xl lg:text-2xl font-bold text-foreground tracking-tight">RefurbSwap</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -58,6 +59,9 @@ export default function Header() {
 
           {/* Cart, Comparison, User Menu & Mobile Menu */}
           <div className="flex items-center space-x-2">
+            {/* Region Switcher */}
+            <RegionSwitcher />
+            
             <Button
               variant="ghost"
               size="sm"

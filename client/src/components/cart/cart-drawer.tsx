@@ -2,12 +2,14 @@ import { X, Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/lib/cart-store";
 import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
+import { usePrice } from "@/hooks/use-price";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
 export default function CartDrawer() {
   const { items, isOpen, removeItem, updateQuantity, setCartOpen, getTotal, clearCart } = useCartStore();
+  const { format: formatPrice } = usePrice();
   const [isSwipeClosing, setIsSwipeClosing] = useState(false);
 
   // Handle swipe-to-close gestures with edge detection
@@ -94,7 +96,7 @@ export default function CartDrawer() {
                       {item.product.storage} • {item.product.color}
                     </p>
                     <p className="text-sm font-semibold text-foreground" data-testid={`text-cart-price-${item.product.id}`}>
-                      €{item.product.price}
+                      {formatPrice(item.product.price)}
                     </p>
                     
                     <div className="flex items-center mt-2 space-x-3">
@@ -144,7 +146,7 @@ export default function CartDrawer() {
             <div className="space-y-4">
               <div className="flex justify-between text-lg font-semibold text-foreground">
                 <span>Total:</span>
-                <span data-testid="text-cart-total">€{total.toFixed(2)}</span>
+                <span data-testid="text-cart-total">{formatPrice(total)}</span>
               </div>
               <Link href="/cart">
                 <Button

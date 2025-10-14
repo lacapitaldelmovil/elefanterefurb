@@ -102,7 +102,7 @@ export default function AuthPage() {
           {/* Left side - Authentication Form */}
           <div className="w-full max-w-md mx-auto lg:mx-0">
             <div className="text-center mb-8">
-              <div className="flex items-center justify-center mb-4">
+                            <div className="flex items-center justify-center mb-4">
                 <div className="w-20 h-20 rounded-full overflow-hidden bg-white dark:bg-gray-800 shadow-lg flex items-center justify-center p-2">
                   <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-cover" />
                 </div>

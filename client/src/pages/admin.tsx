@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -58,7 +60,11 @@ const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
   specs: z.string(),
   price: z.string(),
+  priceEur: z.string(),
+  priceMxn: z.string().optional(),
   originalPrice: z.string().optional(),
+  originalPriceEur: z.string().optional(),
+  originalPriceMxn: z.string().optional(),
   batteryHealth: z.number().min(0).max(100),
 });
 
@@ -72,7 +78,11 @@ const createProductSchema = createProductFormSchema.extend({
     }
   }),
   price: z.string().transform((val) => parseFloat(val) || 0),
+  priceEur: z.string().transform((val) => parseFloat(val) || 0),
+  priceMxn: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
   originalPrice: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
+  originalPriceEur: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
+  originalPriceMxn: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
 });
 
 type CreateProductFormData = z.infer<typeof createProductFormSchema>;
@@ -81,6 +91,8 @@ type CreateProductData = z.infer<typeof createProductSchema>;
 export default function AdminDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { format: formatPrice, currency } = usePrice();
+  const { region } = useRegion();
 
   // Real-time stock monitoring for admin
   const { 
@@ -667,15 +679,63 @@ export default function AdminDashboard() {
                         />
                       </div>
 
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="priceEur"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Precio España (EUR €)</FormLabel>
+                              <FormControl>
+                                <Input placeholder="649.00" {...field} data-testid="input-product-price-eur" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="priceMxn"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Precio México (MX$) - Opcional</FormLabel>
+                              <FormControl>
+                                <Input placeholder="13299.00" {...field} value={field.value || ""} data-testid="input-product-price-mxn" />
+                              </FormControl>
+                              <FormMessage />
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Si no se especifica, se usará el precio EUR
+                              </p>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
                       <div className="grid grid-cols-3 gap-4">
                         <FormField
                           control={form.control}
                           name="price"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Precio (€)</FormLabel>
+                              <FormLabel>Precio Legacy (EUR €)</FormLabel>
                               <FormControl>
                                 <Input placeholder="649.00" {...field} data-testid="input-product-price" />
+                              </FormControl>
+                              <FormMessage />
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Para compatibilidad - usar priceEur
+                              </p>
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="originalPriceEur"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Precio Original EUR (€) - Opcional</FormLabel>
+                              <FormControl>
+                                <Input placeholder="999.00" {...field} value={field.value || ""} data-testid="input-product-original-price-eur" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -683,17 +743,20 @@ export default function AdminDashboard() {
                         />
                         <FormField
                           control={form.control}
-                          name="originalPrice"
+                          name="originalPriceMxn"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Precio Original (€)</FormLabel>
+                              <FormLabel>Precio Original MXN ($) - Opcional</FormLabel>
                               <FormControl>
-                                <Input placeholder="999.00" {...field} value={field.value || ""} data-testid="input-product-original-price" />
+                                <Input placeholder="19999.00" {...field} value={field.value || ""} data-testid="input-product-original-price-mxn" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4">
                         <FormField
                           control={form.control}
                           name="batteryHealth"
@@ -1044,15 +1107,63 @@ export default function AdminDashboard() {
                       />
                     </div>
 
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="priceEur"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Precio España (EUR €)</FormLabel>
+                            <FormControl>
+                              <Input placeholder="599.00" {...field} data-testid="input-edit-product-price-eur" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="priceMxn"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Precio México (MX$) - Opcional</FormLabel>
+                            <FormControl>
+                              <Input placeholder="12299.00" {...field} value={field.value || ""} data-testid="input-edit-product-price-mxn" />
+                            </FormControl>
+                            <FormMessage />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Si no se especifica, se usará el precio EUR
+                            </p>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
                     <div className="grid grid-cols-3 gap-4">
                       <FormField
                         control={form.control}
                         name="price"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Precio</FormLabel>
+                            <FormLabel>Precio Legacy (EUR €)</FormLabel>
                             <FormControl>
                               <Input placeholder="599" {...field} data-testid="input-edit-product-price" />
+                            </FormControl>
+                            <FormMessage />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Para compatibilidad - usar priceEur
+                            </p>
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="originalPriceEur"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Precio Original EUR (€) - Opcional</FormLabel>
+                            <FormControl>
+                              <Input placeholder="899.00" {...field} value={field.value || ""} data-testid="input-edit-product-original-price-eur" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -1060,17 +1171,20 @@ export default function AdminDashboard() {
                       />
                       <FormField
                         control={form.control}
-                        name="originalPrice"
+                        name="originalPriceMxn"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Precio Original</FormLabel>
+                            <FormLabel>Precio Original MXN ($) - Opcional</FormLabel>
                             <FormControl>
-                              <Input placeholder="899" {...field} data-testid="input-edit-product-original-price" />
+                              <Input placeholder="17999.00" {...field} value={field.value || ""} data-testid="input-edit-product-original-price-mxn" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4">
                       <FormField
                         control={form.control}
                         name="batteryHealth"
@@ -1310,7 +1424,8 @@ export default function AdminDashboard() {
                         <TableHead className="min-w-[150px]">Producto</TableHead>
                         <TableHead className="min-w-[120px]">Modelo</TableHead>
                         <TableHead className="min-w-[100px]">Variantes</TableHead>
-                        <TableHead className="min-w-[100px]">Precio</TableHead>
+                        <TableHead className="min-w-[120px]">Precio EUR</TableHead>
+                        <TableHead className="min-w-[120px]">Precio MXN</TableHead>
                         <TableHead className="min-w-[100px]">Condición</TableHead>
                         <TableHead className="min-w-[80px]">Stock</TableHead>
                         <TableHead className="min-w-[150px]">Acciones</TableHead>
@@ -1319,7 +1434,7 @@ export default function AdminDashboard() {
                   <TableBody>
                     {productsLoading ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center">Cargando productos...</TableCell>
+                        <TableCell colSpan={8} className="text-center">Cargando productos...</TableCell>
                       </TableRow>
                     ) : (
                       (products as any[]).map((product: any) => {
@@ -1345,7 +1460,28 @@ export default function AdminDashboard() {
                             <TableCell>
                               <Badge variant="outline">{variantCount} variante(s)</Badge>
                             </TableCell>
-                            <TableCell>€{product.price}</TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">€{product.priceEur || product.price}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {product.originalPriceEur && (
+                                    <span className="line-through">€{product.originalPriceEur}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">
+                                  {product.priceMxn ? `$${product.priceMxn} MXN` : '-'}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  {product.originalPriceMxn && (
+                                    <span className="line-through">${product.originalPriceMxn}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
                             <TableCell>
                               <Badge variant={product.condition === 'A' ? 'default' : product.condition === 'B' ? 'secondary' : 'outline'}>
                                 {product.condition}
@@ -2276,7 +2412,12 @@ export default function AdminDashboard() {
                         <TableRow key={plan.id} data-testid={`row-plan-${plan.id}`}>
                           <TableCell className="font-medium">{plan.name}</TableCell>
                           <TableCell className="max-w-xs truncate">{plan.description}</TableCell>
-                          <TableCell>€{plan.priceMonthly}</TableCell>
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">€{plan.priceMonthly}</div>
+                              <div className="text-xs text-muted-foreground">{formatPrice(parseFloat(plan.priceMonthly))}/mes</div>
+                            </div>
+                          </TableCell>
                           <TableCell>{plan.minimumMonths} meses</TableCell>
                           <TableCell>
                             <div className="text-sm">

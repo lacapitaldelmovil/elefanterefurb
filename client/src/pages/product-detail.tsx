@@ -17,6 +17,9 @@ import { Product, Review } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
 import { cn } from "@/lib/utils";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
+import { getPriceForRegion } from "@/lib/i18n";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -38,6 +41,8 @@ export default function ProductDetail() {
     isInComparison, 
     canAddToComparison 
   } = useComparisonStore();
+  const { format: formatPrice } = usePrice();
+  const { region } = useRegion();
 
   const { data: product, isLoading } = useQuery<Product>({
     queryKey: ["/api/products", id],
@@ -142,12 +147,37 @@ export default function ProductDetail() {
   // Use updated product data if available, fallback to selected variant
   const currentProduct = updatedProduct || selectedVariant;
 
+  // Calculate regional price
+  const currentPrice = useMemo(() => {
+    if (!currentProduct) return 0;
+    return getPriceForRegion(
+      parseFloat(currentProduct.priceEur || currentProduct.price || '0'),
+      currentProduct.priceMxn ? parseFloat(currentProduct.priceMxn) : null,
+      region
+    );
+  }, [currentProduct, region]);
+
+  const originalPrice = useMemo(() => {
+    if (!currentProduct) return null;
+    const eurOriginal = currentProduct.originalPriceEur || currentProduct.originalPrice;
+    if (!eurOriginal) return null;
+    return getPriceForRegion(
+      parseFloat(eurOriginal),
+      currentProduct.originalPriceMxn ? parseFloat(currentProduct.originalPriceMxn) : null,
+      region
+    );
+  }, [currentProduct, region]);
+
   // Dynamic SEO configuration (computed safely)
   const seoConfig = useMemo(() => {
     if (product && !isLoading) {
       return SEOTemplates.product({
         name: product.name,
-        price: parseFloat(product.price),
+        price: getPriceForRegion(
+          parseFloat(product.priceEur || product.price || '0'),
+          product.priceMxn ? parseFloat(product.priceMxn) : null,
+          region
+        ),
         condition: product.condition,
         storage: product.storage,
         description: product.description || `iPhone ${product.name} reacondicionado en estado ${product.condition}`
@@ -155,7 +185,7 @@ export default function ProductDetail() {
     }
     // Fallback to default SEO while loading
     return SEOTemplates.home();
-  }, [product, isLoading]);
+  }, [product, isLoading, region]);
 
   // Apply SEO at top level (React Hooks rule compliance)
   useSEO(seoConfig);
@@ -605,11 +635,11 @@ export default function ProductDetail() {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <span className="text-2xl sm:text-3xl font-bold text-foreground" data-testid="text-product-price">
-                    €{currentProduct.price}
+                    {formatPrice(currentPrice)}
                   </span>
-                  {currentProduct.originalPrice && (
+                  {originalPrice && (
                     <span className="text-base sm:text-lg text-muted-foreground line-through ml-2" data-testid="text-original-price">
-                      €{currentProduct.originalPrice}
+                      {formatPrice(originalPrice)}
                     </span>
                   )}
                 </div>
@@ -729,7 +759,7 @@ export default function ProductDetail() {
                 >
                   {isOutOfStock() 
                     ? 'Producto Agotado'
-                    : `Añadir al carrito - €${(parseFloat(currentProduct.price) * quantity).toFixed(2)}`
+                    : `Añadir al carrito - ${formatPrice(currentPrice * quantity)}`
                   }
                 </Button>
                 

@@ -7,12 +7,17 @@ import ProductCard from "@/components/product/product-card";
 import ReviewCard from "@/components/reviews/review-card";
 import { Product, Review } from "@shared/schema";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
+import { getPriceForRegion } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import "@/styles/home.css";
 
 export default function Home() {
   // SEO optimization for homepage
   useSEO(SEOTemplates.home());
+  const { format: formatPrice } = usePrice();
+  const { region } = useRegion();
 
   const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
@@ -26,25 +31,29 @@ export default function Home() {
     { 
       id: "iphone-14", 
       name: "iPhone 14", 
-      price: "Desde €549", 
+      priceEur: 549,
+      priceMxn: 11999,
       image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-14-model-unselect-gallery-2-202303?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1676930655577"
     },
     { 
       id: "iphone-13", 
       name: "iPhone 13", 
-      price: "Desde €449", 
+      priceEur: 449,
+      priceMxn: 9999,
       image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-13-model-unselect-gallery-1-202207?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1654893619853"
     },
     { 
       id: "iphone-12", 
       name: "iPhone 12", 
-      price: "Desde €349", 
+      priceEur: 349,
+      priceMxn: 7999,
       image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-12-purple-select-2021?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1617130317000"
     },
     { 
       id: "iphone-se", 
       name: "iPhone SE", 
-      price: "Desde €249", 
+      priceEur: 249,
+      priceMxn: 5999,
       image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-se-midnight-select-202207?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1655326193763"
     },
   ];
@@ -79,54 +88,101 @@ export default function Home() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="gradient-hero border-b border-border relative overflow-hidden">
-        <div className="absolute inset-0 bg-grid-white/10 bg-[size:20px_20px] animate-grid-slide"></div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
-          <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 items-center">
-            <div className="space-y-6 sm:space-y-8">
-              <div className="space-y-4">
-                <div className="inline-flex items-center space-x-2 bg-primary/10 px-3 py-1.5 rounded-full">
-                  <span className="relative flex h-2 w-2">
+      <section className="relative overflow-hidden bg-gradient-to-br from-background via-background to-muted/30">
+        {/* Animated background elements */}
+        <div className="absolute inset-0 overflow-hidden">
+          <div className="absolute -top-1/2 -right-1/2 w-[1000px] h-[1000px] rounded-full bg-primary/5 blur-3xl animate-pulse"></div>
+          <div className="absolute -bottom-1/2 -left-1/2 w-[800px] h-[800px] rounded-full bg-secondary/5 blur-3xl animate-pulse" style={{animationDelay: '1s'}}></div>
+        </div>
+        
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-28">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            <div className="space-y-8 animate-fade-in">
+              <div className="space-y-6">
+                {/* Badge mejorado */}
+                <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-primary/10 to-secondary/10 backdrop-blur-sm px-4 py-2 rounded-full border border-primary/20 shadow-lg">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
                   </span>
-                  <span className="text-sm font-medium tracking-wide text-primary">
-                    iPhone Reacondicionados
+                  <span className="text-sm font-semibold tracking-wide bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                    iPhone Reacondicionados Premium
                   </span>
                 </div>
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground" data-testid="text-hero-title">
-                  iPhones <span className="text-gradient">Reacondicionados</span> con Garantía
+                
+                {/* Título con gradiente mejorado */}
+                <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black tracking-tight" data-testid="text-hero-title">
+                  <span className="text-foreground">iPhones </span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-accent to-secondary animate-gradient">
+                    Reacondicionados
+                  </span>
+                  <br />
+                  <span className="text-foreground">con Garantía</span>
                 </h1>
-                <p className="text-xl text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
-                  Dispositivos certificados con 12 meses de garantía y envío gratuito en 24 horas.
+                
+                <p className="text-xl sm:text-2xl text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
+                  Dispositivos <span className="font-semibold text-foreground">certificados</span> con <span className="font-semibold text-foreground">12 meses de garantía</span> y envío gratuito en 24 horas.
                 </p>
               </div>
-              <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                <div className="flex items-center">
-                  <Check className="w-5 h-5 text-green-500 mr-2" />
-                  <span>+10,000 iPhones vendidos</span>
+              
+              {/* Stats Cards mejorados */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <div className="bg-gradient-to-br from-card via-card to-muted/30 backdrop-blur-sm rounded-2xl p-4 border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 rounded-lg bg-primary/10">
+                      <Check className="w-5 h-5 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-black text-foreground">10K+</p>
+                      <p className="text-xs text-muted-foreground font-medium">Clientes Felices</p>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center">
-                  <Check className="w-5 h-5 text-blue-500 mr-2" />
-                  <span>Soporte 24/7</span>
+                
+                <div className="bg-gradient-to-br from-card via-card to-muted/30 backdrop-blur-sm rounded-2xl p-4 border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 rounded-lg bg-accent/10">
+                      <Star className="w-5 h-5 text-accent fill-accent" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-black text-foreground">4.9</p>
+                      <p className="text-xs text-muted-foreground font-medium">Valoración</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-gradient-to-br from-card via-card to-muted/30 backdrop-blur-sm rounded-2xl p-4 border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 col-span-2 sm:col-span-1">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 rounded-lg bg-secondary/10">
+                      <svg className="w-5 h-5 text-secondary" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"></path>
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-2xl font-black text-foreground">24h</p>
+                      <p className="text-xs text-muted-foreground font-medium">Envío Gratis</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                <Link href="/catalog">
+              
+              {/* CTAs mejorados */}
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Link href="/catalog" className="flex-1">
                   <Button 
                     size="lg"
-                    className="bg-secondary hover:bg-secondary/90 text-secondary-foreground px-8 py-3 text-base font-semibold"
+                    className="w-full bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary text-primary-foreground px-8 py-6 text-lg font-bold shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 group"
                     data-testid="button-shop-now"
                   >
                     Ver Catálogo
-                    <ArrowRight className="w-5 h-5 ml-2" />
+                    <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
                   </Button>
                 </Link>
-                <Link href="/trade-in">
+                <Link href="/trade-in" className="flex-1">
                   <Button 
                     variant="outline"
                     size="lg"
-                    className="border-2 px-8 py-3 text-base font-semibold"
+                    className="w-full border-2 border-border hover:border-primary bg-card/50 backdrop-blur-sm px-8 py-6 text-lg font-bold hover:bg-primary/10 transition-all duration-300 hover:scale-105 shadow-lg"
                     data-testid="button-trade-in"
                   >
                     Intercambia tu iPhone
@@ -134,68 +190,114 @@ export default function Home() {
                 </Link>
               </div>
               
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-border mt-8">
-                <div className="flex items-center space-x-2">
-                  <Shield className="w-5 h-5 text-secondary flex-shrink-0" />
-                  <span className="text-sm font-medium text-foreground">Garantía 12 meses</span>
+              {/* Trust badges mejorados */}
+              <div className="flex flex-wrap items-center gap-6 pt-6 border-t border-border/50">
+                <div className="flex items-center space-x-3 group">
+                  <div className="p-2 rounded-full bg-gradient-to-br from-primary/10 to-primary/5 group-hover:scale-110 transition-transform">
+                    <Shield className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-foreground">Garantía 12 meses</p>
+                    <p className="text-xs text-muted-foreground">Protección completa</p>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Check className="w-5 h-5 text-secondary flex-shrink-0" />
-                  <span className="text-sm font-medium text-foreground">Como nuevo</span>
+                <div className="flex items-center space-x-3 group">
+                  <div className="p-2 rounded-full bg-gradient-to-br from-accent/10 to-accent/5 group-hover:scale-110 transition-transform">
+                    <Check className="w-6 h-6 text-accent" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-foreground">Como nuevo</p>
+                    <p className="text-xs text-muted-foreground">Calidad certificada</p>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <svg className="w-5 h-5 text-secondary flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"></path>
-                  </svg>
-                  <span className="text-sm font-medium text-foreground">Envío gratis</span>
+                <div className="flex items-center space-x-3 group">
+                  <div className="p-2 rounded-full bg-gradient-to-br from-secondary/10 to-secondary/5 group-hover:scale-110 transition-transform">
+                    <svg className="w-6 h-6 text-secondary" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-foreground">Envío gratis</p>
+                    <p className="text-xs text-muted-foreground">24h península</p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="relative">
-              <img
-                src="https://images.unsplash.com/photo-1611472173362-3f53dbd65d80?auto=format&fit=crop&w=1200&h=800"
-                alt="iPhone lineup showcasing refurbished quality"
-                className="rounded-lg shadow-md w-full h-auto"
-                data-testid="img-hero"
-              />
+            {/* Hero image mejorada */}
+            <div className="relative group">
+              <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 via-accent/20 to-secondary/20 rounded-3xl blur-2xl opacity-50 group-hover:opacity-75 transition-opacity duration-500"></div>
+              <div className="relative">
+                <img
+                  src="https://images.unsplash.com/photo-1611472173362-3f53dbd65d80?auto=format&fit=crop&w=1200&h=800"
+                  alt="iPhone lineup showcasing refurbished quality"
+                  className="rounded-2xl shadow-2xl w-full h-auto transform group-hover:scale-[1.02] transition-transform duration-500 border-4 border-background"
+                  data-testid="img-hero"
+                />
+                {/* Overlay gradiente */}
+                <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-background/20 via-transparent to-transparent"></div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Popular Models */}
-      <section className="py-12 sm:py-16 lg:py-20 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-8 sm:mb-12 lg:mb-16">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground mb-3 sm:mb-4">Modelos Populares</h2>
-            <p className="text-base sm:text-lg lg:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+      <section className="py-16 sm:py-20 lg:py-24 relative overflow-hidden">
+        {/* Background decorativo */}
+        <div className="absolute inset-0 bg-gradient-to-b from-muted/30 via-background to-background"></div>
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-secondary/5 rounded-full blur-3xl"></div>
+        
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12 sm:mb-16 space-y-4 animate-fade-in">
+            <div className="inline-flex items-center justify-center space-x-2 bg-primary/10 backdrop-blur-sm px-4 py-2 rounded-full border border-primary/20">
+              <Star className="w-4 h-4 text-primary fill-primary" />
+              <span className="text-sm font-semibold text-primary">Más Vendidos</span>
+            </div>
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black text-foreground">
+              Modelos <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Populares</span>
+            </h2>
+            <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
               Encuentra el iPhone perfecto para ti con nuestros modelos más demandados
             </p>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
-            {popularModels.map((model) => (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
+            {popularModels.map((model, index) => (
               <Link key={model.id} href={`/catalog?model=${model.id}`}>
-              <Card className="card-elevated text-center cursor-pointer group border-border/50 overflow-hidden hover:border-primary/50 transition-colors duration-300" data-testid={`card-model-${model.id}`}>
-                <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/30 p-6 sm:p-8">
-                  <div className="relative aspect-square mb-4">
-                    <img
-                      src={model.image}
-                      alt={model.name}
-                      className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-110 drop-shadow-xl"
-                      data-testid={`img-model-${model.id}`}
-                    />
+                <Card 
+                  className="group relative overflow-hidden border-2 border-border/50 hover:border-primary/50 transition-all duration-500 hover:shadow-2xl hover:scale-105 bg-gradient-to-br from-card via-card to-muted/20" 
+                  data-testid={`card-model-${model.id}`}
+                  style={{animationDelay: `${index * 100}ms`}}
+                >
+                  {/* Glow effect on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                  
+                  <div className="relative bg-gradient-to-br from-muted/30 to-muted/10 p-8">
+                    <div className="relative aspect-square mb-4">
+                      <img
+                        src={model.image}
+                        alt={model.name}
+                        className="w-full h-full object-contain transition-all duration-700 group-hover:scale-110 group-hover:rotate-3 drop-shadow-2xl"
+                        data-testid={`img-model-${model.id}`}
+                      />
+                    </div>
+                    {/* Shine effect */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                   </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-background/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                </div>
-                  <CardContent className="p-3 sm:p-4 lg:p-6 bg-card">
-                    <h3 className="font-bold text-sm sm:text-base lg:text-lg text-foreground mb-1 sm:mb-2 group-hover:text-accent transition-colors duration-200" data-testid={`text-model-name-${model.id}`}>
+                  
+                  <CardContent className="p-4 sm:p-6 bg-card relative">
+                    <h3 className="font-bold text-base sm:text-lg text-foreground mb-2 group-hover:text-primary transition-colors duration-300" data-testid={`text-model-name-${model.id}`}>
                       {model.name}
                     </h3>
-                    <p className="text-sm sm:text-base text-accent font-semibold" data-testid={`text-model-price-${model.id}`}>
-                      {model.price}
+                    <p className="text-lg sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary" data-testid={`text-model-price-${model.id}`}>
+                      Desde {formatPrice(getPriceForRegion(model.priceEur, model.priceMxn, region))}
                     </p>
+                    {/* Hover arrow */}
+                    <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transform translate-x-2 group-hover:translate-x-0 transition-all duration-300">
+                      <ArrowRight className="w-5 h-5 text-primary" />
+                    </div>
                   </CardContent>
                 </Card>
               </Link>

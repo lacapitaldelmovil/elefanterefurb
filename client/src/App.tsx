@@ -20,11 +20,18 @@ import AdminDashboard from "@/pages/admin";
 import NotificationPreferencesPage from "@/pages/notification-preferences";
 import Renting from "@/pages/renting";
 import Enterprise from "@/pages/enterprise";
+import Terms from "@/pages/terms";
+import LegalTerms from "@/pages/legal-terms";
+import Privacy from "@/pages/privacy";
+import Shipping from "@/pages/shipping";
+import Returns from "@/pages/returns";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import BottomNav from "@/components/layout/bottom-nav";
 import CartDrawer from "@/components/cart/cart-drawer";
 import { AuthProvider } from "@/hooks/use-auth";
+import { RegionProvider } from "@/hooks/use-region";
+import { RegionSelector } from "@/components/region-selector";
 import { ProtectedRoute } from "@/lib/protected-route";
 
 function Router() {
@@ -39,12 +46,15 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider>
-          <Router />
-          <Toaster />
-        </TooltipProvider>
-      </AuthProvider>
+      <RegionProvider>
+        <AuthProvider>
+          <TooltipProvider>
+            <RegionSelector />
+            <Router />
+            <Toaster />
+          </TooltipProvider>
+        </AuthProvider>
+      </RegionProvider>
     </QueryClientProvider>
   );
 }
@@ -65,6 +75,11 @@ function AppWithAuth() {
           <Route path="/track" component={OrderTrackingPage} />
           <Route path="/renting" component={Renting} />
           <Route path="/enterprise" component={Enterprise} />
+          <Route path="/terms" component={Terms} />
+          <Route path="/legal-terms" component={LegalTerms} />
+          <Route path="/privacy" component={Privacy} />
+          <Route path="/shipping" component={Shipping} />
+          <Route path="/returns" component={Returns} />
           <ProtectedRoute path="/dashboard" component={Dashboard} />
           <ProtectedRoute path="/orders" component={OrdersPage} />
           <ProtectedRoute path="/orders/:id" component={OrderDetailPage} />

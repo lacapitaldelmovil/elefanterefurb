@@ -7,12 +7,12 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 rounded-full overflow-hidden bg-white dark:bg-slate-800 flex items-center justify-center shadow-md">
-                <img src={logoElefante} alt="ElefanteRefurb Logo" className="w-full h-full object-cover" />
+          <Link href="/" className="flex items-center space-x-3 group">
+            <div className="w-12 h-12 rounded-full overflow-hidden bg-white dark:bg-gray-800 shadow-lg flex items-center justify-center p-2">
+                <img src={logoElefante} alt="RefurbSwap Logo" className="w-full h-full object-cover" />
               </div>
-              <span className="text-xl font-bold text-foreground">ElefanteRefurb</span>
-            </div>
+              <span className="text-xl font-bold text-foreground">RefurbSwap</span>
+          </Link>
             <p className="text-muted-foreground">
               iPhones reacondicionados de calidad con garantía y servicio excepcional.
             </p>
@@ -62,9 +62,9 @@ export default function Footer() {
             <ul className="space-y-2 text-muted-foreground">
               <li><a href="#" className="hover:text-accent transition-colors">Centro de ayuda</a></li>
               <li><a href="#" className="hover:text-accent transition-colors">Contacto</a></li>
-              <li><a href="#" className="hover:text-accent transition-colors">Envíos</a></li>
-              <li><a href="#" className="hover:text-accent transition-colors">Devoluciones</a></li>
-              <li><a href="#" className="hover:text-accent transition-colors">Mi cuenta</a></li>
+              <li><Link href="/shipping" className="hover:text-accent transition-colors">Envíos</Link></li>
+              <li><Link href="/returns" className="hover:text-accent transition-colors">Devoluciones</Link></li>
+              <li><Link href="/dashboard" className="hover:text-accent transition-colors">Mi cuenta</Link></li>
             </ul>
           </div>
         </div>
@@ -98,11 +98,11 @@ export default function Footer() {
 
         <div className="border-t border-border mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
           <p className="text-muted-foreground text-sm">
-            © 2024 ElefanteRefurb. Todos los derechos reservados.
+            © 2024 RefurbSwap. Todos los derechos reservados.
           </p>
           <div className="flex space-x-6 mt-4 md:mt-0">
-            <a href="#" className="text-muted-foreground hover:text-accent text-sm transition-colors">Política de privacidad</a>
-            <a href="#" className="text-muted-foreground hover:text-accent text-sm transition-colors">Términos de servicio</a>
+            <Link href="/privacy" className="text-muted-foreground hover:text-accent text-sm transition-colors">Política de privacidad</Link>
+            <Link href="/legal-terms" className="text-muted-foreground hover:text-accent text-sm transition-colors">Términos de servicio</Link>
             <a href="#" className="text-muted-foreground hover:text-accent text-sm transition-colors">Cookies</a>
           </div>
         </div>

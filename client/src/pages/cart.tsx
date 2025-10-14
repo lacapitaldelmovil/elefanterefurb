@@ -21,6 +21,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useAuth } from "@/hooks/use-auth";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const shippingSchema = z.object({
@@ -51,6 +53,8 @@ export default function Cart() {
   useSEO(SEOTemplates.cart());
 
   const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
+  const { format: formatPrice } = usePrice();
+  const { region, currency } = useRegion();
   const [step, setStep] = useState<'cart' | 'shipping' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
@@ -77,7 +81,8 @@ export default function Cart() {
 
   const total = getTotal();
   const subtotal = total;
-  const tax = total * 0.21; // 21% IVA
+  const taxRate = region === 'spain' ? 0.21 : 0.16; // 21% España, 16% México
+  const tax = total * taxRate;
   const finalTotal = subtotal + tax;
 
   const createOrderMutation = useMutation({
@@ -348,7 +353,7 @@ export default function Cart() {
                           </div>
                           <div className="text-right">
                             <p className="text-lg font-semibold text-foreground" data-testid={`text-cart-price-${item.product.id}`}>
-                              €{item.product.price}
+                              {formatPrice(item.product.price)}
                             </p>
                             <p className="text-sm text-muted-foreground">por unidad</p>
                           </div>
@@ -380,7 +385,7 @@ export default function Cart() {
                           
                           <div className="flex items-center space-x-2">
                             <p className="font-semibold text-foreground" data-testid={`text-item-total-${item.product.id}`}>
-                              €{(parseFloat(item.product.price) * item.quantity).toFixed(2)}
+                              {formatPrice(parseFloat(item.product.price) * item.quantity)}
                             </p>
                             <Button
                               variant="ghost"
@@ -687,7 +692,7 @@ export default function Cart() {
                         </p>
                       </div>
                       <span className="text-sm font-medium" data-testid={`summary-price-${item.product.id}`}>
-                        €{(parseFloat(item.product.price) * item.quantity).toFixed(2)}
+                        {formatPrice(parseFloat(item.product.price) * item.quantity)}
                       </span>
                     </div>
                   ))}
@@ -698,11 +703,11 @@ export default function Cart() {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
-                    <span data-testid="text-subtotal">€{subtotal.toFixed(2)}</span>
+                    <span data-testid="text-subtotal">{formatPrice(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">IVA (21%)</span>
-                    <span data-testid="text-tax">€{tax.toFixed(2)}</span>
+                    <span className="text-muted-foreground">IVA ({(taxRate * 100).toFixed(0)}%)</span>
+                    <span data-testid="text-tax">{formatPrice(tax)}</span>
                   </div>
                   <div className="flex justify-between items-center" data-testid="text-shipping">
                     <div className="flex items-center space-x-2">
@@ -730,7 +735,7 @@ export default function Cart() {
                   <div className="flex justify-between items-center">
                     <span className="text-lg font-semibold text-foreground">Total</span>
                     <span className="text-2xl font-bold text-primary" data-testid="text-final-total">
-                      €{finalTotal.toFixed(2)}
+                      {formatPrice(finalTotal)}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">

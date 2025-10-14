@@ -10,6 +10,9 @@ import { WishlistButton } from "@/components/ui/wishlist-button";
 import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useToast } from "@/hooks/use-toast";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
+import { getPriceForRegion } from "@/lib/i18n";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
@@ -29,12 +32,21 @@ export default function ProductCard({ product }: ProductCardProps) {
   } = useComparisonStore();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { toast } = useToast();
+  const { format: formatPrice } = usePrice();
+  const { region } = useRegion();
   
   // Real-time stock updates for this product
   const { data: updatedProduct } = useProductStockUpdates(product.id);
   
   // Use updated product data if available, fallback to original product
   const currentProduct = updatedProduct || product;
+
+  // Calculate price based on region
+  const productPrice = getPriceForRegion(
+    parseFloat(currentProduct.priceEur || currentProduct.price || '0'),
+    currentProduct.priceMxn ? parseFloat(currentProduct.priceMxn) : null,
+    region
+  );
 
   // Visual feedback states
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
@@ -277,7 +289,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               {product.name}
             </h3>
             <span className="text-xl font-bold text-foreground" data-testid={`text-price-${product.id}`}>
-              €{product.price}
+              {formatPrice(productPrice)}
             </span>
           </div>
           
