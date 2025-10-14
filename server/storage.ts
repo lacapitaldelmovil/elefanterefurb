@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type ProductVariant, type InsertProductVariant, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote } from "@shared/schema";
-import { users, products, productVariants, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -23,13 +23,6 @@ export interface IStorage {
   getProduct(id: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product | undefined>;
-  
-  // Product Variants
-  getProductVariants(productId: string): Promise<ProductVariant[]>;
-  getProductVariant(variantId: string): Promise<ProductVariant | undefined>;
-  createProductVariant(variant: InsertProductVariant): Promise<ProductVariant>;
-  updateProductVariant(id: string, variant: Partial<ProductVariant>): Promise<ProductVariant | undefined>;
-  deleteProductVariant(id: string): Promise<boolean>;
   
   // Enhanced Search Methods
   searchProducts(filters: SearchFilters): Promise<SearchResult>;
@@ -5500,31 +5493,6 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       productsByCategory,
       ordersByStatus
     };
-  }
-
-  // Product Variants Methods
-  async getProductVariants(productId: string): Promise<ProductVariant[]> {
-    return await db.select().from(productVariants).where(eq(productVariants.productId, productId));
-  }
-
-  async getProductVariant(variantId: string): Promise<ProductVariant | undefined> {
-    const [variant] = await db.select().from(productVariants).where(eq(productVariants.id, variantId));
-    return variant;
-  }
-
-  async createProductVariant(variant: InsertProductVariant): Promise<ProductVariant> {
-    const [newVariant] = await db.insert(productVariants).values(variant).returning();
-    return newVariant;
-  }
-
-  async updateProductVariant(id: string, variant: Partial<ProductVariant>): Promise<ProductVariant | undefined> {
-    const [updated] = await db.update(productVariants).set(variant).where(eq(productVariants.id, id)).returning();
-    return updated;
-  }
-
-  async deleteProductVariant(id: string): Promise<boolean> {
-    const result = await db.delete(productVariants).where(eq(productVariants.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
   }
 }
 

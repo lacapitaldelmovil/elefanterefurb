@@ -67,34 +67,23 @@ All major features and mobile optimizations have been successfully implemented a
   - Added PATCH endpoint `/api/admin/orders/:orderId` for order modifications
   - Full admin dashboard with product inventory selection and stock management
 
-### ⚠️ Product Variants Refactoring (In Progress - October 2025)
-**Schema Migration Completed:**
-- Restructured database: `products` table now stores base product info only (name, model, description, specs, images, category)
-- Added `product_variants` table for variant-specific data (storage, color, condition, batteryHealth, price, stockQuantity)
-- Prevents duplicate products like "iPhone 15 128GB Black Grade A" as separate entries
-- Migrated 33 existing products to new structure (1 base product → multiple variants)
+### ✅ Products System - Individual Products (October 2025)
+**System reverted to individual products approach per user requirement:**
+- Each product is a complete, individual entry with all attributes (storage, color, condition, battery, price, stock)
+- Example: "iPhone 15 128GB Negro Grade A" is one product, "iPhone 15 256GB Azul Grade B" is another separate product
+- Products table schema includes: name, model, storage, color, condition, batteryHealth, price, originalPrice, stockQuantity, lowStockThreshold, images, description, specs, category
+- Database migrated successfully from attempted variants system back to individual products
+- All 33 products maintained and working correctly
 
 **Current Status:**
-- ✅ Database schema refactored successfully
-- ✅ Added CRUD endpoints for variants (`/api/admin/products/:productId/variants`)
-- ✅ Backend storage methods updated (basic functionality)
-- ⚠️ **Incomplete:** Many storage.ts functions temporarily simplified (search/filter/analytics need JOIN implementation)
-- ⚠️ **Incomplete:** Admin form still has old schema fields, needs variant management UI
-- ⚠️ **Incomplete:** Frontend catalog/detail pages not updated to display variants properly
-
-**What's Needed to Complete:**
-1. Implement JOIN queries in storage.ts to restore variant-based filtering/sorting (price, storage, color, condition)
-2. Create transactional API endpoint to create product + variants in one call
-3. Refactor admin form to manage variant arrays with proper validation
-4. Update catalog and product detail pages to work with new variant system
-
-**Technical Debt:**
-- Search analytics temporarily disabled due to SQL error
-- Low inventory tracking disabled (needs JOIN to product_variants)
-- Price-based filters/sorting commented out (needs aggregate functions on variants)
+- ✅ Database schema restored to individual products
+- ✅ Backend storage methods working with full product attributes
+- ✅ API endpoints functional for CRUD operations
+- ⚠️ Admin form needs updating to match restored schema (currently has old fields)
+- ⚠️ Some variant-specific routes in routes.ts need cleanup
 
 ### 🎯 System Status
-Core e-commerce features, mobile optimizations, admin tools, renting system, enterprise solutions, and analytics are production-ready. Product variants refactor is partially complete - basic structure works but advanced features need JOIN implementation.
+Core e-commerce features, mobile optimizations, admin tools, renting system, enterprise solutions, and analytics are production-ready. Products system uses individual products (not variants).
 
 ## System Architecture
 

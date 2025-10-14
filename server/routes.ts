@@ -2271,98 +2271,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Product Variants routes
-  app.get("/api/products/:productId/variants", async (req, res) => {
-    try {
-      const variants = await storage.getProductVariants(req.params.productId);
-      res.json(variants);
-    } catch (error) {
-      console.error("Error fetching product variants:", error);
-      res.status(500).json({ message: "Failed to fetch product variants" });
-    }
-  });
-
-  app.post("/api/admin/products/:productId/variants", async (req, res) => {
-    try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
-      const user = await storage.getUserById(req.user!.id);
-      if (!user || !user.isAdmin) {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-
-      if (!validateOrigin(req, res)) {
-        return;
-      }
-
-      const variantData = { ...req.body, productId: req.params.productId };
-      const newVariant = await storage.createProductVariant(variantData);
-
-      console.log(`Admin ${user.id} created variant ${newVariant.id} for product ${req.params.productId}`);
-      res.status(201).json(newVariant);
-    } catch (error) {
-      console.error("Error creating product variant:", error);
-      res.status(500).json({ message: "Failed to create product variant" });
-    }
-  });
-
-  app.patch("/api/admin/variants/:id", async (req, res) => {
-    try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
-      const user = await storage.getUserById(req.user!.id);
-      if (!user || !user.isAdmin) {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-
-      if (!validateOrigin(req, res)) {
-        return;
-      }
-
-      const updatedVariant = await storage.updateProductVariant(req.params.id, req.body);
-      if (!updatedVariant) {
-        return res.status(404).json({ message: "Variant not found" });
-      }
-
-      res.json(updatedVariant);
-    } catch (error) {
-      console.error("Error updating product variant:", error);
-      res.status(500).json({ message: "Failed to update product variant" });
-    }
-  });
-
-  app.delete("/api/admin/variants/:id", async (req, res) => {
-    try {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
-      }
-
-      const user = await storage.getUserById(req.user!.id);
-      if (!user || !user.isAdmin) {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-
-      if (!validateOrigin(req, res)) {
-        return;
-      }
-
-      const success = await storage.deleteProductVariant(req.params.id);
-      if (!success) {
-        return res.status(404).json({ message: "Variant not found" });
-      }
-
-      res.json({ message: "Variant deleted successfully" });
-    } catch (error) {
-      console.error("Error deleting product variant:", error);
-      res.status(500).json({ message: "Failed to delete product variant" });
-    }
-  });
-
-  // Analytics routes - require admin privileges
+//   // Product Variants routes
+//   app.get("/api/products/:productId/variants", async (req, res) => {
+//     try {
+//       const variants = await storage.getProductVariants(req.params.productId);
+//       res.json(variants);
+//     } catch (error) {
+//       console.error("Error fetching product variants:", error);
+//       res.status(500).json({ message: "Failed to fetch product variants" });
+//     }
+//   });
+// 
+//   app.post("/api/admin/products/:productId/variants", async (req, res) => {
+//     try {
+//       if (!req.isAuthenticated()) {
+//         return res.status(401).json({ message: "Authentication required" });
+//       }
+// 
+//       const user = await storage.getUserById(req.user!.id);
+//       if (!user || !user.isAdmin) {
+//         return res.status(403).json({ message: "Admin access required" });
+//       }
+// 
+//       if (!validateOrigin(req, res)) {
+//         return;
+//       }
+// 
+//       const variantData = { ...req.body, productId: req.params.productId };
+//       const newVariant = await storage.createProductVariant(variantData);
+// 
+//       console.log(`Admin ${user.id} created variant ${newVariant.id} for product ${req.params.productId}`);
+//       res.status(201).json(newVariant);
+//     } catch (error) {
+//       console.error("Error creating product variant:", error);
+//       res.status(500).json({ message: "Failed to create product variant" });
+//     }
+//   });
+// 
+//   app.patch("/api/admin/variants/:id", async (req, res) => {
+//     try {
+//       if (!req.isAuthenticated()) {
+//         return res.status(401).json({ message: "Authentication required" });
+//       }
+// 
+//       const user = await storage.getUserById(req.user!.id);
+//       if (!user || !user.isAdmin) {
+//         return res.status(403).json({ message: "Admin access required" });
+//       }
+// 
+//       if (!validateOrigin(req, res)) {
+//         return;
+//       }
+// 
+//       const updatedVariant = await storage.updateProductVariant(req.params.id, req.body);
+//       if (!updatedVariant) {
+//         return res.status(404).json({ message: "Variant not found" });
+//       }
+// 
+//       res.json(updatedVariant);
+//     } catch (error) {
+//       console.error("Error updating product variant:", error);
+//       res.status(500).json({ message: "Failed to update product variant" });
+//     }
+//   });
+// 
+//   app.delete("/api/admin/variants/:id", async (req, res) => {
+//     try {
+//       if (!req.isAuthenticated()) {
+//         return res.status(401).json({ message: "Authentication required" });
+//       }
+// 
+//       const user = await storage.getUserById(req.user!.id);
+//       if (!user || !user.isAdmin) {
+//         return res.status(403).json({ message: "Admin access required" });
+//       }
+// 
+//       if (!validateOrigin(req, res)) {
+//         return;
+//       }
+// 
+//       const success = await storage.deleteProductVariant(req.params.id);
+//       if (!success) {
+//         return res.status(404).json({ message: "Variant not found" });
+//       }
+// 
+//       res.json({ message: "Variant deleted successfully" });
+//     } catch (error) {
+//       console.error("Error deleting product variant:", error);
+//       res.status(500).json({ message: "Failed to delete product variant" });
+//     }
+//   });
+// 
+//   // Analytics routes - require admin privileges
   app.get("/api/admin/analytics/dashboard", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
