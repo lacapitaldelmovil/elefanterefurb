@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import ComparisonBadge from "@/components/comparison/comparison-badge";
 import logoElefante from "@assets/logo final elefante_1759643391495.png";
 
 export default function Header() {
@@ -76,9 +75,6 @@ export default function Header() {
                 </span>
               )}
             </Button>
-
-            {/* Comparison Badge */}
-            <ComparisonBadge variant="header" />
 
             {/* Notification Bell */}
             <NotificationBell />

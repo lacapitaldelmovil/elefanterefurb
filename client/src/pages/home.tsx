@@ -7,6 +7,8 @@ import ProductCard from "@/components/product/product-card";
 import ReviewCard from "@/components/reviews/review-card";
 import { Product, Review } from "@shared/schema";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { cn } from "@/lib/utils";
+import "@/styles/home.css";
 
 export default function Home() {
   // SEO optimization for homepage
@@ -21,10 +23,30 @@ export default function Home() {
   });
 
   const popularModels = [
-    { id: "iphone-14", name: "iPhone 14", price: "Desde €549", image: "https://images.unsplash.com/photo-1663499482523-1c0d6245a8f9?auto=format&fit=crop&w=300&h=300" },
-    { id: "iphone-13", name: "iPhone 13", price: "Desde €449", image: "https://images.unsplash.com/photo-1632633728024-e1fd4bef561a?auto=format&fit=crop&w=300&h=300" },
-    { id: "iphone-12", name: "iPhone 12", price: "Desde €349", image: "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=300&h=300" },
-    { id: "iphone-se", name: "iPhone SE", price: "Desde €249", image: "https://images.unsplash.com/photo-1592286927505-b0c100fef2ee?auto=format&fit=crop&w=300&h=300" },
+    { 
+      id: "iphone-14", 
+      name: "iPhone 14", 
+      price: "Desde €549", 
+      image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-14-model-unselect-gallery-2-202303?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1676930655577"
+    },
+    { 
+      id: "iphone-13", 
+      name: "iPhone 13", 
+      price: "Desde €449", 
+      image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-13-model-unselect-gallery-1-202207?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1654893619853"
+    },
+    { 
+      id: "iphone-12", 
+      name: "iPhone 12", 
+      price: "Desde €349", 
+      image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-12-purple-select-2021?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1617130317000"
+    },
+    { 
+      id: "iphone-se", 
+      name: "iPhone SE", 
+      price: "Desde €249", 
+      image: "https://store.storeimages.cdn-apple.com/4668/as-images.apple.com/is/iphone-se-midnight-select-202207?wid=500&hei=500&fmt=jpeg&qlt=95&.v=1655326193763"
+    },
   ];
 
   const categories = [
@@ -57,21 +79,38 @@ export default function Home() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="gradient-hero border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
+      <section className="gradient-hero border-b border-border relative overflow-hidden">
+        <div className="absolute inset-0 bg-grid-white/10 bg-[size:20px_20px] animate-grid-slide"></div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
           <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 items-center">
-            <div className="space-y-4 sm:space-y-6">
-              <div className="space-y-2 sm:space-y-3">
-                <span className="inline-block text-xs font-semibold tracking-wide uppercase text-muted-foreground">
-                  iPhone Reacondicionados
-                </span>
-                <h1 className="text-2xl sm:text-3xl lg:text-5xl font-bold leading-tight text-foreground" data-testid="text-hero-title">
-                  iPhones <span className="text-gradient">Reacondicionados</span> con 12 Meses de Garantía
+            <div className="space-y-6 sm:space-y-8">
+              <div className="space-y-4">
+                <div className="inline-flex items-center space-x-2 bg-primary/10 px-3 py-1.5 rounded-full">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                  </span>
+                  <span className="text-sm font-medium tracking-wide text-primary">
+                    iPhone Reacondicionados
+                  </span>
+                </div>
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground" data-testid="text-hero-title">
+                  iPhones <span className="text-gradient">Reacondicionados</span> con Garantía
                 </h1>
+                <p className="text-xl text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
+                  Dispositivos certificados con 12 meses de garantía y envío gratuito en 24 horas.
+                </p>
               </div>
-              <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed" data-testid="text-hero-description">
-                iPhones reacondicionados con baterías de larga duración y garantía de 12 meses. Envío gratis en 24h.
-              </p>
+              <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                <div className="flex items-center">
+                  <Check className="w-5 h-5 text-green-500 mr-2" />
+                  <span>+10,000 iPhones vendidos</span>
+                </div>
+                <div className="flex items-center">
+                  <Check className="w-5 h-5 text-blue-500 mr-2" />
+                  <span>Soporte 24/7</span>
+                </div>
+              </div>
               <div className="flex flex-col sm:flex-row gap-4 pt-2">
                 <Link href="/catalog">
                   <Button 
@@ -138,16 +177,18 @@ export default function Home() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
             {popularModels.map((model) => (
               <Link key={model.id} href={`/catalog?model=${model.id}`}>
-                <Card className="card-elevated text-center cursor-pointer group border-0 overflow-hidden" data-testid={`card-model-${model.id}`}>
-                  <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/50 p-4 sm:p-6 lg:p-8">
+              <Card className="card-elevated text-center cursor-pointer group border-border/50 overflow-hidden hover:border-primary/50 transition-colors duration-300" data-testid={`card-model-${model.id}`}>
+                <div className="relative overflow-hidden bg-gradient-to-br from-background to-muted/30 p-6 sm:p-8">
+                  <div className="relative aspect-square mb-4">
                     <img
                       src={model.image}
                       alt={model.name}
-                      className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 mx-auto mb-3 sm:mb-4 lg:mb-6 object-contain transition-transform duration-300 group-hover:scale-110 filter drop-shadow-xl"
+                      className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-110 drop-shadow-xl"
                       data-testid={`img-model-${model.id}`}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                   </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-background/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                </div>
                   <CardContent className="p-3 sm:p-4 lg:p-6 bg-card">
                     <h3 className="font-bold text-sm sm:text-base lg:text-lg text-foreground mb-1 sm:mb-2 group-hover:text-accent transition-colors duration-200" data-testid={`text-model-name-${model.id}`}>
                       {model.name}
@@ -163,13 +204,17 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Trust Badges Section - Temporarily removed */}
+
+
+
       {/* Categories */}
-      <section className="py-12 sm:py-16 lg:py-20 bg-background">
+      <section className="py-12 sm:py-16 lg:py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12 lg:mb-16">
             <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-foreground mb-3 sm:mb-4 lg:mb-6">Descubre nuestras categorías</h2>
             <p className="text-base sm:text-lg lg:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-              Encuentre el iPhone perfecto según sus necesidades específicas y presupuesto
+              Encuentra el iPhone perfecto según tus necesidades específicas y presupuesto
             </p>
           </div>
 
@@ -235,6 +280,10 @@ export default function Home() {
                 </Card>
               ))}
             </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">No hay productos disponibles en este momento.</p>
+            </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {products.slice(0, 4).map((product) => (
@@ -242,6 +291,112 @@ export default function Home() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* Environmental Impact Section */}
+      <section className="py-12 sm:py-16 bg-gradient-to-br from-green-50 via-background to-background dark:from-green-950/20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left Column - Impact Stats */}
+            <div className="space-y-8">
+              <div className="space-y-4">
+                <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
+                  Tecnología sostenible para un futuro mejor
+                </h2>
+                <p className="text-lg text-muted-foreground leading-relaxed">
+                  En Elefante Repairs, somos expertos en tecnología reacondicionada. 
+                  Cada dispositivo que reacondicionamos contribuye a un planeta más sostenible.
+                </p>
+              </div>
+
+              <div className="grid gap-6">
+                <div className="bg-card/50 p-6 rounded-xl border border-border/50">
+                  <div className="flex items-start space-x-4">
+                    <div className="p-2 bg-green-500/10 rounded-lg">
+                      <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">77.000 litros de agua ahorrados</h3>
+                      <p className="text-sm text-muted-foreground">Por cada móvil reacondicionado que compras</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-card/50 p-6 rounded-xl border border-border/50">
+                  <div className="flex items-start space-x-4">
+                    <div className="p-2 bg-blue-500/10 rounded-lg">
+                      <svg className="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">66% de los jóvenes</h3>
+                      <p className="text-sm text-muted-foreground">Prefieren productos reacondicionados para sus regalos</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-card/50 p-6 rounded-xl border border-border/50">
+                  <div className="flex items-start space-x-4">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <svg className="w-6 h-6 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Líderes en Europa</h3>
+                      <p className="text-sm text-muted-foreground">En la industria del reacondicionado tecnológico</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column - Trade-in CTA */}
+            <div className="bg-card p-8 rounded-2xl border border-border/50 shadow-lg">
+              <div className="space-y-6">
+                <h3 className="text-2xl font-bold">¿Tienes dispositivos que no usas?</h3>
+                <p className="text-muted-foreground">
+                  No los dejes en un cajón. Véndelos y obtén dinero por ellos mientras ayudas al planeta.
+                  Evaluación gratuita en minutos y envío gratis.
+                </p>
+                
+                <div className="space-y-4">
+                  <div className="flex items-center space-x-3">
+                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Tasación instantánea</span>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Envío gratuito</span>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Pago seguro y rápido</span>
+                  </div>
+                </div>
+
+                <Link href="/trade-in">
+                  <Button 
+                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                    size="lg"
+                  >
+                    Vender mi dispositivo
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -292,14 +447,25 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Savings Calculator Section - Temporarily removed */}
+
+      {/* FAQ Section - Temporarily removed */}
+
+
+
       {/* CTA Section */}
-      <section className="py-12 sm:py-16 bg-muted">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <section className="py-12 sm:py-16 bg-muted relative overflow-hidden">
+        <div className="absolute inset-0 bg-grid-white/5 bg-[size:20px_20px]"></div>
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="inline-flex items-center space-x-2 bg-primary/10 px-3 py-1 rounded-full mb-6">
+            <Star className="w-4 h-4 text-yellow-500 fill-current" />
+            <span className="text-xs font-semibold">4.9/5 en más de 10,000 reseñas</span>
+          </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3 sm:mb-4" data-testid="text-cta-title">
             ¿Listo para tu próximo iPhone?
           </h2>
           <p className="text-base sm:text-lg text-muted-foreground mb-6 sm:mb-8" data-testid="text-cta-description">
-            Únete a miles de clientes satisfechos que ya han encontrado su iPhone perfecto con ElefanteRefurb
+            Únete a miles de clientes satisfechos que ya han encontrado su iPhone perfecto con RefurbSwap
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/catalog">
@@ -322,6 +488,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Chat Widget - Temporarily removed */}
     </div>
   );
 }
