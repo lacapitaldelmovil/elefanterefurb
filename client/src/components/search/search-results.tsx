@@ -81,9 +81,13 @@ export function SearchResults({
       <Card className="phone-card overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group" data-testid={`search-result-${product.id}`}>
         <div className="relative">
           <img
-            src={product.images[0]}
+            src={product.images[0] || 'https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg'}
             alt={`${product.name} refurbished`}
-            className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-48 sm:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={(e) => {
+              const target = e.target as HTMLImageElement;
+              target.src = 'https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg';
+            }}
           />
           <div className="absolute top-3 left-3 flex flex-col gap-2">
             <Badge className="text-xs font-medium">
@@ -353,7 +357,7 @@ export function SearchResults({
         )}>
           {Array.from({ length: 8 }, (_, i) => (
             <Card key={i} className="animate-pulse">
-              <div className="w-full h-64 bg-muted-foreground/20"></div>
+              <div className="w-full h-48 sm:h-64 bg-muted-foreground/20"></div>
               <CardContent className="p-6 space-y-4">
                 <div className="h-4 bg-muted-foreground/20 rounded"></div>
                 <div className="h-4 bg-muted-foreground/20 rounded w-3/4"></div>

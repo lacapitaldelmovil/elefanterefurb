@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Heart, Share2, Shield, Truck, ArrowLeft, Filter, Star, Package, GitCompareArrows, Check } from "lucide-react";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { useComparisonStore } from "@/lib/comparison-store";
 import { Product, Review } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
+import ProductImageGallery from "@/components/product/product-image-gallery";
 import { cn } from "@/lib/utils";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { usePrice } from "@/hooks/use-price";
@@ -211,6 +213,54 @@ export default function ProductDetail() {
     enabled: !!id,
   });
 
+  // Carousel handlers - MUST be defined before any conditional returns
+  const handleDotClick = useCallback((index: number) => {
+    if (carouselApi) {
+      carouselApi.scrollTo(index);
+    }
+    setSelectedImage(index);
+  }, [carouselApi]);
+
+  const handleThumbnailClick = useCallback((index: number) => {
+    if (carouselApi) {
+      carouselApi.scrollTo(index);
+    }
+    setSelectedImage(index);
+  }, [carouselApi]);
+
+  // Keyboard navigation handler for carousel (scoped, not global)
+  const handleCarouselKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      carouselApi?.scrollPrev();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      carouselApi?.scrollNext();
+    }
+  }, [carouselApi]);
+
+  // Sync carousel with selected image state
+  useEffect(() => {
+    if (!carouselApi) return;
+
+    const onSelect = () => {
+      const selectedIndex = carouselApi.selectedScrollSnap();
+      setSelectedImage(selectedIndex);
+    };
+
+    carouselApi.on('select', onSelect);
+    return () => {
+      carouselApi.off('select', onSelect);
+    };
+  }, [carouselApi]);
+
+  // Initialize selected image when carousel API is ready
+  useEffect(() => {
+    if (carouselApi && selectedImage !== undefined) {
+      carouselApi.scrollTo(selectedImage, true);
+    }
+  }, [carouselApi, selectedImage]);
+
   if (isLoading || !product) {
     return (
       <div className="min-h-screen bg-background">
@@ -330,53 +380,24 @@ export default function ProductDetail() {
     ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length 
     : 0;
 
-  // Carousel handlers
-  const handleDotClick = useCallback((index: number) => {
-    if (carouselApi) {
-      carouselApi.scrollTo(index);
-    }
-    setSelectedImage(index);
-  }, [carouselApi]);
+  if (!currentProduct) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Alert variant="destructive">
+            <AlertDescription>
+              El producto seleccionado no está disponible en este momento.
+            </AlertDescription>
+          </Alert>
+        </div>
+      </div>
+    );
+  }
 
-  const handleThumbnailClick = useCallback((index: number) => {
-    if (carouselApi) {
-      carouselApi.scrollTo(index);
-    }
-    setSelectedImage(index);
-  }, [carouselApi]);
-
-  // Sync carousel with selected image state
-  useEffect(() => {
-    if (!carouselApi) return;
-
-    const onSelect = () => {
-      const selectedIndex = carouselApi.selectedScrollSnap();
-      setSelectedImage(selectedIndex);
-    };
-
-    carouselApi.on('select', onSelect);
-    return () => {
-      carouselApi.off('select', onSelect);
-    };
-  }, [carouselApi]);
-
-  // Initialize selected image when carousel API is ready
-  useEffect(() => {
-    if (carouselApi && selectedImage !== undefined) {
-      carouselApi.scrollTo(selectedImage, true);
-    }
-  }, [carouselApi, selectedImage]);
-
-  // Keyboard navigation handler for carousel (scoped, not global)
-  const handleCarouselKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      carouselApi?.scrollPrev();
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      carouselApi?.scrollNext();
-    }
-  }, [carouselApi]);
+  const specsEntries =
+    product.specs && typeof product.specs === 'object' && product.specs !== null
+      ? Object.entries(product.specs as Record<string, unknown>)
+      : [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -393,102 +414,11 @@ export default function ProductDetail() {
         <div className="grid lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-12">
           {/* Product Images */}
           <div className="space-y-4">
-            {/* Swipeable Image Gallery */}
-            <div 
-              className="relative focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-lg" 
-              tabIndex={0}
-              onKeyDown={handleCarouselKeyDown}
-              aria-label="Product image carousel. Use arrow keys to navigate."
-            >
-              <Carousel
-                className="w-full max-w-full"
-                setApi={setCarouselApi}
-                opts={{
-                  align: "start",
-                  loop: true,
-                }}
-                data-testid="carousel-product"
-              >
-                <CarouselContent className="-ml-0">
-                  {product.images.map((image, index) => (
-                    <CarouselItem key={index} className="pl-0">
-                      <div className="relative">
-                        {index === selectedImage ? (
-                          <div data-testid="img-main">
-                            <img
-                              src={image}
-                              alt={`${product.name} - Image ${index + 1} of ${product.images.length}`}
-                              className="w-full h-96 object-cover rounded-lg"
-                              data-testid="img-product-main"
-                              loading="eager"
-                              fetchPriority="high"
-                            />
-                          </div>
-                        ) : (
-                          <img
-                            src={image}
-                            alt={`${product.name} - Image ${index + 1} of ${product.images.length}`}
-                            className="w-full h-96 object-cover rounded-lg"
-                            data-testid={`img-slide-${index}`}
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        )}
-                        <div className="absolute top-4 left-4">
-                          <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(currentProduct.condition))}>
-                            {getConditionText(currentProduct.condition)}
-                          </Badge>
-                        </div>
-                      </div>
-                    </CarouselItem>
-                  ))}
-                </CarouselContent>
-              </Carousel>
-              
-              {/* Pagination Dots */}
-              {product.images.length > 1 && (
-                <div className="flex justify-center mt-4 space-x-2" role="tablist" aria-label="Image gallery navigation">
-                  {product.images.map((_, index) => (
-                    <button
-                      key={index}
-                      onClick={() => handleDotClick(index)}
-                      className={cn(
-                        "w-2 h-2 rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
-                        selectedImage === index 
-                          ? "bg-primary scale-125" 
-                          : "bg-muted-foreground/30 hover:bg-muted-foreground/50"
-                      )}
-                      data-testid={`dot-${index}`}
-                      role="tab"
-                      aria-selected={selectedImage === index}
-                      aria-label={`Go to image ${index + 1} of ${product.images.length}`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-            
-            {/* Thumbnail images */}
-            <div className="flex space-x-4 overflow-x-auto pb-2">
-              {product.images.map((image, index) => (
-                <button
-                  key={index}
-                  onClick={() => handleThumbnailClick(index)}
-                  className={cn(
-                    "flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
-                    selectedImage === index ? "border-primary scale-105" : "border-transparent hover:border-muted-foreground/30"
-                  )}
-                  data-testid={`thumb-${index}`}
-                  aria-label={`View image ${index + 1} of ${product.images.length}`}
-                >
-                  <img
-                    src={image}
-                    alt={`${product.name} thumbnail ${index + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+            <ProductImageGallery
+              images={product.images || []}
+              productName={product.name}
+              productId={product.id}
+            />
           </div>
 
           {/* Product Info */}
@@ -680,7 +610,7 @@ export default function ProductDetail() {
               </div>
 
               {/* Description */}
-              {product.description && (
+              {Boolean(product.description) && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Descripción</h3>
                   <p className="text-muted-foreground" data-testid="text-description">
@@ -690,11 +620,11 @@ export default function ProductDetail() {
               )}
 
               {/* Specs */}
-              {product.specs && typeof product.specs === 'object' && product.specs !== null && (
+              {specsEntries.length > 0 && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Especificaciones</h3>
                   <div className="space-y-2">
-                    {Object.entries(product.specs as Record<string, unknown>).map(([key, value]) => {
+                    {specsEntries.map(([key, value]) => {
                       const displayValue: string = value !== null && value !== undefined ? String(value) : 'N/A';
                       return (
                         <div key={key} className="flex items-center justify-between">

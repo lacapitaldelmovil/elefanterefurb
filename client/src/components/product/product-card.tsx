@@ -10,9 +10,11 @@ import { WishlistButton } from "@/components/ui/wishlist-button";
 import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { useToast } from "@/hooks/use-toast";
+import { isProductInStock } from "@/lib/product-stock";
 import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
+import ProductImageGallery from "@/components/product/product-image-gallery";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
@@ -79,9 +81,9 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   const getBatteryColor = (health: number) => {
-    if (health >= 90) return "bg-green-500";
-    if (health >= 80) return "bg-yellow-500";
-    return "bg-orange-500";
+    if (health >= 90) return "bg-accent";
+    if (health >= 80) return "bg-secondary";
+    return "bg-muted-foreground";
   };
 
   const getStockStatus = () => {
@@ -99,11 +101,11 @@ export default function ProductCard({ product }: ProductCardProps) {
     
     switch (status) {
       case 'out_of_stock':
-        return { text: 'Agotado', variant: 'destructive' as const, color: 'text-red-600' };
+        return { text: 'Agotado', variant: 'destructive' as const, color: 'text-destructive' };
       case 'low_stock':
-        return { text: `Solo ${quantity} disponibles`, variant: 'secondary' as const, color: 'text-yellow-600' };
+        return { text: `Solo ${quantity} disponibles`, variant: 'secondary' as const, color: 'text-secondary' };
       default:
-        return { text: 'En Stock', variant: 'default' as const, color: 'text-green-600' };
+        return { text: 'En Stock', variant: 'default' as const, color: 'text-accent' };
     }
   };
 
@@ -117,7 +119,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       e.stopPropagation();
     }
     
-    if (isOutOfStock()) {
+    if (!isProductInStock(currentProduct)) {
       toast({
         title: "Producto agotado",
         description: "Este producto no está disponible en este momento",
@@ -125,7 +127,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       });
       return;
     }
-    
+
     addItem(product);
     
     if (showUndo) {
@@ -202,9 +204,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     <Card 
       ref={swipeRef}
       className={cn(
-        "phone-card overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group relative transition-all duration-300",
-        swipeDirection === 'right' && "bg-green-50 border-green-200",
-        swipeDirection === 'left' && "bg-red-50 border-red-200"
+        "phone-card w-full overflow-hidden shadow-lg hover:shadow-xl cursor-pointer group relative transition-all duration-300 flex h-full flex-col",
+        swipeDirection === 'right' && "bg-accent/10 border-accent/30",
+        swipeDirection === 'left' && "bg-destructive/10 border-destructive/30"
       )} 
       data-testid={`card-product-${product.id}`}
     >
@@ -216,7 +218,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         )}
         data-testid={`gesture-swipe-add-${product.id}`}
       >
-        <div className="bg-green-500 text-white rounded-full p-3 animate-bounce">
+        <div className="bg-accent text-accent-foreground rounded-full p-3 animate-bounce">
           <ShoppingCart className="w-6 h-6" />
         </div>
       </div>
@@ -231,8 +233,8 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className={cn(
           "rounded-full p-3 animate-bounce transition-colors duration-200",
           isInWishlist(product.id) 
-            ? "bg-gray-500 text-white" 
-            : "bg-red-500 text-white"
+            ? "bg-muted-foreground text-muted-foreground-foreground" 
+            : "bg-destructive text-destructive-foreground"
         )}>
           <Heart className={cn(
             "w-6 h-6 transition-all duration-200",
@@ -240,22 +242,23 @@ export default function ProductCard({ product }: ProductCardProps) {
           )} />
         </div>
       </div>
-
-      <Link href={`/product/${product.id}`}>
+      <Link href={`/product/${product.id}`} className="flex flex-1 flex-col">
         <div className="relative">
-          <img
-            src={product.images[0]}
-            alt={`${product.name} refurbished`}
-            className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-            data-testid={`img-product-${product.id}`}
-          />
-          <div className="absolute top-3 left-3 flex flex-col gap-2">
-            <Badge className={cn("text-xs font-medium border", getConditionBadgeClass(product.condition))}>
+          <div className="h-44 sm:h-56 md:h-64 overflow-hidden">
+            <ProductImageGallery
+              images={product.images || []}
+              productName={product.name}
+              productId={product.id}
+              className="h-full"
+            />
+          </div>
+          <div className="absolute top-2 left-2 flex flex-col gap-2">
+            <Badge className={cn("text-[11px] font-medium border", getConditionBadgeClass(product.condition))}>
               {getConditionText(product.condition)}
             </Badge>
             <Badge 
               variant={getStockBadge().variant}
-              className="text-xs font-medium"
+              className="text-[11px] font-medium"
               data-testid={`badge-stock-${product.id}`}
             >
               {getStockBadge().text}
@@ -271,33 +274,33 @@ export default function ProductCard({ product }: ProductCardProps) {
               </Badge>
             )}
           </div>
-          <div className="absolute top-3 right-3">
-            <div className="bg-card/80 hover:bg-card rounded-full backdrop-blur-sm">
+          <div className="absolute top-2 right-2">
+            <div className="bg-card/80 hover:bg-card rounded-full backdrop-blur-sm shadow-sm">
               <WishlistButton 
                 productId={product.id}
                 variant="ghost"
                 size="sm"
-                className="p-2 rounded-full min-w-[44px] min-h-[44px]"
+                className="p-2 rounded-full min-w-[40px] min-h-[40px]"
               />
             </div>
           </div>
         </div>
         
-        <CardContent className="p-6">
-          <div className="flex items-start justify-between mb-2">
-            <h3 className="text-lg font-semibold text-foreground" data-testid={`text-product-name-${product.id}`}>
+        <CardContent className="p-4 sm:p-6 flex flex-1 flex-col">
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <h3 className="text-base sm:text-lg font-semibold text-foreground" data-testid={`text-product-name-${product.id}`}>
               {product.name}
             </h3>
-            <span className="text-xl font-bold text-foreground" data-testid={`text-price-${product.id}`}>
+            <span className="text-lg sm:text-xl font-bold text-foreground" data-testid={`text-price-${product.id}`}>
               {formatPrice(productPrice)}
             </span>
           </div>
           
-          <p className="text-sm text-muted-foreground mb-3" data-testid={`text-product-specs-${product.id}`}>
+          <p className="text-xs sm:text-sm text-muted-foreground mb-3 break-words" data-testid={`text-product-specs-${product.id}`}>
             {product.storage} • {product.color}
           </p>
           
-          <div className="flex items-center space-x-4 mb-4">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4">
             <div className="flex items-center">
               <div className={cn("w-3 h-3 rounded-full mr-2", getBatteryColor(product.batteryHealth))}></div>
               <span className="text-xs text-muted-foreground" data-testid={`text-battery-${product.id}`}>
@@ -310,7 +313,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             </div>
           </div>
           
-          <div className="space-y-2">
+          <div className="mt-auto space-y-2">
             <Button
               className={cn(
                 "w-full py-3 rounded-lg font-semibold transition-colors",

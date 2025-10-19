@@ -22,10 +22,11 @@ export default function Header() {
 
   const navigation = [
     { name: "Comprar", href: "/catalog" },
+    { name: "Configurador", href: "/configurator" },
     { name: "Renting", href: "/renting" },
     { name: "Empresas", href: "/enterprise" },
     { name: "Intercambiar", href: "/trade-in" },
-    { name: "Ayuda", href: "#" },
+    { name: "Contacto", href: "/contacto" },
   ];
 
   return (

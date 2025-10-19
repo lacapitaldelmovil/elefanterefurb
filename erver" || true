@@ -1,0 +1,7 @@
+           email           | first_name | last_name  | is_admin 
+---------------------------+------------+------------+----------
+ pablo@elefanterefurb.com  | Pablo      | Admin      | t
+ admin-4TmI4S@elefante.com | Admin      | Test       | t
+ admin@lacapital.es        | Admin      | La Capital | t
+(3 rows)
+

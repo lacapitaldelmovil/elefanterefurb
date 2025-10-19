@@ -119,16 +119,18 @@ export function EnhancedSearchBar({
       return;
     }
 
-    const allItems = [
-      ...suggestions,
-      ...(recentSearches.length > 0 && value.length < 2 ? recentSearches.map(term => ({ value: term, type: 'recent' as const })) : []),
-      ...(popularTerms.length > 0 && value.length < 2 ? popularTerms.map(term => ({ value: term.term, type: 'popular' as const, count: term.count })) : [])
-    ];
+    const canShowRecent = value.length < 2;
+    const recentItems = canShowRecent ? recentSearches : [];
+    const popularItems = canShowRecent ? popularTerms.slice(0, 5) : [];
+    const totalItems = suggestions.length + recentItems.length + popularItems.length;
 
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setSelectedIndex(prev => (prev < allItems.length - 1 ? prev + 1 : prev));
+        if (totalItems === 0) {
+          return;
+        }
+        setSelectedIndex(prev => (prev < totalItems - 1 ? prev + 1 : prev));
         break;
       case 'ArrowUp':
         e.preventDefault();
@@ -136,12 +138,16 @@ export function EnhancedSearchBar({
         break;
       case 'Enter':
         e.preventDefault();
-        if (selectedIndex >= 0 && selectedIndex < allItems.length) {
-          const selectedItem = allItems[selectedIndex];
-          if ('term' in selectedItem) {
-            handleSearch(selectedItem.term);
+        if (selectedIndex >= 0 && selectedIndex < totalItems) {
+          if (selectedIndex < suggestions.length) {
+            const suggestion = suggestions[selectedIndex];
+            handleSuggestionClick(suggestion);
+          } else if (selectedIndex < suggestions.length + recentItems.length) {
+            const recentTerm = recentItems[selectedIndex - suggestions.length];
+            handleSearch(recentTerm);
           } else {
-            handleSuggestionClick(selectedItem);
+            const popularTerm = popularItems[selectedIndex - suggestions.length - recentItems.length];
+            handleSearch(popularTerm.term);
           }
         } else {
           handleSearch(value);

@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["vim"]
+packages = ["vim", "lsof"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -30,6 +30,7 @@ externalPort = 9000
 [[ports]]
 localPort = 33863
 externalPort = 6800
+exposeLocalhost = true
 
 [[ports]]
 localPort = 33933

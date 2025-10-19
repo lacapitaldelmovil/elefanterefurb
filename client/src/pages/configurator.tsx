@@ -1,0 +1,820 @@
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Product } from "@shared/schema";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Shield, Star, Battery, Package, ShoppingCart, Check, Search, Eye, Zap, AlertCircle } from "lucide-react";
+import { useCartStore } from "@/lib/cart-store";
+import { useToast } from "@/hooks/use-toast";
+import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
+import { getPriceForRegion } from "@/lib/i18n";
+import { isProductInStock } from "@/lib/product-stock";
+import ProductImageGallery from "@/components/product/product-image-gallery";
+import { cn } from "@/lib/utils";
+import { useLocation } from "wouter";
+import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
+
+const formatSpecValue = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return value.map((item) => formatSpecValue(item)).join(", ");
+  }
+
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([innerKey, innerValue]) => `${innerKey}: ${formatSpecValue(innerValue)}`);
+    return entries.join(" | ");
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Sí" : "No";
+  }
+
+  if (value === null || value === undefined) {
+    return "N/A";
+  }
+
+  return String(value);
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+};
+
+interface ModelGroup {
+  name: string;
+  model: string;
+  storageOptions: string[];
+  colorOptions: string[];
+  conditionOptions: string[];
+  products: Product[];
+}
+
+// Mapeo de imágenes por modelo de iPhone
+const MODEL_IMAGES: Record<string, string> = {
+  "iPhone 15 Pro Max": "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=200&h=200&fit=crop&auto=format",
+  "iPhone 15 Pro": "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=200&h=200&fit=crop&auto=format",
+  "iPhone 15 Plus": "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=200&h=200&fit=crop&auto=format",
+  "iPhone 15": "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=200&h=200&fit=crop&auto=format",
+  "iPhone 14 Pro Max": "https://images.unsplash.com/photo-1678652197070-8d5955e46b8b?w=200&h=200&fit=crop&auto=format",
+  "iPhone 14 Pro": "https://images.unsplash.com/photo-1678652197109-339d20d0087b?w=200&h=200&fit=crop&auto=format",
+  "iPhone 14 Plus": "https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=200&h=200&fit=crop&auto=format",
+  "iPhone 14": "https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=200&h=200&fit=crop&auto=format",
+  "iPhone 13 Pro Max": "https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=200&h=200&fit=crop&auto=format",
+  "iPhone 13 Pro": "https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=200&h=200&fit=crop&auto=format",
+  "iPhone 13": "https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=200&h=200&fit=crop&auto=format",
+  "iPhone 13 mini": "https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=200&h=200&fit=crop&auto=format",
+  "iPhone 12 Pro Max": "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=200&h=200&fit=crop&auto=format",
+  "iPhone 12 Pro": "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=200&h=200&fit=crop&auto=format",
+  "iPhone 12": "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=200&h=200&fit=crop&auto=format",
+  "iPhone 12 mini": "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=200&h=200&fit=crop&auto=format",
+  "iPhone 11 Pro Max": "https://images.unsplash.com/photo-1574755393849-623942496936?w=200&h=200&fit=crop&auto=format",
+  "iPhone 11 Pro": "https://images.unsplash.com/photo-1574755393849-623942496936?w=200&h=200&fit=crop&auto=format",
+  "iPhone 11": "https://images.unsplash.com/photo-1574755393849-623942496936?w=200&h=200&fit=crop&auto=format",
+  "iPhone SE (3rd generation)": "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=200&h=200&fit=crop&auto=format",
+  "iPhone SE (2nd generation)": "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=200&h=200&fit=crop&auto=format",
+};
+
+export default function Configurator() {
+  const { data: products = [], isLoading } = useQuery<Product[]>({
+    queryKey: ["/api/products"],
+  });
+
+  const { addItem } = useCartStore();
+  const { toast } = useToast();
+  const { format: formatPrice } = usePrice();
+  const { region } = useRegion();
+  const [, setLocation] = useLocation();
+
+  // Estado de selección
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const [selectedStorage, setSelectedStorage] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedCondition, setSelectedCondition] = useState<string>("A");
+
+  // Agrupar productos por modelo
+  const modelGroups = useMemo(() => {
+    const groups = new Map<string, ModelGroup>();
+
+    products.forEach((product) => {
+      const key = product.model;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          name: product.name,
+          model: product.model,
+          storageOptions: [],
+          colorOptions: [],
+          conditionOptions: [],
+          products: [],
+        });
+      }
+
+      const group = groups.get(key)!;
+      group.products.push(product);
+
+      if (!group.storageOptions.includes(product.storage)) {
+        group.storageOptions.push(product.storage);
+      }
+      if (!group.colorOptions.includes(product.color)) {
+        group.colorOptions.push(product.color);
+      }
+      if (!group.conditionOptions.includes(product.condition)) {
+        group.conditionOptions.push(product.condition);
+      }
+    });
+
+    // Ordenar opciones
+    groups.forEach((group) => {
+      group.storageOptions.sort((a, b) => {
+        const aNum = parseInt(a);
+        const bNum = parseInt(b);
+        return aNum - bNum;
+      });
+      group.conditionOptions.sort();
+    });
+
+    return Array.from(groups.values());
+  }, [products]);
+
+  // Producto seleccionado actual
+  const selectedProduct = useMemo(() => {
+    if (!selectedModel || !selectedStorage || !selectedColor) return null;
+
+    const group = modelGroups.find((g) => g.model === selectedModel);
+    if (!group) return null;
+
+    return group.products.find(
+      (p) =>
+        p.storage === selectedStorage &&
+        p.color === selectedColor &&
+        p.condition === selectedCondition
+    );
+  }, [selectedModel, selectedStorage, selectedColor, selectedCondition, modelGroups]);
+
+  // Real-time stock updates for selected product
+  const { data: updatedProduct } = useProductStockUpdates(selectedProduct?.id);
+  const currentProduct = updatedProduct || selectedProduct;
+
+  // Resetear selecciones cuando cambia el modelo
+  const handleModelChange = (model: string) => {
+    setSelectedModel(model);
+    setSelectedStorage(null);
+    setSelectedColor(null);
+    setSelectedCondition("A");
+    
+    // Auto-seleccionar primera opción de almacenamiento si existe
+    const group = modelGroups.find(g => g.model === model);
+    if (group && group.storageOptions.length > 0) {
+      // Pequeño delay para que el usuario vea el cambio
+      setTimeout(() => {
+        setSelectedStorage(group.storageOptions[0]);
+      }, 300);
+    }
+  };
+
+  // Auto-seleccionar primera opción disponible
+  const currentGroup = modelGroups.find((g) => g.model === selectedModel);
+
+  // Handler para cambio de almacenamiento con auto-selección de color
+  const handleStorageChange = (storage: string) => {
+    setSelectedStorage(storage);
+    setSelectedColor(null);
+    
+    // Auto-seleccionar primer color disponible
+    if (currentGroup) {
+      const availableColors = currentGroup.colorOptions.filter(color => {
+        const variant = currentGroup.products.find(
+          p => p.storage === storage && 
+               p.color === color && 
+               p.condition === selectedCondition
+        );
+        return variant && (variant.stockQuantity || 0) > 0;
+      });
+      
+      if (availableColors.length > 0) {
+        setTimeout(() => {
+          setSelectedColor(availableColors[0]);
+        }, 300);
+      }
+    }
+  };
+
+  const handleAddToCart = () => {
+    if (!currentProduct || !isProductInStock(currentProduct)) {
+      toast({
+        variant: "destructive",
+        title: "Sin stock",
+        description: "Este modelo no está disponible en este momento.",
+      });
+      return;
+    }
+
+    addItem(currentProduct);
+    toast({
+      title: "¡Agregado al carrito!",
+      description: `${currentProduct.name} - ${currentProduct.storage} ${currentProduct.color}`,
+    });
+  };
+
+  const goToCatalogFiltered = (inputModel?: string) => {
+    const effectiveModel = inputModel ?? selectedModel ?? undefined;
+    const params = new URLSearchParams();
+    if (effectiveModel) params.set('model', effectiveModel);
+    if (selectedStorage) params.set('storage', selectedStorage);
+    if (selectedColor) params.set('color', selectedColor);
+    if (selectedCondition) params.set('condition', selectedCondition);
+    const query = params.toString();
+    setLocation(query ? `/catalog?${query}` : "/catalog");
+  };
+
+  // Obtener productos similares/recomendados
+  const getRecommendedProducts = useMemo(() => {
+    if (!selectedModel) return [];
+    
+    const currentGroup = modelGroups.find(g => g.model === selectedModel);
+    if (!currentGroup) return [];
+
+    // Obtener productos del mismo modelo pero diferentes configuraciones
+    return currentGroup.products
+      .filter(p => p.id !== currentProduct?.id)
+      .filter(p => (p.stockQuantity || 0) > 0)
+      .sort((a, b) => parseFloat(a.price) - parseFloat(b.price))
+      .slice(0, 3);
+  }, [selectedModel, currentProduct, modelGroups]);
+
+  const getConditionBadgeClass = (condition: string) => {
+    switch (condition) {
+      case "A":
+        return "condition-a";
+      case "B":
+        return "condition-b";
+      case "C":
+        return "condition-c";
+      default:
+        return "condition-c";
+    }
+  };
+
+  const getConditionText = (condition: string) => {
+    switch (condition) {
+      case "A":
+        return "Grado A - Como Nuevo";
+      case "B":
+        return "Grado B - Muy Bueno";
+      case "C":
+        return "Grado C - Bueno";
+      default:
+        return "Grado C - Bueno";
+    }
+  };
+
+  const getConditionDescription = (condition: string) => {
+    switch (condition) {
+      case "A":
+        return "Sin rayones visibles, perfecto estado cosmético";
+      case "B":
+        return "Ligeros signos de uso, excelente funcionamiento";
+      case "C":
+        return "Signos moderados de uso, funciona perfectamente";
+      default:
+        return "Funciona perfectamente";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="animate-pulse space-y-4">
+          <div className="h-12 bg-gray-200 rounded w-1/3"></div>
+          <div className="h-48 sm:h-64 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-8">
+        <h1 className="text-4xl font-bold mb-2">Configurador de Productos</h1>
+        <p className="text-muted-foreground">
+          Personaliza tu iPhone ideal seleccionando el modelo, almacenamiento, color y condición
+        </p>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-8">
+        {/* Panel de Configuración */}
+        <div className="space-y-6">
+          {/* Selección de Modelo */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Package className="w-5 h-5" />
+                1. Selecciona tu Modelo
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {modelGroups.map((group) => {
+                  const modelImage = MODEL_IMAGES[group.model] || MODEL_IMAGES["iPhone 15"];
+                  return (
+                    <button
+                      key={group.model}
+                      onClick={() => handleModelChange(group.model)}
+                      className={cn(
+                        "p-4 rounded-lg border-2 transition-all text-left hover:shadow-lg flex items-center gap-3",
+                        selectedModel === group.model
+                          ? "border-primary bg-primary/5 shadow-md"
+                          : "border-gray-200 hover:border-gray-300"
+                      )}
+                    >
+                      {/* Imagen del modelo */}
+                      <div className="flex-shrink-0">
+                        <img 
+                          src={modelImage} 
+                          alt={group.name}
+                          className="w-16 h-16 object-cover rounded-md"
+                          loading="lazy"
+                        />
+                      </div>
+                      {/* Información del modelo */}
+                      <div className="flex-1">
+                        <div className="font-semibold text-sm">{group.name}</div>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {group.products.length} configuraciones
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Desde {formatPrice(
+                            Math.min(...group.products.map(p => 
+                              parseFloat(p.priceEur || p.price || "0")
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      {/* Checkmark si está seleccionado */}
+                      {selectedModel === group.model && (
+                        <div className="flex-shrink-0">
+                          <Check className="w-5 h-5 text-primary" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Selección de Almacenamiento */}
+          {currentGroup && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Package className="w-5 h-5" />
+                  2. Elige el Almacenamiento
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {currentGroup.storageOptions.map((storage) => (
+                    <button
+                      key={storage}
+                      onClick={() => handleStorageChange(storage)}
+                      className={cn(
+                        "p-4 rounded-lg border-2 transition-all hover:shadow-md relative",
+                        selectedStorage === storage
+                          ? "border-primary bg-primary/5 shadow-md"
+                          : "border-gray-200 hover:border-gray-300"
+                      )}
+                    >
+                      <div className="text-lg font-bold">{storage}</div>
+                      {selectedStorage === storage && (
+                        <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Selección de Color */}
+          {currentGroup && selectedStorage && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Star className="w-5 h-5" />
+                  3. Selecciona el Color
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {currentGroup.colorOptions.map((color) => {
+                    // Verificar disponibilidad real con la condición y almacenamiento seleccionados
+                    const variant = currentGroup.products.find(
+                      (p) =>
+                        p.storage === selectedStorage &&
+                        p.color === color &&
+                        p.condition === selectedCondition
+                    );
+                    const isAvailable = variant && (variant.stockQuantity || 0) > 0;
+                    const stockCount = variant?.stockQuantity || 0;
+                    
+                    return (
+                      <button
+                        key={color}
+                        onClick={() => isAvailable && setSelectedColor(color)}
+                        disabled={!isAvailable}
+                        className={cn(
+                          "p-4 rounded-lg border-2 transition-all hover:shadow-md relative",
+                          selectedColor === color
+                            ? "border-primary bg-primary/5 shadow-md"
+                            : "border-gray-200 hover:border-gray-300",
+                          !isAvailable && "opacity-50 cursor-not-allowed bg-gray-50"
+                        )}
+                      >
+                        <div className="font-medium text-sm">{color}</div>
+                        {!isAvailable && (
+                          <div className="text-xs text-red-600 mt-1 font-medium">Agotado</div>
+                        )}
+                        {isAvailable && stockCount <= (variant?.lowStockThreshold || 5) && (
+                          <div className="text-xs text-yellow-600 mt-1 font-medium">
+                            Solo {stockCount}
+                          </div>
+                        )}
+                        {isAvailable && stockCount > (variant?.lowStockThreshold || 5) && (
+                          <div className="text-xs text-green-600 mt-1">
+                            {stockCount} disponibles
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Selección de Condición */}
+          {currentGroup && selectedStorage && selectedColor && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="w-5 h-5" />
+                  4. Elige la Condición
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {currentGroup.conditionOptions.map((condition) => {
+                    const product = currentGroup.products.find(
+                      (p) =>
+                        p.storage === selectedStorage &&
+                        p.color === selectedColor &&
+                        p.condition === condition
+                    );
+
+                    if (!product) return null;
+
+                    const price = getPriceForRegion(
+                      parseFloat(product.priceEur || product.price || "0"),
+                      product.priceMxn ? parseFloat(product.priceMxn) : null,
+                      region
+                    );
+
+                    return (
+                      <button
+                        key={condition}
+                        onClick={() => setSelectedCondition(condition)}
+                        className={cn(
+                          "w-full p-4 rounded-lg border-2 transition-all hover:shadow-md text-left",
+                          selectedCondition === condition
+                            ? "border-primary bg-primary/5 shadow-md"
+                            : "border-gray-200 hover:border-gray-300"
+                        )}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <Badge className={cn("text-xs font-medium", getConditionBadgeClass(condition))}>
+                            {getConditionText(condition)}
+                          </Badge>
+                          <span className="text-xl font-bold">{formatPrice(price)}</span>
+                        </div>
+                        <div className="text-sm text-muted-foreground mb-2">
+                          {getConditionDescription(condition)}
+                        </div>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <Battery className="w-3 h-3" />
+                            Batería {product.batteryHealth}%
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Package className="w-3 h-3" />
+                            {product.stockQuantity} disponibles
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Panel de Vista Previa */}
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <Card>
+            <CardHeader>
+              <CardTitle>Vista Previa</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {currentProduct ? (
+                <div className="space-y-6">
+                  {/* Galería de Imágenes */}
+                  <div className="bg-white rounded-lg p-4">
+                    <ProductImageGallery
+                      images={currentProduct.images || []}
+                      productName={currentProduct.name}
+                      productId={currentProduct.id}
+                    />
+                  </div>
+
+                  {/* Información del Producto */}
+                  <div>
+                    <h2 className="text-2xl font-bold mb-2">{currentProduct.name}</h2>
+                    <p className="text-muted-foreground mb-4">
+                      {currentProduct.storage} • {currentProduct.color}
+                    </p>
+
+                    {/* Stock Status Badge */}
+                    {(() => {
+                      const stockQuantity = currentProduct.stockQuantity || 0;
+                      const threshold = currentProduct.lowStockThreshold || 5;
+                      
+                      if (stockQuantity <= 0) {
+                        return (
+                          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 flex items-center gap-2">
+                            <AlertCircle className="w-5 h-5 text-red-600" />
+                            <div>
+                              <p className="text-sm font-medium text-red-900">Agotado</p>
+                              <p className="text-xs text-red-700">Este producto no está disponible actualmente</p>
+                            </div>
+                          </div>
+                        );
+                      } else if (stockQuantity <= threshold) {
+                        return (
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 flex items-center gap-2">
+                            <AlertCircle className="w-5 h-5 text-yellow-600" />
+                            <div>
+                              <p className="text-sm font-medium text-yellow-900">Stock limitado</p>
+                              <p className="text-xs text-yellow-700">Solo quedan {stockQuantity} unidades disponibles</p>
+                            </div>
+                          </div>
+                        );
+                      } else {
+                        return (
+                          <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4 flex items-center gap-2">
+                            <Check className="w-5 h-5 text-green-600" />
+                            <div>
+                              <p className="text-sm font-medium text-green-900">Disponible</p>
+                              <p className="text-xs text-green-700">{stockQuantity} unidades en stock</p>
+                            </div>
+                          </div>
+                        );
+                      }
+                    })()}
+
+                    <Separator className="my-4" />
+
+                    {/* Especificaciones */}
+                    {isRecord(currentProduct.specs) && (
+                      <div className="space-y-2 mb-4">
+                        <h3 className="font-semibold mb-2">Especificaciones:</h3>
+                        {Object.entries(currentProduct.specs).map(([key, value]) => (
+                          <div key={key} className="flex justify-between text-sm">
+                            <span className="text-muted-foreground capitalize">{key}:</span>
+                            <span className="font-medium text-right">{formatSpecValue(value)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <Separator className="my-4" />
+
+                    {/* Precio y CTA */}
+                    <div className="space-y-4">
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1">Precio</div>
+                          <div className="text-3xl font-bold">
+                            {formatPrice(
+                              getPriceForRegion(
+                                parseFloat(currentProduct.priceEur || currentProduct.price || "0"),
+                                currentProduct.priceMxn ? parseFloat(currentProduct.priceMxn) : null,
+                                region
+                              )
+                            )}
+                          </div>
+                        </div>
+                        {currentProduct.originalPrice && (
+                          <div className="text-right">
+                            <div className="text-sm text-muted-foreground mb-1">Antes</div>
+                            <div className="text-lg line-through text-muted-foreground">
+                              {formatPrice(
+                                getPriceForRegion(
+                                  parseFloat(currentProduct.originalPrice),
+                                  null,
+                                  region
+                                )
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-3">
+                        <Button
+                          className="w-full py-6 text-lg"
+                          size="lg"
+                          onClick={handleAddToCart}
+                          disabled={(currentProduct.stockQuantity || 0) <= 0}
+                        >
+                          {(currentProduct.stockQuantity || 0) <= 0 ? (
+                            "Agotado"
+                          ) : (
+                            <>
+                              <ShoppingCart className="w-5 h-5 mr-2" />
+                              Añadir al Carrito
+                            </>
+                          )}
+                        </Button>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => goToCatalogFiltered(selectedModel ?? undefined)}
+                            className="text-sm"
+                          >
+                            <Search className="w-4 h-4 mr-1" />
+                            Ver en Catálogo
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setLocation(`/product/${currentProduct.id}`)}
+                            className="text-sm"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            Ver Detalle
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Características */}
+                      <div className="grid grid-cols-2 gap-4 pt-4">
+                        <div className="flex items-center gap-2 text-sm">
+                          <Shield className="w-4 h-4 text-secondary" />
+                          <span>Garantía 12 meses</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Check className="w-4 h-4 text-accent" />
+                          <span>Envío gratis</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Battery className="w-4 h-4 text-secondary" />
+                          <span>Batería {currentProduct.batteryHealth}%</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Package className="w-4 h-4 text-accent" />
+                          <span>Entrega 2-3 días</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Package className="w-16 h-16 mx-auto mb-4 opacity-20" />
+                  <p>Selecciona un modelo para comenzar</p>
+                  <p className="text-sm mt-2">
+                    Configura tu iPhone ideal eligiendo las opciones que más te gusten
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Productos Recomendados */}
+          {getRecommendedProducts.length > 0 && selectedProduct && (
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="w-5 h-5" />
+                  Otras Configuraciones Disponibles
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {getRecommendedProducts.map((product) => {
+                    const price = getPriceForRegion(
+                      parseFloat(product.priceEur || product.price || "0"),
+                      product.priceMxn ? parseFloat(product.priceMxn) : null,
+                      region
+                    );
+
+                    return (
+                      <div
+                        key={product.id}
+                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex-1">
+                          <div className="font-medium text-sm">
+                            {product.storage} • {product.color}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                            <Badge className={getConditionBadgeClass(product.condition)}>
+                              Grado {product.condition}
+                            </Badge>
+                            <span>Batería {product.batteryHealth}%</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold text-lg">{formatPrice(price)}</div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedStorage(product.storage);
+                              setSelectedColor(product.color);
+                              setSelectedCondition(product.condition);
+                            }}
+                            className="mt-1 text-xs px-3 py-1"
+                          >
+                            Seleccionar
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="text-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => goToCatalogFiltered(selectedModel ?? undefined)}
+                    className="w-full"
+                  >
+                    <Search className="w-4 h-4 mr-2" />
+                    Ver Todas las Opciones en el Catálogo
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Sección de Ayuda/Información */}
+      <div className="mt-12 grid md:grid-cols-3 gap-6">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <Shield className="w-12 h-12 mx-auto mb-4 text-secondary" />
+              <h3 className="font-semibold mb-2">Garantía Completa</h3>
+              <p className="text-sm text-muted-foreground">
+                Todos nuestros productos incluyen garantía de 12 meses para tu tranquilidad
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <Package className="w-12 h-12 mx-auto mb-4 text-accent" />
+              <h3 className="font-semibold mb-2">Envío Gratis</h3>
+              <p className="text-sm text-muted-foreground">
+                Envío gratuito en 2-3 días hábiles a toda España
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <Check className="w-12 h-12 mx-auto mb-4 text-green-600" />
+              <h3 className="font-semibold mb-2">Calidad Verificada</h3>
+              <p className="text-sm text-muted-foreground">
+                Cada dispositivo pasa por un proceso de verificación de 32 puntos
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -52,6 +52,8 @@ export default function OrdersPage() {
     }
   };
 
+  const getStringField = (value: unknown): string => (typeof value === 'string' ? value : '');
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -105,7 +107,13 @@ export default function OrdersPage() {
           </Card>
         ) : (
           <div className="space-y-6">
-            {orders.map((order) => (
+            {orders.map((order) => {
+              const shippingAddress =
+                order.shippingAddress && typeof order.shippingAddress === 'object'
+                  ? (order.shippingAddress as Record<string, unknown>)
+                  : null;
+
+              return (
               <Card key={order.id} data-testid={`order-card-${order.id}`}>
                 <CardHeader>
                   <div className="flex items-start justify-between">
@@ -169,22 +177,22 @@ export default function OrdersPage() {
                     </div>
 
                     {/* Shipping Address */}
-                    {order.shippingAddress && (
+                    {shippingAddress ? (
                       <div>
                         <h4 className="font-medium mb-2">Dirección de Envío</h4>
                         <div className="text-sm text-muted-foreground">
-                          {typeof order.shippingAddress === 'object' && order.shippingAddress ? (
+                          <div>
                             <div>
-                              <div>{(order.shippingAddress as any).firstName || ''} {(order.shippingAddress as any).lastName || ''}</div>
-                              <div>{(order.shippingAddress as any).address || ''}</div>
-                              <div>{(order.shippingAddress as any).city || ''}, {(order.shippingAddress as any).postalCode || ''}</div>
+                              {getStringField(shippingAddress['firstName'])} {getStringField(shippingAddress['lastName'])}
                             </div>
-                          ) : (
-                            <span>Sin información de dirección</span>
-                          )}
+                            <div>{getStringField(shippingAddress['address'])}</div>
+                            <div>
+                              {getStringField(shippingAddress['city'])}, {getStringField(shippingAddress['postalCode'])}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    )}
+                    ) : null}
 
                     {/* Actions */}
                     <div className="flex justify-end pt-4">
@@ -198,7 +206,8 @@ export default function OrdersPage() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

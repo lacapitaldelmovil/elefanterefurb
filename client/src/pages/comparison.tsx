@@ -23,10 +23,13 @@ import {
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { useToast } from "@/hooks/use-toast";
+import { isProductInStock } from "@/lib/product-stock";
 
 export default function ComparisonPage() {
   const { comparisonProducts, removeFromComparison, clearComparison } = useComparisonStore();
   const { addItem } = useCartStore();
+  const { toast } = useToast();
 
   // SEO for comparison page
   useSEO(SEOTemplates.catalog({ 
@@ -67,7 +70,20 @@ export default function ComparisonPage() {
   };
 
   const handleAddToCart = (product: any) => {
+    if (!isProductInStock(product)) {
+      toast({
+        variant: "destructive",
+        title: "Sin stock",
+        description: "Este producto no está disponible en este momento.",
+      });
+      return;
+    }
+
     addItem(product);
+    toast({
+      title: "¡Agregado al carrito!",
+      description: `${product.name} se agregó al carrito`,
+    });
   };
 
   const handleRemoveFromComparison = (productId: string) => {

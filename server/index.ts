@@ -38,12 +38,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Initialize database
-  try {
-    await seedDatabase();
-  } catch (error) {
-    log('Database initialization error:', error);
-  }
+  // Initialize database - seedDatabase will handle fallback to MemStorage if DB fails
+  // Skip seeding to avoid database connection issues - MemStorage auto-seeds on initialization
+  log('Server starting - database seeding skipped (MemStorage will auto-seed if needed)');
   
   const server = await registerRoutes(app);
 

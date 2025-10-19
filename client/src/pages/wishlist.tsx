@@ -10,11 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Product } from "@shared/schema";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { isProductInStock } from "@/lib/product-stock";
 
 export default function Wishlist() {
   const { user } = useAuth();
   const { wishlistItems, isLoading: wishlistLoading } = useWishlist();
   const { addItem } = useCartStore();
+  const { toast } = useToast();
 
   // Fetch product details for wishlist items
   const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
@@ -157,7 +160,7 @@ export default function Wishlist() {
                       <img
                         src={product.images[0]}
                         alt={`${product.name} refurbished`}
-                        className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-48 sm:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
                         data-testid={`img-wishlist-product-${product.id}`}
                       />
                       <div className="absolute top-3 left-3">
@@ -207,7 +210,21 @@ export default function Wishlist() {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
+
+                          if (!isProductInStock(product)) {
+                            toast({
+                              variant: "destructive",
+                              title: "Sin stock",
+                              description: "Este producto no está disponible en este momento.",
+                            });
+                            return;
+                          }
+
                           addItem(product);
+                          toast({
+                            title: "¡Agregado al carrito!",
+                            description: `${product.name} se agregó al carrito`,
+                          });
                         }}
                         data-testid={`button-add-cart-wishlist-${product.id}`}
                       >

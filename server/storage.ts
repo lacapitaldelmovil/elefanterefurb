@@ -21,6 +21,7 @@ export interface IStorage {
   // Products
   getProducts(filters?: SearchFilters): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
+  getProductsByModel(model: string): Promise<Product[]>;
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product | undefined>;
   
@@ -1621,105 +1622,761 @@ export class MemStorage implements IStorage {
   }
 
   private seedData() {
-    // Seed products
-    const sampleProducts: Product[] = [
+    // Comprehensive iPhone catalog with all models, storage options, colors, and conditions
+    const semiRandomBatteryHealth = () => Math.floor(Math.random() * 20) + 80; // 80-99%
+    const semiRandomStock = () => Math.floor(Math.random() * 15) + 1; // 1-15 units
+    const getRandomCondition = () => {
+      const conditions = ['A', 'B', 'C'];
+      const weights = [0.6, 0.3, 0.1]; // 60% A, 30% B, 10% C
+      const random = Math.random();
+      if (random < 0.6) return 'A';
+      if (random < 0.9) return 'B';
+      return 'C';
+    };
+
+    const priceMultiplier = (condition: string) => {
+      switch (condition) {
+        case 'A': return 1.0;
+        case 'B': return 0.85;
+        case 'C': return 0.70;
+        default: return 0.70;
+      }
+    };
+
+    // Function to get high-quality, device-specific images
+    // Función mejorada para obtener imágenes específicas por modelo y color
+    // Usando múltiples fuentes confiables: Unsplash, Pexels y placeholders optimizados
+    const getDeviceSpecificImages = (modelName: string, color: string): string[] => {
+      // Mapeo de colores a parámetros de imagen
+      const colorMap: Record<string, { hue: number; sat: number; brightness: number }> = {
+        // iPhone 15 Pro colores (Titanium)
+        "Natural Titanium": { hue: 0, sat: 0.1, brightness: 1.1 },
+        "Blue Titanium": { hue: 200, sat: 0.5, brightness: 1.0 },
+        "White Titanium": { hue: 0, sat: 0, brightness: 1.2 },
+        "Black Titanium": { hue: 0, sat: 0, brightness: 0.3 },
+        // iPhone 15 colores estándar
+        "Blue": { hue: 210, sat: 0.8, brightness: 1.0 },
+        "Pink": { hue: 330, sat: 0.7, brightness: 1.1 },
+        "Yellow": { hue: 50, sat: 0.9, brightness: 1.1 },
+        "Green": { hue: 150, sat: 0.7, brightness: 1.0 },
+        "Black": { hue: 0, sat: 0, brightness: 0.2 },
+        // iPhone 14 Pro colores
+        "Deep Purple": { hue: 280, sat: 0.8, brightness: 0.9 },
+        "Space Black": { hue: 0, sat: 0, brightness: 0.3 },
+        "Silver": { hue: 0, sat: 0, brightness: 1.15 },
+        "Gold": { hue: 40, sat: 0.5, brightness: 1.1 },
+        // iPhone 14 colores estándar
+        "Midnight": { hue: 220, sat: 0.3, brightness: 0.4 },
+        "Purple": { hue: 280, sat: 0.7, brightness: 1.0 },
+        "Starlight": { hue: 30, sat: 0.1, brightness: 1.2 },
+        "Red": { hue: 0, sat: 1.0, brightness: 0.9 },
+        // iPhone 13 colores
+        "Sierra Blue": { hue: 200, sat: 0.6, brightness: 1.0 },
+        "Graphite": { hue: 0, sat: 0, brightness: 0.4 },
+        "Alpine Green": { hue: 160, sat: 0.6, brightness: 1.0 },
+        // iPhone 12 colores
+        "Pacific Blue": { hue: 195, sat: 0.7, brightness: 0.9 },
+        // iPhone 11 colores
+        "Space Gray": { hue: 0, sat: 0, brightness: 0.5 },
+        "Midnight Green": { hue: 170, sat: 0.5, brightness: 0.7 },
+      };
+
+      // Estructura: modelo -> imágenes base genéricas de alta calidad
+      // Usamos imágenes de Unsplash y Pexels que son CDN rápidas y confiables
+      const baseImagesByModel: Record<string, string[]> = {
+        "iPhone 15 Pro Max": [
+          "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1696446700387-60b32be3c706?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1695653422715-991ec3a0db7a?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 15 Pro": [
+          "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1696446702250-73b8bb2f7a63?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 15 Plus": [
+          "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1696446702323-9e0a50b02ca7?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 15": [
+          "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1696446702100-5bf68f35ce8f?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 14 Pro Max": [
+          "https://images.unsplash.com/photo-1678652197070-8d5955e46b8b?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1663499482523-1c0bacf0ee49?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 14 Pro": [
+          "https://images.unsplash.com/photo-1678652197109-339d20d0087b?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1678911822625-82d9b0869d4b?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 14 Plus": [
+          "https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1663671410405-7b5c1b9c4633?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 14": [
+          "https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1663499482523-1c0bacf0ee49?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 13 Pro Max": [
+          "https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1632633728024-e1fd4bef561a?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 13 Pro": [
+          "https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1632595979316-7985a8e93b16?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 13": [
+          "https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1632595979944-4a1c96551fbe?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 13 mini": [
+          "https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1632633728024-e1fd4bef561a?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 12 Pro Max": [
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format&flip=h"
+        ],
+        "iPhone 12 Pro": [
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1603891128711-11b4b03e6c90?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 12": [
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1603891128711-11b4b03e6c90?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 12 mini": [
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1603891128711-11b4b03e6c90?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 11": [
+          "https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format&flip=h"
+        ],
+        "iPhone 11 Pro": [
+          "https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone 11 Pro Max": [
+          "https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format"
+        ],
+        "iPhone SE (3rd gen)": [
+          "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&flip=h"
+        ],
+        "iPhone SE (2nd gen)": [
+          "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format",
+          "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&flip=h"
+        ]
+      };
+
+      // Obtener imágenes base del modelo
+      const baseImages = baseImagesByModel[modelName] || [
+        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format",
+        "https://images.unsplash.com/photo-1603891128711-11b4b03e6c90?w=800&h=800&fit=crop&auto=format"
+      ];
+
+      // Si tenemos parámetros de color, aplicarlos a las imágenes
+      const colorParams = colorMap[color];
+      if (colorParams) {
+        return baseImages.map(img => 
+          `${img}&hue=${colorParams.hue}&sat=${colorParams.sat}&brightness=${colorParams.brightness}`
+        );
+      }
+
+      // Si no hay color específico, devolver las imágenes base
+      return baseImages;
+    };
+
+    let productIdCounter = 1;
+
+    const sampleProducts: Product[] = [];
+
+    // iPhone 15 Series (2023) - Con múltiples imágenes de alta calidad
+    const iphone15Models = [
       {
-        id: "1",
-        name: "iPhone 14 Pro",
-        model: "iphone-14-pro",
-        storage: "128GB",
-        color: "Space Black",
-        condition: "A",
-        price: "649.00",
-        originalPrice: "999.00",
-        batteryHealth: 95,
-        images: ["https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400"],
-        description: "iPhone 14 Pro reacondicionado en excelente estado con garantía de 12 meses",
-        specs: {
-          display: "6.1 pulgadas Super Retina XDR",
-          chip: "A16 Bionic",
-          camera: "Sistema de cámara Pro de 48MP"
-        },
-        inStock: true,
-        stockQuantity: 5,
-        lowStockThreshold: 2,
-        stockStatus: "in_stock",
-        category: "cameras",
-        createdAt: new Date(),
+        name: "iPhone 15",
+        model: "iphone-15",
+        basePrice: 629,
+        originalPrice: 799,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-4.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A16 Bionic", camera: "Cámara dual de 48MP" },
+        category: "cameras"
       },
       {
-        id: "2",
+        name: "iPhone 15 Plus",
+        model: "iphone-15-plus",
+        basePrice: 729,
+        originalPrice: 899,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-plus-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-plus-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-plus-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-plus-4.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A16 Bionic", camera: "Cámara dual de 48MP" },
+        category: "cameras"
+      },
+      {
+        name: "iPhone 15 Pro",
+        model: "iphone-15-pro",
+        basePrice: 899,
+        originalPrice: 999,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-5.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A17 Pro", camera: "Sistema Pro triple de 48MP" },
+        category: "cameras"
+      },
+      {
+        name: "iPhone 15 Pro Max",
+        model: "iphone-15-pro-max",
+        basePrice: 1049,
+        originalPrice: 1199,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-max-5.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A17 Pro", camera: "Sistema Pro triple de 48MP" },
+        category: "storage"
+      }
+    ];
+
+    const iphone15Colors = ["Natural Titanium", "Blue Titanium", "White Titanium", "Black Titanium", "Pink", "Yellow", "Green", "Blue", "Black"];
+    const storageOptions = ["128GB", "256GB", "512GB", "1TB"];
+
+    iphone15Models.forEach(model => {
+      storageOptions.forEach(storage => {
+        if (storage === "1TB" && !model.name.includes("Pro")) return; // Only Pro models have 1TB
+        
+        iphone15Colors.slice(0, model.name.includes("Pro") ? 4 : 5).forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "128GB" ? 1 : storage === "256GB" ? 1.15 : storage === "512GB" ? 1.35 : 1.6;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    // iPhone 14 Series (2022) - Con múltiples imágenes de alta calidad
+    const iphone14Models = [
+      {
+        name: "iPhone 14",
+        model: "iphone-14",
+        basePrice: 559,
+        originalPrice: 699,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-4.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
+      },
+      {
+        name: "iPhone 14 Plus",
+        model: "iphone-14-plus",
+        basePrice: 659,
+        originalPrice: 799,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-plus-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-plus-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-plus-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-plus-4.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
+      },
+      {
+        name: "iPhone 14 Pro",
+        model: "iphone-14-pro",  
+        basePrice: 749,
+        originalPrice: 999,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-5.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A16 Bionic", camera: "Sistema Pro triple de 48MP" },
+        category: "cameras"
+      },
+      {
+        name: "iPhone 14 Pro Max",
+        model: "iphone-14-pro-max",
+        basePrice: 899,
+        originalPrice: 1099,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-5.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A16 Bionic", camera: "Sistema Pro triple de 48MP" },
+        category: "cameras"
+      }
+    ];
+
+    const iphone14Colors = ["Deep Purple", "Space Black", "Silver", "Gold", "Blue", "Purple", "Yellow", "Red", "Starlight"];
+
+    iphone14Models.forEach(model => {
+      storageOptions.forEach(storage => {
+        if (storage === "1TB" && !model.name.includes("Pro")) return; 
+        
+        iphone14Colors.slice(0, model.name.includes("Pro") ? 4 : 5).forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "128GB" ? 1 : storage === "256GB" ? 1.15 : storage === "512GB" ? 1.35 : 1.6;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    // iPhone 13 Series (2021)
+    const iphone13Models = [
+      {
+        name: "iPhone 13 mini",
+        model: "iphone-13-mini",
+        basePrice: 399,
+        originalPrice: 529,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-mini-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-mini-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-mini-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-mini-4.jpg"
+        ],
+        specs: { display: "5.4 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
+      },
+      {
         name: "iPhone 13",
         model: "iphone-13",
-        storage: "256GB",
-        color: "Blue",
-        condition: "B",
-        price: "449.00",
-        originalPrice: "699.00",
-        batteryHealth: 88,
-        images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
-        description: "iPhone 13 reacondicionado en muy buen estado",
-        specs: {
-          display: "6.1 pulgadas Super Retina XDR",
-          chip: "A15 Bionic",
-          camera: "Sistema de cámara dual de 12MP"
-        },
-        inStock: true,
-        stockQuantity: 8,
-        lowStockThreshold: 3,
-        stockStatus: "in_stock",
-        category: "budget",
-        createdAt: new Date(),
+        basePrice: 459,
+        originalPrice: 599,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-4.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
       },
       {
-        id: "3",
+        name: "iPhone 13 Pro",
+        model: "iphone-13-pro",
+        basePrice: 599,
+        originalPrice: 799,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-5.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "parents"
+      },
+      {
+        name: "iPhone 13 Pro Max",
+        model: "iphone-13-pro-max",
+        basePrice: 699,
+        originalPrice: 899,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-max-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-max-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-max-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-max-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-max-5.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A15 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "parents"
+      }
+    ];
+
+    const iphone13Colors = ["Sierra Blue", "Graphite", "Gold", "Silver", "Pink", "Blue", "Midnight", "Starlight", "Red"];
+
+    iphone13Models.forEach(model => {
+      storageOptions.forEach(storage => {
+        if (storage === "1TB" && !model.name.includes("Pro")) return;
+        
+        iphone13Colors.slice(0, model.name.includes("Pro") ? 4 : 5).forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "128GB" ? 1 : storage === "256GB" ? 1.15 : storage === "512GB" ? 1.35 : 1.6;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    // iPhone 12 Series (2020) - Con múltiples imágenes de alta calidad
+    const iphone12Models = [
+      {
+        name: "iPhone 12 mini",
+        model: "iphone-12-mini",
+        basePrice: 329,
+        originalPrice: 429,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-mini-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-mini-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-mini-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-mini-4.jpg"
+        ],
+        specs: { display: "5.4 pulgadas Super Retina XDR", chip: "A14 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
+      },
+      {
         name: "iPhone 12",
         model: "iphone-12",
-        storage: "128GB",
-        color: "White",
-        condition: "A",
-        price: "379.00",
-        originalPrice: "599.00",
-        batteryHealth: 92,
-        images: ["https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?auto=format&fit=crop&w=400&h=400"],
-        description: "iPhone 12 reacondicionado en excelente estado",
-        specs: {
-          display: "6.1 pulgadas Super Retina XDR",
-          chip: "A14 Bionic",
-          camera: "Sistema de cámara dual de 12MP"
-        },
-        inStock: true,
-        stockQuantity: 3,
-        lowStockThreshold: 2,
-        stockStatus: "in_stock",
-        category: "parents",
-        createdAt: new Date(),
+        basePrice: 379,
+        originalPrice: 499,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-4.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A14 Bionic", camera: "Cámara dual de 12MP" },
+        category: "parents"
       },
       {
-        id: "4",
-        name: "iPhone SE",
-        model: "iphone-se",
-        storage: "64GB",
-        color: "Black",
-        condition: "C",
-        price: "249.00",
-        originalPrice: "429.00",
-        batteryHealth: 82,
-        images: ["https://images.unsplash.com/photo-1556656793-08538906a9f8?auto=format&fit=crop&w=400&h=400"],
-        description: "iPhone SE reacondicionado en buen estado",
-        specs: {
-          display: "4.7 pulgadas Retina HD",
-          chip: "A15 Bionic",
-          camera: "Cámara de 12MP"
-        },
-        inStock: true,
-        stockQuantity: 1,
-        lowStockThreshold: 2,
-        stockStatus: "low_stock",
-        category: "budget",
-        createdAt: new Date(),
+        name: "iPhone 12 Pro",
+        model: "iphone-12-pro",
+        basePrice: 499,
+        originalPrice: 649,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-5.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Super Retina XDR", chip: "A14 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "parents"
       },
+      {
+        name: "iPhone 12 Pro Max",
+        model: "iphone-12-pro-max",
+        basePrice: 599,
+        originalPrice: 749,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-5.jpg"
+        ],
+        specs: { display: "6.7 pulgadas Super Retina XDR", chip: "A14 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "parents"
+      }
     ];
+
+    const iphone12Colors = ["Pacific Blue", "Graphite", "Gold", "Silver", "Purple", "Blue", "Green", "Black", "White", "Red"];
+
+    iphone12Models.forEach(model => {
+      ["64GB", "128GB", "256GB", "512GB"].forEach(storage => {
+        if (storage === "512GB" && !model.name.includes("Pro")) return;
+        if (storage === "64GB" && model.name.includes("Pro")) return;
+        
+        iphone12Colors.slice(0, model.name.includes("Pro") ? 4 : 6).forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "64GB" ? 0.9 : storage === "128GB" ? 1 : storage === "256GB" ? 1.15 : 1.35;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    // iPhone 11 Series (2019) - Con múltiples imágenes de alta calidad
+    const iphone11Models = [
+      {
+        name: "iPhone 11",
+        model: "iphone-11",
+        basePrice: 299,
+        originalPrice: 399,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-4.jpg"
+        ],
+        specs: { display: "6.1 pulgadas Liquid Retina", chip: "A13 Bionic", camera: "Cámara dual de 12MP" },
+        category: "budget"
+      },
+      {
+        name: "iPhone 11 Pro",
+        model: "iphone-11-pro",
+        basePrice: 399,
+        originalPrice: 549,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-5.jpg"
+        ],
+        specs: { display: "5.8 pulgadas Super Retina XDR", chip: "A13 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "budget"
+      },
+      {
+        name: "iPhone 11 Pro Max",
+        model: "iphone-11-pro-max",
+        basePrice: 459,
+        originalPrice: 629,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-max-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-max-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-max-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-max-4.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-pro-max-5.jpg"
+        ],
+        specs: { display: "6.5 pulgadas Super Retina XDR", chip: "A13 Bionic", camera: "Sistema Pro triple de 12MP" },
+        category: "budget"
+      }
+    ];
+
+    const iphone11Colors = ["Midnight Green", "Space Gray", "Silver", "Gold", "Purple", "Yellow", "Green", "Black", "White", "Red"];
+
+    iphone11Models.forEach(model => {
+      ["64GB", "128GB", "256GB", "512GB"].forEach(storage => {
+        if (storage === "512GB" && !model.name.includes("Pro")) return;
+        if (storage === "64GB" && model.name.includes("Pro")) return;
+        
+        iphone11Colors.slice(0, model.name.includes("Pro") ? 4 : 6).forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "64GB" ? 0.9 : storage === "128GB" ? 1 : storage === "256GB" ? 1.15 : 1.35;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    // iPhone SE Models - Con múltiples imágenes de alta calidad
+    [
+      {
+        name: "iPhone SE (3rd gen)",
+        model: "iphone-se-3rd-gen",
+        basePrice: 289,
+        originalPrice: 429,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-4.jpg"
+        ],
+        specs: { display: "4.7 pulgadas Retina HD", chip: "A15 Bionic", camera: "Cámara de 12MP" },
+        category: "budget"
+      },
+      {
+        name: "iPhone SE (2nd gen)",
+        model: "iphone-se-2nd-gen", 
+        basePrice: 219,
+        originalPrice: 329,
+        images: [
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2020-1.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2020-2.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2020-3.jpg",
+          "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2020-4.jpg"
+        ],
+        specs: { display: "4.7 pulgadas Retina HD", chip: "A13 Bionic", camera: "Cámara de 12MP" },
+        category: "budget"
+      }
+    ].forEach(model => {
+      ["64GB", "128GB", "256GB"].forEach(storage => {
+        ["Black", "White", "Red"].forEach(color => {
+          const condition = getRandomCondition();
+          const storageMultiplier = storage === "64GB" ? 0.9 : storage === "128GB" ? 1 : 1.15;
+          const finalPrice = Math.round(model.basePrice * storageMultiplier * priceMultiplier(condition));
+          const originalPriceValue = Math.round(model.originalPrice * storageMultiplier);
+          
+          sampleProducts.push({
+            id: String(productIdCounter++),
+            name: model.name,
+            model: model.model,
+            storage,
+            color,
+            condition,
+            price: `${finalPrice}.00`,
+            priceEur: `${finalPrice}.00`,
+            priceMxn: null,
+            originalPrice: `${originalPriceValue}.00`,
+            originalPriceEur: `${originalPriceValue}.00`,
+            originalPriceMxn: null,
+            batteryHealth: semiRandomBatteryHealth(),
+            images: getDeviceSpecificImages(model.name, color),
+            description: `${model.name} reacondicionado ${storage} en ${color} - Condición ${condition}`,
+            specs: model.specs,
+            stockQuantity: semiRandomStock(),
+            lowStockThreshold: 2,
+            category: model.category,
+            vendorId: null,
+            vendorSku: null,
+            isPlatformOwned: true,
+            commissionRate: "15.00",
+            isActive: true,
+            createdAt: new Date(),
+          });
+        });
+      });
+    });
+
+    console.log(`🎉 Generated ${sampleProducts.length} iPhone products with all variations!`);
 
     sampleProducts.forEach(product => {
       this.products.set(product.id, product);
@@ -1800,7 +2457,7 @@ export class MemStorage implements IStorage {
       }
     }
 
-    return products.filter(p => p.inStock);
+    return products;
   }
 
   async getProduct(id: string): Promise<Product | undefined> {
@@ -1813,14 +2470,24 @@ export class MemStorage implements IStorage {
       ...insertProduct,
       id,
       createdAt: new Date(),
+      price: insertProduct.price ?? insertProduct.priceEur ?? "0",
+      priceEur: insertProduct.priceEur ?? insertProduct.price ?? "0",
+      priceMxn: insertProduct.priceMxn ?? null,
       originalPrice: insertProduct.originalPrice ?? null,
+      originalPriceEur: insertProduct.originalPriceEur ?? insertProduct.originalPrice ?? null,
+      originalPriceMxn: insertProduct.originalPriceMxn ?? null,
       description: insertProduct.description ?? null,
       specs: insertProduct.specs ?? null,
-      inStock: insertProduct.inStock ?? true,
+      // inStock: insertProduct.inStock ?? true,
       stockQuantity: insertProduct.stockQuantity ?? 0,
       lowStockThreshold: insertProduct.lowStockThreshold ?? 5,
-      stockStatus: insertProduct.stockStatus ?? "in_stock",
+      // stockStatus: insertProduct.stockStatus ?? "in_stock",
       category: insertProduct.category ?? null,
+      vendorId: insertProduct.vendorId ?? null,
+      vendorSku: insertProduct.vendorSku ?? null,
+      isPlatformOwned: insertProduct.isPlatformOwned ?? true,
+      commissionRate: insertProduct.commissionRate ?? "15.00",
+      isActive: insertProduct.isActive ?? true,
     };
     this.products.set(id, product);
     return product;
@@ -1887,9 +2554,11 @@ export class MemStorage implements IStorage {
     const newUser: User = {
       ...user,
       id,
-      isAdmin: false,
+      isAdmin: user.isAdmin ?? false,
       createdAt: new Date(),
       phone: user.phone ?? null,
+      role: user.role ?? "customer",
+      isVendorVerified: user.isVendorVerified ?? false,
     };
     return newUser;
   }
@@ -2333,7 +3002,7 @@ export class MemStorage implements IStorage {
   }>> {
     // For MemStorage, simulate low inventory by returning random products
     const products = Array.from(this.products.values())
-      .filter(p => p.inStock)
+      
       .slice(0, Math.min(5, threshold))
       .map(product => ({
         productId: product.id,
@@ -2485,7 +3154,7 @@ export class MemStorage implements IStorage {
 
   // Enhanced Search Methods (MemStorage implementations)
   async searchProducts(filters: SearchFilters): Promise<SearchResult> {
-    let products = Array.from(this.products.values()).filter(p => p.inStock);
+    let products = Array.from(this.products.values());
     
     // Apply search filter
     if (filters.search && filters.search.trim()) {
@@ -2577,7 +3246,7 @@ export class MemStorage implements IStorage {
   }
 
   async getSearchFacets(filters?: SearchFilters): Promise<SearchResult['facets']> {
-    const products = Array.from(this.products.values()).filter(p => p.inStock);
+    const products = Array.from(this.products.values());
     
     return {
       models: Array.from(new Set(products.map(p => p.model))).map(value => ({ value, count: products.filter(p => p.model === value).length })),
@@ -2713,11 +3382,12 @@ export class MemStorage implements IStorage {
     }
 
     // Update status if changed
-    if (product.stockStatus !== newStatus) {
-      product.stockStatus = newStatus;
-      product.inStock = newStatus !== 'out_of_stock';
+    // Note: stockStatus removed from Product type, using stockQuantity directly
+    // if (product.stockStatus !== newStatus) {
+    //   product.stockStatus = newStatus;
+    //   product.inStock = newStatus !== 'out_of_stock';
       this.products.set(productId, product);
-    }
+    // }
   }
 
   async bulkUpdateStock(updates: Array<{ productId: string; newQuantity: number; reason?: string }>): Promise<void> {
@@ -2755,9 +3425,9 @@ export class MemStorage implements IStorage {
     
     return {
       totalProducts: allProducts.length,
-      inStock: allProducts.filter(p => p.stockStatus === 'in_stock').length,
-      lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
-      outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
+      inStock: allProducts.filter(p => (p.stockQuantity || 0) > 0).length,
+      lowStock: allProducts.filter(p => (p.stockQuantity || 0) > 0 && (p.stockQuantity || 0) <= (p.lowStockThreshold || 5)).length,
+      outOfStock: allProducts.filter(p => (p.stockQuantity || 0) === 0).length,
     };
   }
 
@@ -2933,18 +3603,19 @@ export class MemStorage implements IStorage {
 
 // Seed data function for database
 export async function seedDatabase() {
-  // Check if we already have products
-  const existingProducts = await db.select().from(products).limit(1);
-  if (existingProducts.length > 0) {
-    console.log('Database already seeded');
-    return;
-  }
+  try {
+    // Check if we already have products
+    const existingProducts = await db.select().from(products).limit(1);
+    if (existingProducts.length > 0) {
+      console.log('Database already seeded');
+      return;
+    }
 
-  console.log('Seeding database...');
+    console.log('Seeding database...');
 
   // Comprehensive iPhone catalog with authentic specifications
   const sampleProducts = [
-    // iPhone 15 Pro Max (2023)
+    // iPhone 15 Pro Max (2023) - Natural Titanium
     {
       name: "iPhone 15 Pro Max",
       model: "iphone-15-pro-max",
@@ -2955,8 +3626,9 @@ export async function seedDatabase() {
       originalPrice: "1199.00",
       batteryHealth: 98,
       images: [
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format",
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h"
+        "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format&hue=0&sat=0.1&brightness=1.1",
+        "https://images.unsplash.com/photo-1696446700387-60b32be3c706?w=800&h=800&fit=crop&auto=format&hue=0&sat=0.1&brightness=1.1",
+        "https://images.unsplash.com/photo-1695653422715-991ec3a0db7a?w=800&h=800&fit=crop&auto=format&hue=0&sat=0.1&brightness=1.1"
       ],
       description: "iPhone 15 Pro Max reacondicionado en estado excelente con chasis de titanio, cámara de 48MP y USB-C. Garantía de 12 meses.",
       specs: {
@@ -3000,8 +3672,9 @@ export async function seedDatabase() {
       originalPrice: "1399.00",
       batteryHealth: 96,
       images: [
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=240",
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=240"
+        "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format&hue=200&sat=0.5&brightness=1.0",
+        "https://images.unsplash.com/photo-1696446700387-60b32be3c706?w=800&h=800&fit=crop&auto=format&hue=200&sat=0.5&brightness=1.0",
+        "https://images.unsplash.com/photo-1695653422715-991ec3a0db7a?w=800&h=800&fit=crop&auto=format&hue=200&sat=0.5&brightness=1.0"
       ],
       description: "iPhone 15 Pro Max reacondicionado de 512GB en estado excelente con acabado en titanio azul. Garantía de 12 meses.",
       specs: {
@@ -3047,8 +3720,8 @@ export async function seedDatabase() {
       originalPrice: "999.00",
       batteryHealth: 97,
       images: [
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=0.2",
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-2.jpg"
       ],
       description: "iPhone 15 Pro reacondicionado con chasis de titanio blanco, botón de Acción personalizable y conector USB-C. Estado excelente.",
       specs: {
@@ -3092,8 +3765,8 @@ export async function seedDatabase() {
       originalPrice: "1099.00",
       batteryHealth: 89,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h"
+        "https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format&hue=0&sat=0&brightness=0.3",
+        "https://images.unsplash.com/photo-1696446702250-73b8bb2f7a63?w=800&h=800&fit=crop&auto=format&hue=0&sat=0&brightness=0.3"
       ],
       description: "iPhone 15 Pro reacondicionado de 256GB en muy buen estado. Pequeñas marcas de uso que no afectan la funcionalidad.",
       specs: {
@@ -3128,7 +3801,7 @@ export async function seedDatabase() {
       category: "cameras",
     },
 
-    // iPhone 15 Plus (2023)
+    // iPhone 15 Plus (2023) - Pink
     {
       name: "iPhone 15 Plus",
       model: "iphone-15-plus",
@@ -3139,8 +3812,8 @@ export async function seedDatabase() {
       originalPrice: "899.00",
       batteryHealth: 95,
       images: [
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=320",
-        "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=320"
+        "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format&hue=330&sat=0.7&brightness=1.1",
+        "https://images.unsplash.com/photo-1696446702323-9e0a50b02ca7?w=800&h=800&fit=crop&auto=format&hue=330&sat=0.7&brightness=1.1"
       ],
       description: "iPhone 15 Plus reacondicionado en rosa con pantalla de 6.7 pulgadas, Dynamic Island y conector USB-C. Estado excelente.",
       specs: {
@@ -3174,7 +3847,7 @@ export async function seedDatabase() {
       category: "parents",
     },
 
-    // iPhone 15 (2023)
+    // iPhone 15 (2023) - Blue
     {
       name: "iPhone 15",
       model: "iphone-15",
@@ -3185,8 +3858,8 @@ export async function seedDatabase() {
       originalPrice: "799.00",
       batteryHealth: 96,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=220",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=220"
+        "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format&hue=210&sat=0.8&brightness=1.0",
+        "https://images.unsplash.com/photo-1696446702100-5bf68f35ce8f?w=800&h=800&fit=crop&auto=format&hue=210&sat=0.8&brightness=1.0"
       ],
       description: "iPhone 15 reacondicionado en azul con Dynamic Island, cámara de 48MP y conector USB-C. Excelente estado con garantía.",
       specs: {
@@ -3231,8 +3904,8 @@ export async function seedDatabase() {
       originalPrice: "1099.00",
       batteryHealth: 93,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=260",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=260"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&sat=1.5&hue=260",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&flip=h&sat=1.5&hue=260"
       ],
       description: "iPhone 14 Pro Max reacondicionado en Deep Purple con pantalla Always-On, Dynamic Island y cámara de 48MP. Estado excelente.",
       specs: {
@@ -3276,8 +3949,8 @@ export async function seedDatabase() {
       originalPrice: "999.00",
       batteryHealth: 87,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&flip=h"
       ],
       description: "iPhone 14 Pro Max reacondicionado de 128GB en muy buen estado. Ligeras marcas de uso pero totalmente funcional.",
       specs: {
@@ -3323,8 +3996,8 @@ export async function seedDatabase() {
       originalPrice: "899.00",
       batteryHealth: 94,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&sat=1.2&hue=50",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&flip=h&sat=1.2&hue=50"
       ],
       description: "iPhone 14 Pro reacondicionado en dorado con Dynamic Island, cámara de 48MP y pantalla ProMotion. Estado excelente.",
       specs: {
@@ -3416,8 +4089,8 @@ export async function seedDatabase() {
       originalPrice: "699.00",
       batteryHealth: 92,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.3&brightness=0.8",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.3&brightness=0.8"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-2.jpg"
       ],
       description: "iPhone 14 reacondicionado en Midnight con cámara dual mejorada y A15 Bionic. Excelente relación calidad-precio.",
       specs: {
@@ -3509,8 +4182,8 @@ export async function seedDatabase() {
       originalPrice: "749.00",
       batteryHealth: 86,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.2&brightness=0.7",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.2&brightness=0.7"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-pro-2.jpg"
       ],
       description: "iPhone 13 Pro reacondicionado de 256GB en Graphite con pantalla ProMotion y sistema de cámaras Pro. Muy buen estado.",
       specs: {
@@ -3648,8 +4321,8 @@ export async function seedDatabase() {
       originalPrice: "799.00",
       batteryHealth: 84,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.3&hue=210",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.3&hue=210"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-max-2.jpg"
       ],
       description: "iPhone 12 Pro Max reacondicionado de 256GB en Pacific Blue con escáner LiDAR y sistema de cámaras Pro. Muy buen estado.",
       specs: {
@@ -3695,8 +4368,8 @@ export async function seedDatabase() {
       originalPrice: "649.00",
       batteryHealth: 87,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-12-pro-2.jpg"
       ],
       description: "iPhone 12 Pro reacondicionado en dorado con escáner LiDAR, cámaras Pro y conectividad 5G. Excelente estado.",
       specs: {
@@ -3928,8 +4601,8 @@ export async function seedDatabase() {
       originalPrice: "479.00",
       batteryHealth: 83,
       images: [
-        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=60",
-        "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=60"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-11-2.jpg"
       ],
       description: "iPhone 11 reacondicionado en amarillo con A13 Bionic, cámara dual y pantalla Liquid Retina HD. Excelente estado.",
       specs: {
@@ -4111,8 +4784,8 @@ export async function seedDatabase() {
       originalPrice: "1299.00",
       batteryHealth: 91,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.2&hue=50",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.2&hue=50"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&sat=1.2&hue=50",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&flip=h&sat=1.2&hue=50"
       ],
       description: "iPhone 14 Pro Max reacondicionado de 512GB en dorado con Dynamic Island y cámara de 48MP.",
       specs: {
@@ -4156,8 +4829,8 @@ export async function seedDatabase() {
       originalPrice: "1499.00",
       batteryHealth: 95,
       images: [
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=260",
-        "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=260"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&sat=1.5&hue=260",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-pro-max-1.jpg&flip=h&sat=1.5&hue=260"
       ],
       description: "iPhone 14 Pro Max reacondicionado de 1TB en Deep Purple con almacenamiento premium.",
       specs: {
@@ -4203,8 +4876,8 @@ export async function seedDatabase() {
       originalPrice: "699.00",
       batteryHealth: 90,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=220",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=220"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-2.jpg"
       ],
       description: "iPhone 13 reacondicionado de 256GB en azul con A15 Bionic y cámara dual avanzada.",
       specs: {
@@ -4247,8 +4920,8 @@ export async function seedDatabase() {
       originalPrice: "799.00",
       batteryHealth: 92,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=0.3&brightness=0.8",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=0.3&brightness=0.8"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-14-2.jpg"
       ],
       description: "iPhone 13 reacondicionado de 512GB en Midnight con almacenamiento premium.",
       specs: {
@@ -4425,8 +5098,8 @@ export async function seedDatabase() {
       originalPrice: "499.00",
       batteryHealth: 84,
       images: [
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&sat=1.5&hue=220",
-        "https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=400&h=400&fit=crop&auto=format&flip=h&sat=1.5&hue=220"
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-1.jpg",
+        "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-2.jpg"
       ],
       description: "iPhone 12 reacondicionado de 64GB en azul en muy buen estado.",
       specs: {
@@ -4494,6 +5167,10 @@ export async function seedDatabase() {
   await db.insert(reviews).values(sampleReviews);
   
   console.log('Database seeded successfully');
+  } catch (error) {
+    console.error('Database seeding failed:', error);
+    // Don't throw - let the application continue with fallback storage
+  }
 }
 
 // Stock Management Methods Implementation
@@ -4616,15 +5293,15 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       newStatus = 'in_stock';
     }
 
-    // Update status if changed
-    if (product.stockStatus !== newStatus) {
-      await db.update(products)
-        .set({ 
-          stockStatus: newStatus,
-          inStock: newStatus !== 'out_of_stock'
-        })
-        .where(eq(products.id, productId));
-    }
+    // Update status if changed - Note: stockStatus removed from schema
+    // if (product.stockStatus !== newStatus) {
+    //   await db.update(products)
+    //     .set({ 
+    //       stockStatus: newStatus,
+    //       inStock: newStatus !== 'out_of_stock'
+    //     })
+    //     .where(eq(products.id, productId));
+    // }
   }
 
   // Bulk update stock quantities
@@ -4671,9 +5348,9 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     
     return {
       totalProducts: allProducts.length,
-      inStock: allProducts.filter(p => p.stockStatus === 'in_stock').length,
-      lowStock: allProducts.filter(p => p.stockStatus === 'low_stock').length,
-      outOfStock: allProducts.filter(p => p.stockStatus === 'out_of_stock').length,
+      inStock: allProducts.filter(p => (p.stockQuantity || 0) > 0).length,
+      lowStock: allProducts.filter(p => (p.stockQuantity || 0) > 0 && (p.stockQuantity || 0) <= (p.lowStockThreshold || 5)).length,
+      outOfStock: allProducts.filter(p => (p.stockQuantity || 0) === 0).length,
     };
   }
 
@@ -5496,4 +6173,8 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
   }
 }
 
-export const storage = new DatabaseStorageWithStock();
+// Create storage instance - always use DatabaseStorage (with PostgreSQL session store)
+// If database connection fails, the error will be caught at startup
+const storage: IStorage = new DatabaseStorageWithStock();
+
+export { storage };

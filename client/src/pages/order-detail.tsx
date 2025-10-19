@@ -97,6 +97,13 @@ export default function OrderDetailPage() {
     );
   }
 
+  const shippingAddress =
+    order.shippingAddress && typeof order.shippingAddress === 'object'
+      ? (order.shippingAddress as Record<string, unknown>)
+      : null;
+
+  const getStringField = (value: unknown): string => (typeof value === 'string' ? value : '');
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -226,7 +233,7 @@ export default function OrderDetailPage() {
             </Card>
 
             {/* Shipping Address */}
-            {order.shippingAddress && (
+            {shippingAddress ? (
               <Card data-testid="card-shipping-address">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -235,29 +242,27 @@ export default function OrderDetailPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {typeof order.shippingAddress === 'object' && order.shippingAddress ? (
-                    <div className="space-y-2">
-                      <div className="font-medium">
-                        {(order.shippingAddress as any).firstName || ''} {(order.shippingAddress as any).lastName || ''}
-                      </div>
-                      <div className="text-muted-foreground">
-                        <div>{(order.shippingAddress as any).address || ''}</div>
-                        <div>{(order.shippingAddress as any).city || ''}, {(order.shippingAddress as any).postalCode || ''}</div>
-                        <div>{(order.shippingAddress as any).country || ''}</div>
-                      </div>
-                      {(order.shippingAddress as any).phone && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Phone className="w-4 h-4" />
-                          <span>{(order.shippingAddress as any).phone}</span>
-                        </div>
-                      )}
+                  <div className="space-y-2">
+                    <div className="font-medium">
+                      {getStringField(shippingAddress['firstName'])} {getStringField(shippingAddress['lastName'])}
                     </div>
-                  ) : (
-                    <p className="text-muted-foreground">Sin información de dirección</p>
-                  )}
+                    <div className="text-muted-foreground">
+                      <div>{getStringField(shippingAddress['address'])}</div>
+                      <div>
+                        {getStringField(shippingAddress['city'])}, {getStringField(shippingAddress['postalCode'])}
+                      </div>
+                      <div>{getStringField(shippingAddress['country'])}</div>
+                    </div>
+                    {getStringField(shippingAddress['phone']) ? (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Phone className="w-4 h-4" />
+                        <span>{getStringField(shippingAddress['phone'])}</span>
+                      </div>
+                    ) : null}
+                  </div>
                 </CardContent>
               </Card>
-            )}
+            ) : null}
 
             {/* Payment Information */}
             <Card data-testid="card-payment-info">

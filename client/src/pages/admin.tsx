@@ -54,7 +54,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import useStockMonitor from "@/hooks/use-stock-monitor";
 import { ObjectUploader } from "@/components/ObjectUploader";
-import type { UploadResult } from "@uppy/core";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -87,6 +86,122 @@ const createProductSchema = createProductFormSchema.extend({
 
 type CreateProductFormData = z.infer<typeof createProductFormSchema>;
 type CreateProductData = z.infer<typeof createProductSchema>;
+
+type DashboardStats = {
+  totalRevenue: number;
+  totalOrders: number;
+  totalProducts: number;
+  totalUsers: number;
+  revenueGrowth: number;
+  ordersGrowth: number;
+  avgOrderValue: number;
+  topSellingProducts: Array<{ productName: string; totalSold: number; revenue: number }>;
+  recentOrders: Order[];
+  salesByMonth: Array<{ month: string; revenue: number; orders: number }>;
+  productsByCategory: Array<{ category: string; count: number }>;
+  ordersByStatus: Array<{ status: string; count: number }>;
+};
+
+type UploadUrlResponse = {
+  uploadURL: string;
+};
+
+type ImageRegistrationResponse = {
+  objectPath: string;
+};
+
+const resolveStockStatus = (product: Product) => {
+  const quantity = product.stockQuantity ?? 0;
+  const threshold = product.lowStockThreshold ?? 5;
+
+  if (quantity <= 0) return "out_of_stock" as const;
+  if (quantity <= threshold) return "low_stock" as const;
+  return "in_stock" as const;
+};
+
+const toNumber = (value: unknown): number => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const formatAmount = (value: unknown): string => toNumber(value).toFixed(2);
+
+const MODEL_OPTIONS = [
+  { value: "iphone-15-pro-max", label: "iPhone 15 Pro Max" },
+  { value: "iphone-15-pro", label: "iPhone 15 Pro" },
+  { value: "iphone-15-plus", label: "iPhone 15 Plus" },
+  { value: "iphone-15", label: "iPhone 15" },
+  { value: "iphone-14-pro-max", label: "iPhone 14 Pro Max" },
+  { value: "iphone-14-pro", label: "iPhone 14 Pro" },
+  { value: "iphone-14-plus", label: "iPhone 14 Plus" },
+  { value: "iphone-14", label: "iPhone 14" },
+  { value: "iphone-13-pro-max", label: "iPhone 13 Pro Max" },
+  { value: "iphone-13-pro", label: "iPhone 13 Pro" },
+  { value: "iphone-13-mini", label: "iPhone 13 mini" },
+  { value: "iphone-13", label: "iPhone 13" },
+  { value: "iphone-12-pro-max", label: "iPhone 12 Pro Max" },
+  { value: "iphone-12-pro", label: "iPhone 12 Pro" },
+  { value: "iphone-12-mini", label: "iPhone 12 mini" },
+  { value: "iphone-12", label: "iPhone 12" },
+  { value: "iphone-11-pro-max", label: "iPhone 11 Pro Max" },
+  { value: "iphone-11-pro", label: "iPhone 11 Pro" },
+  { value: "iphone-11", label: "iPhone 11" },
+  { value: "iphone-xs-max", label: "iPhone XS Max" },
+  { value: "iphone-xs", label: "iPhone XS" },
+  { value: "iphone-xr", label: "iPhone XR" },
+  { value: "iphone-x", label: "iPhone X" },
+  { value: "iphone-8-plus", label: "iPhone 8 Plus" },
+  { value: "iphone-8", label: "iPhone 8" },
+  { value: "iphone-se-2022", label: "iPhone SE (2022)" },
+];
+
+const COLOR_OPTIONS = [
+  // iPhone 15 Pro / Pro Max
+  "Titanio Natural",
+  "Titanio Azul",
+  "Titanio Blanco",
+  "Titanio Negro",
+  // iPhone 15 / Plus y colores estándar
+  "Rosa",
+  "Amarillo",
+  "Verde",
+  "Azul",
+  "Negro",
+  // iPhone 14 Pro / Pro Max
+  "Dorado",
+  "Plata",
+  "Grafito",
+  "Morado",
+  // iPhone 14 / 13 / 12
+  "Midnight",
+  "Starlight",
+  "Medianoche",
+  "Rojo",
+  // iPhone 12 Pro / 13 Pro exclusivos
+  "Pacific Blue",
+  "Sierra Blue",
+  // iPhone 11
+  "Blanco",
+  // iPhone 11 Pro
+  "Midnight Green",
+  "Oro",
+  // iPhone XR
+  "Coral",
+  // Modelos clásicos
+  "Gris Espacial",
+  "Plata",
+];
+
+const CATEGORY_OPTIONS = [
+  { value: "flagship", label: "Flagship - Gama Alta" },
+  { value: "mid-range", label: "Mid-range - Gama Media" },
+  { value: "budget", label: "Budget - Económico" },
+  { value: "compact", label: "Compact - Compacto" },
+];
 
 export default function AdminDashboard() {
   const { user } = useAuth();
@@ -232,7 +347,7 @@ export default function AdminDashboard() {
   });
 
   // Dashboard Analytics Query (New comprehensive endpoint)
-  const { data: dashboardStats, isLoading: dashboardStatsLoading } = useQuery({
+  const { data: dashboardStats, isLoading: dashboardStatsLoading } = useQuery<DashboardStats>({
     queryKey: ['/api/admin/analytics/dashboard'],
   });
 
@@ -253,14 +368,39 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/stock/movements'],
   });
 
+  const requestUploadParameters = async () => {
+    const res = await apiRequest('POST', '/api/objects/upload');
+    const data = (await res.json()) as UploadUrlResponse;
+
+    if (!data?.uploadURL) {
+      throw new Error('No se pudo obtener la URL de subida');
+    }
+
+    return {
+      method: 'PUT' as const,
+      url: data.uploadURL,
+    };
+  };
+
+  const registerUploadedImage = async (uploadUrl: string) => {
+    const res = await apiRequest('PUT', '/api/product-images', { imageURL: uploadUrl });
+    const data = (await res.json()) as ImageRegistrationResponse;
+
+    if (!data?.objectPath) {
+      throw new Error('No se pudo registrar la imagen subida');
+    }
+
+    return data.objectPath;
+  };
+
   // Product form
   const form = useForm<CreateProductFormData>({
     resolver: zodResolver(createProductFormSchema),
     defaultValues: {
       name: "",
-      model: "",
+      model: "iphone-15-pro",
       storage: "128GB",
-      color: "Negro",
+      color: "Titanio Negro",
       condition: "A",
       batteryHealth: 85,
       price: "",
@@ -270,7 +410,7 @@ export default function AdminDashboard() {
       images: "",
       description: "",
       specs: "",
-      category: "",
+      category: "flagship",
     },
   });
 
@@ -596,18 +736,16 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Modelo</FormLabel>
                               <FormControl>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select value={field.value || undefined} onValueChange={field.onChange}>
                                   <SelectTrigger data-testid="select-product-model">
                                     <SelectValue placeholder="Seleccionar modelo" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="iphone-14-pro">iPhone 14 Pro</SelectItem>
-                                    <SelectItem value="iphone-14">iPhone 14</SelectItem>
-                                    <SelectItem value="iphone-13-pro">iPhone 13 Pro</SelectItem>
-                                    <SelectItem value="iphone-13">iPhone 13</SelectItem>
-                                    <SelectItem value="iphone-12-pro">iPhone 12 Pro</SelectItem>
-                                    <SelectItem value="iphone-12">iPhone 12</SelectItem>
-                                    <SelectItem value="iphone-se">iPhone SE</SelectItem>
+                                    {MODEL_OPTIONS.map((option) => (
+                                      <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                      </SelectItem>
+                                    ))}
                                   </SelectContent>
                                 </Select>
                               </FormControl>
@@ -625,7 +763,7 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Almacenamiento</FormLabel>
                               <FormControl>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select value={field.value || undefined} onValueChange={field.onChange}>
                                   <SelectTrigger data-testid="select-product-storage">
                                     <SelectValue placeholder="Seleccionar" />
                                   </SelectTrigger>
@@ -649,7 +787,18 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Color</FormLabel>
                               <FormControl>
-                                <Input placeholder="Space Black" {...field} data-testid="input-product-color" />
+                                <Select value={field.value || undefined} onValueChange={field.onChange}>
+                                  <SelectTrigger data-testid="select-product-color">
+                                    <SelectValue placeholder="Seleccionar color" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {COLOR_OPTIONS.map((option) => (
+                                      <SelectItem key={option} value={option}>
+                                        {option}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -662,7 +811,7 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Condición</FormLabel>
                               <FormControl>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select value={field.value || undefined} onValueChange={field.onChange}>
                                   <SelectTrigger data-testid="select-product-condition">
                                     <SelectValue placeholder="Seleccionar" />
                                   </SelectTrigger>
@@ -764,7 +913,17 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Salud Batería (%)</FormLabel>
                               <FormControl>
-                                <Input type="number" placeholder="95" {...field} onChange={(e) => field.onChange(parseInt(e.target.value))} data-testid="input-product-battery" />
+                                <Input
+                                  type="number"
+                                  placeholder="95"
+                                  {...field}
+                                  value={field.value ?? ""}
+                                  onChange={(e) => {
+                                    const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                    field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                  }}
+                                  data-testid="input-product-battery"
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -780,12 +939,16 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Cantidad en Stock</FormLabel>
                               <FormControl>
-                                <Input 
-                                  type="number" 
-                                  placeholder="10" 
-                                  {...field} 
-                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} 
-                                  data-testid="input-product-stock" 
+                                <Input
+                                  type="number"
+                                  placeholder="10"
+                                  {...field}
+                                  value={field.value ?? ""}
+                                  onChange={(e) => {
+                                    const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                    field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                  }}
+                                  data-testid="input-product-stock"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -799,15 +962,16 @@ export default function AdminDashboard() {
                             <FormItem>
                               <FormLabel>Umbral de Stock Bajo</FormLabel>
                               <FormControl>
-                                <Input 
-                                  type="number" 
-                                  placeholder="5" 
-                                  {...field} 
+                                <Input
+                                  type="number"
+                                  placeholder="5"
+                                  {...field}
+                                  value={field.value ?? ""}
                                   onChange={(e) => {
-                                    const val = e.target.value === '' ? null : parseInt(e.target.value);
-                                    field.onChange(val ?? 5);
-                                  }} 
-                                  data-testid="input-product-low-stock" 
+                                    const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                    field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                  }}
+                                  data-testid="input-product-low-stock"
                                 />
                               </FormControl>
                               <FormMessage />
@@ -823,15 +987,16 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Categoría</FormLabel>
                             <FormControl>
-                              <Select onValueChange={field.onChange} defaultValue={field.value ?? undefined}>
+                              <Select value={field.value || undefined} onValueChange={field.onChange}>
                                 <SelectTrigger data-testid="select-product-category">
                                   <SelectValue placeholder="Seleccionar" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="budget">Budget</SelectItem>
-                                  <SelectItem value="parents">Parents</SelectItem>
-                                  <SelectItem value="cameras">Cameras</SelectItem>
-                                  <SelectItem value="storage">Storage</SelectItem>
+                                  {CATEGORY_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                      {option.label}
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                             </FormControl>
@@ -851,32 +1016,41 @@ export default function AdminDashboard() {
                                 maxNumberOfFiles={5}
                                 maxFileSize={10485760}
                                 allowedFileTypes={['image/*']}
-                                onGetUploadParameters={async () => {
-                                  const response = await apiRequest('/api/objects/upload', { method: 'POST' });
-                                  return {
-                                    method: 'PUT' as const,
-                                    url: response.uploadURL,
-                                  };
-                                }}
+                                onGetUploadParameters={requestUploadParameters}
                                 onComplete={async (result) => {
-                                  const newImages = await Promise.all(
-                                    result.successful.map(async (file) => {
-                                      const response = await apiRequest('/api/product-images', {
-                                        method: 'PUT',
-                                        body: JSON.stringify({ imageURL: file.uploadURL }),
-                                        headers: { 'Content-Type': 'application/json' }
-                                      });
-                                      return response.objectPath;
+                                  const successful = Array.isArray(result?.successful) ? result.successful : [];
+                                  if (!successful.length) {
+                                    toast({ variant: 'destructive', description: 'No se encontraron archivos subidos para registrar' });
+                                    return;
+                                  }
+
+                                  const uploadedPaths = await Promise.all(
+                                    successful.map(async (file) => {
+                                      const uploadUrl = typeof (file as any).uploadURL === 'string' ? (file as any).uploadURL : '';
+                                      if (!uploadUrl) return null;
+
+                                      try {
+                                        return await registerUploadedImage(uploadUrl);
+                                      } catch (error) {
+                                        console.error('Error registrando la imagen subida', error);
+                                        return null;
+                                      }
                                     })
                                   );
-                                  
+
+                                  const newImages = uploadedPaths.filter((path): path is string => Boolean(path));
+                                  if (!newImages.length) {
+                                    toast({ variant: 'destructive', description: 'No se pudieron registrar las imágenes subidas' });
+                                    return;
+                                  }
+
                                   const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
                                   const allImages = [...currentImages, ...newImages];
                                   field.onChange(allImages.join(', '));
                                   setUploadedImages(allImages);
-                                  
+
                                   toast({
-                                    title: "Imágenes subidas",
+                                    title: 'Imágenes subidas',
                                     description: `${newImages.length} imagen(es) subida(s) correctamente`,
                                   });
                                 }}
@@ -900,9 +1074,9 @@ export default function AdminDashboard() {
                                 <Input 
                                   placeholder="O introduce URLs separadas por comas..." 
                                   {...field} 
-                                  value={field.value || ""} 
+                                  value={String(field.value || "")} 
                                   onChange={(e) => {
-                                    field.onChange(e);
+                                    field.onChange(e.target.value);
                                     const urls = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
                                     setUploadedImages(urls);
                                   }}
@@ -1008,18 +1182,16 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Modelo</FormLabel>
                             <FormControl>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select value={field.value || undefined} onValueChange={field.onChange}>
                                 <SelectTrigger data-testid="select-edit-product-model">
                                   <SelectValue placeholder="Seleccionar modelo" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="iphone-14-pro">iPhone 14 Pro</SelectItem>
-                                  <SelectItem value="iphone-14">iPhone 14</SelectItem>
-                                  <SelectItem value="iphone-13-pro">iPhone 13 Pro</SelectItem>
-                                  <SelectItem value="iphone-13">iPhone 13</SelectItem>
-                                  <SelectItem value="iphone-12-pro">iPhone 12 Pro</SelectItem>
-                                  <SelectItem value="iphone-12">iPhone 12</SelectItem>
-                                  <SelectItem value="iphone-se">iPhone SE</SelectItem>
+                                  {MODEL_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                      {option.label}
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                             </FormControl>
@@ -1037,7 +1209,7 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Almacenamiento</FormLabel>
                             <FormControl>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                                 <SelectTrigger data-testid="select-edit-product-storage">
                                   <SelectValue placeholder="Seleccionar" />
                                 </SelectTrigger>
@@ -1061,21 +1233,16 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Color</FormLabel>
                             <FormControl>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                                 <SelectTrigger data-testid="select-edit-product-color">
                                   <SelectValue placeholder="Seleccionar" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="Negro">Negro</SelectItem>
-                                  <SelectItem value="Blanco">Blanco</SelectItem>
-                                  <SelectItem value="Azul">Azul</SelectItem>
-                                  <SelectItem value="Rojo">Rojo</SelectItem>
-                                  <SelectItem value="Verde">Verde</SelectItem>
-                                  <SelectItem value="Morado">Morado</SelectItem>
-                                  <SelectItem value="Oro">Oro</SelectItem>
-                                  <SelectItem value="Plata">Plata</SelectItem>
-                                  <SelectItem value="Grafito">Grafito</SelectItem>
-                                  <SelectItem value="Rosa">Rosa</SelectItem>
+                                  {COLOR_OPTIONS.map((option) => (
+                                    <SelectItem key={option} value={option}>
+                                      {option}
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                             </FormControl>
@@ -1090,7 +1257,7 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Condición</FormLabel>
                             <FormControl>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                                 <SelectTrigger data-testid="select-edit-product-condition">
                                   <SelectValue placeholder="Seleccionar" />
                                 </SelectTrigger>
@@ -1192,11 +1359,15 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Batería (%)</FormLabel>
                             <FormControl>
-                              <Input 
-                                type="number" 
-                                placeholder="85" 
+                              <Input
+                                type="number"
+                                placeholder="85"
                                 {...field}
-                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                value={field.value ?? ""}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                  field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                }}
                                 data-testid="input-edit-product-battery"
                               />
                             </FormControl>
@@ -1214,12 +1385,16 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Cantidad en Stock</FormLabel>
                             <FormControl>
-                              <Input 
-                                type="number" 
-                                placeholder="10" 
-                                {...field} 
-                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} 
-                                data-testid="input-edit-product-stock" 
+                              <Input
+                                type="number"
+                                placeholder="10"
+                                {...field}
+                                value={field.value ?? ""}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                  field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                }}
+                                data-testid="input-edit-product-stock"
                               />
                             </FormControl>
                             <FormMessage />
@@ -1233,15 +1408,16 @@ export default function AdminDashboard() {
                           <FormItem>
                             <FormLabel>Umbral de Stock Bajo</FormLabel>
                             <FormControl>
-                              <Input 
-                                type="number" 
-                                placeholder="5" 
-                                {...field} 
+                              <Input
+                                type="number"
+                                placeholder="5"
+                                {...field}
+                                value={field.value ?? ""}
                                 onChange={(e) => {
-                                  const val = e.target.value === '' ? null : parseInt(e.target.value);
-                                  field.onChange(val ?? 5);
-                                }} 
-                                data-testid="input-edit-product-low-stock" 
+                                  const nextValue = e.target.value === "" ? 0 : Number(e.target.value);
+                                  field.onChange(Number.isFinite(nextValue) ? nextValue : 0);
+                                }}
+                                data-testid="input-edit-product-low-stock"
                               />
                             </FormControl>
                             <FormMessage />
@@ -1250,32 +1426,30 @@ export default function AdminDashboard() {
                       />
                     </div>
 
-                    <FormField
-                      control={form.control}
-                      name="category"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Categoría</FormLabel>
-                          <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger data-testid="select-edit-product-category">
-                                <SelectValue placeholder="Seleccionar categoría" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="iphone">iPhone</SelectItem>
-                                <SelectItem value="ipad">iPad</SelectItem>
-                                <SelectItem value="macbook">MacBook</SelectItem>
-                                <SelectItem value="watch">Apple Watch</SelectItem>
-                                <SelectItem value="airpods">AirPods</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
+                      <FormField
+                        control={form.control}
+                        name="category"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Categoría</FormLabel>
+                            <FormControl>
+                              <Select onValueChange={field.onChange} value={field.value ?? undefined}>
+                                <SelectTrigger data-testid="select-edit-product-category">
+                                  <SelectValue placeholder="Seleccionar categoría" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {CATEGORY_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                      {option.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />                    <FormField
                       control={form.control}
                       name="images"
                       render={({ field }) => (
@@ -1286,32 +1460,43 @@ export default function AdminDashboard() {
                               maxNumberOfFiles={5}
                               maxFileSize={10485760}
                               allowedFileTypes={['image/*']}
-                              onGetUploadParameters={async () => {
-                                const response = await apiRequest('/api/objects/upload', { method: 'POST' });
-                                return {
-                                  method: 'PUT' as const,
-                                  url: response.uploadURL,
-                                };
-                              }}
+                              onGetUploadParameters={requestUploadParameters}
                               onComplete={async (result) => {
-                                const newImages = await Promise.all(
-                                  result.successful.map(async (file) => {
-                                    const response = await apiRequest('/api/product-images', {
-                                      method: 'PUT',
-                                      body: JSON.stringify({ imageURL: file.uploadURL }),
-                                      headers: { 'Content-Type': 'application/json' }
-                                    });
-                                    return response.objectPath;
+                                const successfulUploads = Array.isArray(result?.successful) ? result.successful : [];
+                                if (!successfulUploads.length) {
+                                  toast({ variant: 'destructive', description: 'No se encontraron archivos subidos para registrar' });
+                                  return;
+                                }
+
+                                const uploadedPaths = await Promise.all(
+                                  successfulUploads.map(async (file) => {
+                                    const uploadUrl = typeof file.uploadURL === 'string' ? file.uploadURL : '';
+                                    if (!uploadUrl) {
+                                      return null;
+                                    }
+
+                                    try {
+                                      return await registerUploadedImage(uploadUrl);
+                                    } catch (error) {
+                                      console.error('Error registrando la imagen subida', error);
+                                      return null;
+                                    }
                                   })
                                 );
-                                
+
+                                const newImages = uploadedPaths.filter((path): path is string => Boolean(path));
+                                if (!newImages.length) {
+                                  toast({ variant: 'destructive', description: 'No se pudieron registrar las imágenes subidas' });
+                                  return;
+                                }
+
                                 const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
                                 const allImages = [...currentImages, ...newImages];
                                 field.onChange(allImages.join(', '));
                                 setUploadedImages(allImages);
-                                
+
                                 toast({
-                                  title: "Imágenes subidas",
+                                  title: 'Imágenes subidas',
                                   description: `${newImages.length} imagen(es) subida(s) correctamente`,
                                 });
                               }}
@@ -1369,7 +1554,12 @@ export default function AdminDashboard() {
                         <FormItem>
                           <FormLabel>Descripción</FormLabel>
                           <FormControl>
-                            <Input placeholder="Descripción del producto" {...field} data-testid="input-edit-product-description" />
+                            <Input
+                              placeholder="Descripción del producto"
+                              {...field}
+                              value={field.value ?? ""}
+                              data-testid="input-edit-product-description"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1383,7 +1573,12 @@ export default function AdminDashboard() {
                         <FormItem>
                           <FormLabel>Especificaciones (JSON)</FormLabel>
                           <FormControl>
-                            <Input placeholder='{"pantalla": "6.1 pulgadas"}' {...field} data-testid="input-edit-product-specs" />
+                            <Input
+                              placeholder='{"pantalla": "6.1 pulgadas"}'
+                              {...field}
+                              value={field.value ?? ""}
+                              data-testid="input-edit-product-specs"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1865,7 +2060,7 @@ export default function AdminDashboard() {
                           {dashboardStats.recentOrders.map((order: any) => (
                             <TableRow key={order.id}>
                               <TableCell>{order.email}</TableCell>
-                              <TableCell className="font-medium">€{parseFloat(order.total).toFixed(2)}</TableCell>
+                              <TableCell className="font-medium">€{formatAmount(order.total)}</TableCell>
                               <TableCell>
                                 <Badge variant={order.paymentStatus === 'paid' ? 'default' : 'secondary'}>
                                   {order.paymentStatus}
@@ -1973,107 +2168,111 @@ export default function AdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {products.map((product: Product) => (
-                      <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex-1">
-                          <h3 className="font-medium" data-testid={`text-product-name-${product.id}`}>
-                            {product.name}
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                            {product.model} • {product.storage} • {product.color}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Badge 
-                              variant={
-                                product.stockStatus === 'in_stock' ? 'default' :
-                                product.stockStatus === 'low_stock' ? 'secondary' : 'destructive'
-                              }
-                              data-testid={`badge-stock-status-${product.id}`}
-                            >
-                              {product.stockStatus === 'in_stock' ? 'En Stock' :
-                               product.stockStatus === 'low_stock' ? 'Stock Bajo' : 'Agotado'}
-                            </Badge>
-                            <span className="text-sm text-muted-foreground">
-                              Stock: {product.stockQuantity || 0} • Umbral: {product.lowStockThreshold || 5}
-                            </span>
+                    {products.map((product: Product) => {
+                      const stockStatus = resolveStockStatus(product);
+
+                      return (
+                        <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg">
+                          <div className="flex-1">
+                            <h3 className="font-medium" data-testid={`text-product-name-${product.id}`}>
+                              {product.name}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                              {product.model} • {product.storage} • {product.color}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Badge
+                                variant={
+                                  stockStatus === 'in_stock' ? 'default' :
+                                  stockStatus === 'low_stock' ? 'secondary' : 'destructive'
+                                }
+                                data-testid={`badge-stock-status-${product.id}`}
+                              >
+                                {stockStatus === 'in_stock' ? 'En Stock' :
+                                 stockStatus === 'low_stock' ? 'Stock Bajo' : 'Agotado'}
+                              </Badge>
+                              <span className="text-sm text-muted-foreground">
+                                Stock: {product.stockQuantity || 0} • Umbral: {product.lowStockThreshold || 5}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-edit-stock-${product.id}`}
+                                >
+                                  <Edit className="w-4 h-4 mr-1" />
+                                  Editar Stock
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent>
+                                <DialogHeader>
+                                  <DialogTitle>Actualizar Stock - {product.name}</DialogTitle>
+                                  <DialogDescription>
+                                    Modifica la cantidad de stock y el umbral de alerta
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                  <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                      <label className="text-sm font-medium">Cantidad de Stock</label>
+                                      <Input
+                                        type="number"
+                                        defaultValue={product.stockQuantity || 0}
+                                        min="0"
+                                        id={`stock-quantity-${product.id}`}
+                                        data-testid={`input-stock-quantity-${product.id}`}
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-sm font-medium">Umbral de Alerta</label>
+                                      <Input
+                                        type="number"
+                                        defaultValue={product.lowStockThreshold || 5}
+                                        min="1"
+                                        id={`low-stock-threshold-${product.id}`}
+                                        data-testid={`input-threshold-${product.id}`}
+                                      />
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <label className="text-sm font-medium">Razón del Cambio</label>
+                                    <Textarea
+                                      placeholder="Describe el motivo del ajuste de stock..."
+                                      id={`reason-${product.id}`}
+                                      data-testid={`textarea-reason-${product.id}`}
+                                    />
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <Button
+                                      onClick={() => {
+                                        const stockQuantity = parseInt((document.getElementById(`stock-quantity-${product.id}`) as HTMLInputElement)?.value || '0', 10);
+                                        const lowStockThreshold = parseInt((document.getElementById(`low-stock-threshold-${product.id}`) as HTMLInputElement)?.value || '5', 10);
+                                        const reason = (document.getElementById(`reason-${product.id}`) as HTMLTextAreaElement)?.value || '';
+
+                                        updateStockMutation.mutate({
+                                          productId: product.id,
+                                          stockQuantity,
+                                          lowStockThreshold,
+                                          reason,
+                                        });
+                                      }}
+                                      disabled={updateStockMutation.isPending}
+                                      data-testid={`button-save-stock-${product.id}`}
+                                    >
+                                      {updateStockMutation.isPending ? 'Guardando...' : 'Guardar Cambios'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
                           </div>
                         </div>
-                        <div className="flex gap-2">
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                data-testid={`button-edit-stock-${product.id}`}
-                              >
-                                <Edit className="w-4 h-4 mr-1" />
-                                Editar Stock
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Actualizar Stock - {product.name}</DialogTitle>
-                                <DialogDescription>
-                                  Modifica la cantidad de stock y el umbral de alerta
-                                </DialogDescription>
-                              </DialogHeader>
-                              <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div>
-                                    <label className="text-sm font-medium">Cantidad de Stock</label>
-                                    <Input
-                                      type="number"
-                                      defaultValue={product.stockQuantity || 0}
-                                      min="0"
-                                      id={`stock-quantity-${product.id}`}
-                                      data-testid={`input-stock-quantity-${product.id}`}
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-sm font-medium">Umbral de Alerta</label>
-                                    <Input
-                                      type="number"
-                                      defaultValue={product.lowStockThreshold || 5}
-                                      min="1"
-                                      id={`low-stock-threshold-${product.id}`}
-                                      data-testid={`input-threshold-${product.id}`}
-                                    />
-                                  </div>
-                                </div>
-                                <div>
-                                  <label className="text-sm font-medium">Razón del Cambio</label>
-                                  <Textarea
-                                    placeholder="Describe el motivo del ajuste de stock..."
-                                    id={`reason-${product.id}`}
-                                    data-testid={`textarea-reason-${product.id}`}
-                                  />
-                                </div>
-                                <div className="flex gap-2">
-                                  <Button
-                                    onClick={() => {
-                                      const stockQuantity = parseInt((document.getElementById(`stock-quantity-${product.id}`) as HTMLInputElement)?.value || '0');
-                                      const lowStockThreshold = parseInt((document.getElementById(`low-stock-threshold-${product.id}`) as HTMLInputElement)?.value || '5');
-                                      const reason = (document.getElementById(`reason-${product.id}`) as HTMLTextAreaElement)?.value || '';
-                                      
-                                      updateStockMutation.mutate({
-                                        productId: product.id,
-                                        stockQuantity,
-                                        lowStockThreshold,
-                                        reason
-                                      });
-                                    }}
-                                    disabled={updateStockMutation.isPending}
-                                    data-testid={`button-save-stock-${product.id}`}
-                                  >
-                                    {updateStockMutation.isPending ? "Guardando..." : "Guardar Cambios"}
-                                  </Button>
-                                </div>
-                              </div>
-                            </DialogContent>
-                          </Dialog>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -2281,7 +2480,7 @@ export default function AdminDashboard() {
                             {enterpriseRequests.find(r => r.id === quote.enterpriseRequestId)?.companyName || 'N/A'}
                           </TableCell>
                           <TableCell className="font-semibold">
-                            €{quote.total ? parseFloat(quote.total).toFixed(2) : '0.00'}
+                            €{formatAmount(quote.total ?? 0)}
                           </TableCell>
                           <TableCell>
                             <Badge 
@@ -2415,7 +2614,7 @@ export default function AdminDashboard() {
                           <TableCell>
                             <div>
                               <div className="font-medium">€{plan.priceMonthly}</div>
-                              <div className="text-xs text-muted-foreground">{formatPrice(parseFloat(plan.priceMonthly))}/mes</div>
+                              <div className="text-xs text-muted-foreground">{formatPrice(toNumber(plan.priceMonthly))}/mes</div>
                             </div>
                           </TableCell>
                           <TableCell>{plan.minimumMonths} meses</TableCell>
@@ -2523,12 +2722,12 @@ export default function AdminDashboard() {
                           <p className="font-medium">{item.productName || `Producto ${idx + 1}`}</p>
                           <p className="text-sm text-muted-foreground">Cantidad: {item.quantity}</p>
                         </div>
-                        <p className="font-semibold">€{parseFloat(item.price * item.quantity).toFixed(2)}</p>
+                        <p className="font-semibold">€{(toNumber(item.price) * toNumber(item.quantity)).toFixed(2)}</p>
                       </div>
                     ))}
                     <div className="flex justify-between items-center pt-3 border-t font-bold text-lg">
                       <span>Total:</span>
-                      <span>€{selectedOrder.total}</span>
+                      <span>€{formatAmount(selectedOrder.total)}</span>
                     </div>
                   </div>
                 </div>

@@ -61,7 +61,7 @@ export default function Footer() {
             <h3 className="font-semibold text-foreground mb-4">Soporte</h3>
             <ul className="space-y-2 text-muted-foreground">
               <li><a href="#" className="hover:text-accent transition-colors">Centro de ayuda</a></li>
-              <li><a href="#" className="hover:text-accent transition-colors">Contacto</a></li>
+              <li><Link href="/contacto" className="hover:text-accent transition-colors">Contacto</Link></li>
               <li><Link href="/shipping" className="hover:text-accent transition-colors">Envíos</Link></li>
               <li><Link href="/returns" className="hover:text-accent transition-colors">Devoluciones</Link></li>
               <li><Link href="/dashboard" className="hover:text-accent transition-colors">Mi cuenta</Link></li>

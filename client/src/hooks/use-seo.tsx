@@ -14,12 +14,12 @@ interface SEOConfig {
 }
 
 const DEFAULT_SEO: SEOConfig = {
-  title: "ElefanteRefurb - iPhones Reacondicionados Premium | Garantía 12 Meses",
+  title: "RefurbSwap - iPhones Reacondicionados Premium | Garantía 12 Meses",
   description: "Compra iPhones reacondicionados con garantía de 12 meses. Grado A y B disponibles. Entrega rápida y segura. Intercambia tu iPhone viejo por uno mejor.",
   keywords: "iPhone reacondicionado, iPhone usado, venta iPhone, intercambio iPhone, garantía iPhone, móviles baratos",
   type: "website",
   image: "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=1200&h=630&fit=crop",
-  url: typeof window !== "undefined" ? window.location.href : "https://elefanterefurb.com"
+  url: typeof window !== "undefined" ? window.location.href : "https://refurbswap.com"
 };
 
 export function useSEO(seoConfig?: Partial<SEOConfig>) {
@@ -41,7 +41,7 @@ export function useSEO(seoConfig?: Partial<SEOConfig>) {
     updateMetaTag("og:type", config.type || "website", "property");
     updateMetaTag("og:image", config.image!, "property");
     updateMetaTag("og:url", config.url!, "property");
-    updateMetaTag("og:site_name", "ElefanteRefurb", "property");
+    updateMetaTag("og:site_name", "RefurbSwap", "property");
     updateMetaTag("og:locale", "es_ES", "property");
 
     // Twitter Card tags
@@ -52,7 +52,7 @@ export function useSEO(seoConfig?: Partial<SEOConfig>) {
 
     // Additional SEO tags
     updateMetaTag("robots", "index, follow", "name");
-    updateMetaTag("author", "ElefanteRefurb", "name");
+    updateMetaTag("author", "RefurbSwap", "name");
     updateMetaTag("theme-color", "#2563eb", "name");
 
     // Mobile app capabilities
@@ -78,7 +78,7 @@ export function useSEO(seoConfig?: Partial<SEOConfig>) {
           "availability": `https://schema.org/${config.availability || "InStock"}`,
           "seller": {
             "@type": "Organization",
-            "name": "ElefanteRefurb"
+            "name": "RefurbSwap"
           }
         },
         "aggregateRating": {
@@ -95,17 +95,17 @@ export function useSEO(seoConfig?: Partial<SEOConfig>) {
       const organizationData = {
         "@context": "https://schema.org",
         "@type": "Organization",
-        "name": "ElefanteRefurb",
-        "url": "https://elefanterefurb.com",
+        "name": "RefurbSwap",
+        "url": "https://refurbswap.com",
         "logo": "https://images.unsplash.com/photo-1556656793-08538906a9f8?w=400&h=400&fit=crop",
         "description": "Especialistas en iPhones reacondicionados con garantía premium",
         "sameAs": [
-          "https://facebook.com/elefanterefurb",
-          "https://instagram.com/elefanterefurb"
+          "https://facebook.com/refurbswap",
+          "https://instagram.com/refurbswap"
         ],
         "contactPoint": {
           "@type": "ContactPoint",
-          "telephone": "+34-900-123-456",
+          "telephone": "+34-608-671-219",
           "contactType": "customer service"
         }
       };
@@ -155,21 +155,21 @@ function updateStructuredData(data: any) {
 // SEO utility functions for different page types
 export const SEOTemplates = {
   home: (): SEOConfig => ({
-    title: "ElefanteRefurb - iPhones Reacondicionados Premium | Garantía 12 Meses",
+    title: "RefurbSwap - iPhones Reacondicionados Premium | Garantía 12 Meses",
     description: "Descubre la mejor selección de iPhones reacondicionados con garantía de 12 meses. Grados A y B disponibles. Entrega en 24h y intercambio de tu móvil viejo.",
     keywords: "iPhone reacondicionado, iPhone barato, venta iPhone, garantía iPhone, móviles segunda mano",
     type: "website"
   }),
 
   catalog: (filters?: { search?: string; model?: string }): SEOConfig => ({
-    title: `Catálogo iPhones Reacondicionados${filters?.model ? ` ${filters.model}` : ""} | ElefanteRefurb`,
+    title: `Catálogo iPhones Reacondicionados${filters?.model ? ` ${filters.model}` : ""} | RefurbSwap`,
     description: `Explora nuestro catálogo de iPhones reacondicionados${filters?.model ? ` ${filters.model}` : ""}. Todos los modelos disponibles con garantía premium y precios inmejorables.`,
     keywords: `iPhone ${filters?.model || ""} reacondicionado, catálogo iPhone, comprar iPhone usado`,
     type: "website"
   }),
 
   product: (product: { name: string; price: number; condition: string; storage: string; description?: string }): SEOConfig => ({
-    title: `${product.name} ${product.storage} ${product.condition} - €${product.price} | ElefanteRefurb`,
+    title: `${product.name} ${product.storage} ${product.condition} - €${product.price} | RefurbSwap`,
     description: `Compra ${product.name} ${product.storage} en estado ${product.condition} por solo €${product.price}. Garantía 12 meses incluida. ${product.description || "iPhone reacondicionado premium"}`,
     keywords: `${product.name} reacondicionado, ${product.name} ${product.storage}, iPhone ${product.condition}`,
     type: "product",
@@ -180,16 +180,23 @@ export const SEOTemplates = {
   }),
 
   tradeIn: (): SEOConfig => ({
-    title: "Intercambia tu iPhone | Valoración Gratuita | ElefanteRefurb",
+    title: "Intercambia tu iPhone | Valoración Gratuita | RefurbSwap",
     description: "Obtén la mejor valoración por tu iPhone usado. Proceso rápido y transparente. Intercámbialo por un iPhone reacondicionado premium con garantía.",
     keywords: "intercambio iPhone, vender iPhone, valoración iPhone, trade-in iPhone",
     type: "website"
   }),
 
   cart: (): SEOConfig => ({
-    title: "Carrito de Compra | ElefanteRefurb",
+    title: "Carrito de Compra | RefurbSwap",
     description: "Revisa tu carrito y finaliza tu compra de iPhones reacondicionados. Envío gratis y garantía de 12 meses incluida.",
     keywords: "comprar iPhone, carrito compra, checkout iPhone",
+    type: "website"
+  }),
+
+  contact: (): SEOConfig => ({
+    title: "Contacto | RefurbSwap - Atención al Cliente",
+    description: "¿Necesitas ayuda? Contacta con nuestro equipo por WhatsApp, teléfono o email. Respuesta en menos de 24 horas. Estamos aquí para ayudarte.",
+    keywords: "contacto RefurbSwap, atención cliente iPhone, WhatsApp soporte, teléfono atención",
     type: "website"
   })
 };
