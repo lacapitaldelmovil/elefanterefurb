@@ -20,6 +20,7 @@ import type { Product } from "@shared/schema";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient, ApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useAuth } from "@/hooks/use-auth";
 import { usePrice } from "@/hooks/use-price";
@@ -56,6 +57,9 @@ type ShippingFormData = z.infer<typeof shippingSchema>;
 export default function Cart() {
   // SEO optimization for cart page
   useSEO(SEOTemplates.cart());
+
+  // Scroll to top when cart loads
+  useScrollToTop();
 
   const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
   const { format: formatPrice } = usePrice();

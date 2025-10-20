@@ -48,6 +48,22 @@ export const products = pgTable("products", {
   vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
 }));
 
+// Product Add-ons table - For additional options like new battery, screen protectors, etc.
+export const productAddOns = pgTable("product_add_ons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => products.id),
+  name: text("name").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  priceEur: decimal("price_eur", { precision: 10, scale: 2 }).notNull(),
+  priceMxn: decimal("price_mxn", { precision: 10, scale: 2 }),
+  category: text("category").notNull(), // 'battery', 'protection', 'warranty', 'setup'
+  isAvailable: boolean("is_available").default(true).notNull(),
+  displayOrder: integer("display_order").default(0),
+  icon: text("icon"), // Icon name for UI display
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const tradeIns = pgTable("trade_ins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   customerEmail: text("customer_email"),
@@ -437,6 +453,11 @@ export const insertProductSchema = createInsertSchema(products).omit({
   createdAt: true,
 });
 
+export const insertProductAddOnSchema = createInsertSchema(productAddOns).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertTradeInSchema = createInsertSchema(tradeIns).omit({
   id: true,
   createdAt: true,
@@ -638,6 +659,14 @@ export const productsRelations = relations(products, ({ many }) => ({
   reviews: many(reviews),
   wishlist: many(wishlist),
   stockMovements: many(stockMovements),
+  addOns: many(productAddOns),
+}));
+
+export const productAddOnsRelations = relations(productAddOns, ({ one }) => ({
+  product: one(products, {
+    fields: [productAddOns.productId],
+    references: [products.id],
+  }),
 }));
 
 export const wishlistRelations = relations(wishlist, ({ one }) => ({
@@ -684,6 +713,9 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 
 export type Product = typeof products.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;
+
+export type ProductAddOn = typeof productAddOns.$inferSelect;
+export type InsertProductAddOn = z.infer<typeof insertProductAddOnSchema>;
 
 export type TradeIn = typeof tradeIns.$inferSelect;
 export type InsertTradeIn = z.infer<typeof insertTradeInSchema>;

@@ -13,6 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/use-seo";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 
 const enterpriseSchema = z.object({
   companyName: z.string().min(2, "El nombre de la empresa debe tener al menos 2 caracteres"),
@@ -27,6 +28,8 @@ const enterpriseSchema = z.object({
 type EnterpriseFormData = z.infer<typeof enterpriseSchema>;
 
 export default function Enterprise() {
+  useScrollToTop();
+  
   useSEO({
     title: "Soluciones para Empresas | ElefanteRefurb",
     description: "Equipa a tu empresa con iPhones reacondicionados de calidad. Descuentos por volumen, gestión centralizada y soporte dedicado.",

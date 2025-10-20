@@ -83,16 +83,22 @@ export function OrderReview({
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-300">
       {/* Productos */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+      <Card className="border-2 hover:shadow-lg transition-shadow">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 bg-muted/30">
           <CardTitle className="flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5" />
-            Productos ({items.length})
+            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+              <ShoppingBag className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-lg font-semibold">Productos</p>
+              <p className="text-sm text-muted-foreground font-normal">{items.length} {items.length === 1 ? 'artículo' : 'artículos'}</p>
+            </div>
           </CardTitle>
           <Button 
-            variant="ghost" 
+            variant="outline" 
             size="sm"
             onClick={() => onEdit('cart')}
+            className="hover:bg-primary hover:text-primary-foreground"
           >
             <Edit className="w-4 h-4 mr-2" />
             Editar
@@ -144,16 +150,19 @@ export function OrderReview({
       </Card>
 
       {/* Dirección de envío */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+      <Card className="border-2 hover:shadow-lg transition-shadow">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 bg-muted/30">
           <CardTitle className="flex items-center gap-2">
-            <MapPin className="w-5 h-5" />
-            Dirección de envío
+            <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+              <MapPin className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <span>Dirección de envío</span>
           </CardTitle>
           <Button 
-            variant="ghost" 
+            variant="outline" 
             size="sm"
             onClick={() => onEdit('shipping')}
+            className="hover:bg-primary hover:text-primary-foreground"
           >
             <Edit className="w-4 h-4 mr-2" />
             Editar
@@ -171,16 +180,19 @@ export function OrderReview({
 
       {/* Método de envío */}
       {shippingMethod && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+        <Card className="border-2 hover:shadow-lg transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 bg-muted/30">
             <CardTitle className="flex items-center gap-2">
-              <Truck className="w-5 h-5" />
-              Método de envío
+              <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+                <Truck className="w-5 h-5 text-green-600 dark:text-green-400" />
+              </div>
+              <span>Método de envío</span>
             </CardTitle>
             <Button 
-              variant="ghost" 
+              variant="outline" 
               size="sm"
               onClick={() => onEdit('shipping')}
+              className="hover:bg-primary hover:text-primary-foreground"
             >
               <Edit className="w-4 h-4 mr-2" />
               Cambiar
@@ -207,16 +219,19 @@ export function OrderReview({
 
       {/* Método de pago */}
       {paymentMethod && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+        <Card className="border-2 hover:shadow-lg transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 bg-muted/30">
             <CardTitle className="flex items-center gap-2">
-              <CreditCard className="w-5 h-5" />
-              Método de pago
+              <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center">
+                <CreditCard className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+              </div>
+              <span>Método de pago</span>
             </CardTitle>
             <Button 
-              variant="ghost" 
+              variant="outline" 
               size="sm"
               onClick={() => onEdit('payment')}
+              className="hover:bg-primary hover:text-primary-foreground"
             >
               <Edit className="w-4 h-4 mr-2" />
               Cambiar
@@ -243,11 +258,16 @@ export function OrderReview({
       )}
 
       {/* Resumen de precios */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Resumen del pedido</CardTitle>
+      <Card className="border-2 border-primary/20 shadow-lg">
+        <CardHeader className="bg-gradient-to-r from-primary/10 to-primary/5">
+          <CardTitle className="flex items-center gap-2">
+            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+              <span className="text-2xl">💰</span>
+            </div>
+            <span>Resumen del pedido</span>
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 pt-6">
           <div className="flex justify-between text-sm">
             <span>Subtotal</span>
             <span>{formatPrice(subtotal)}</span>
@@ -272,10 +292,10 @@ export function OrderReview({
             </div>
           )}
 
-          <Separator />
+          <Separator className="my-4" />
 
-          <div className="flex justify-between font-bold text-lg">
-            <span>Total</span>
+          <div className="flex justify-between font-bold text-xl bg-primary/5 p-4 rounded-lg">
+            <span>Total a pagar</span>
             <span className="text-primary">{formatPrice(finalTotal)}</span>
           </div>
         </CardContent>
@@ -286,9 +306,19 @@ export function OrderReview({
         onClick={onConfirm}
         disabled={loading}
         size="lg"
-        className="w-full"
+        className="w-full h-14 text-lg font-semibold shadow-lg hover:shadow-xl transition-all"
       >
-        {loading ? "Procesando..." : "Confirmar y proceder al pago"}
+        {loading ? (
+          <div className="flex items-center gap-2">
+            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <span>Procesando...</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span>Confirmar y proceder al pago</span>
+            <span className="text-xl">→</span>
+          </div>
+        )}
       </Button>
 
       {/* Política de devoluciones */}

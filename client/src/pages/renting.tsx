@@ -1,12 +1,19 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, Smartphone, Shield, RefreshCw, Headphones } from "lucide-react";
 import { useSEO } from "@/hooks/use-seo";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
+import { SubscriptionModal } from "@/components/renting/subscription-modal";
 import type { RentingPlan } from "@shared/schema";
 
 export default function Renting() {
+  useScrollToTop();
+  const [selectedPlan, setSelectedPlan] = useState<RentingPlan | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  
   useSEO({
     title: "Renting de iPhones | ElefanteRefurb",
     description: "Alquila el último iPhone con nuestra modalidad de renting flexible. Cambio de dispositivo, seguro incluido y sin permanencia.",
@@ -169,6 +176,10 @@ export default function Renting() {
                     className={`w-full py-6 text-base font-bold shadow-lg ${index === 0 ? 'bg-gradient-to-r from-primary to-secondary hover:opacity-90' : ''}`}
                     variant={index === 0 ? "default" : "outline"}
                     data-testid={`button-subscribe-${plan.id}`}
+                    onClick={() => {
+                      setSelectedPlan(plan);
+                      setModalOpen(true);
+                    }}
                   >
                     Suscribirme ahora
                   </Button>
@@ -257,6 +268,13 @@ export default function Renting() {
           </div>
         </div>
       </div>
+
+      {/* Subscription Modal */}
+      <SubscriptionModal 
+        plan={selectedPlan}
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+      />
     </div>
   );
 }

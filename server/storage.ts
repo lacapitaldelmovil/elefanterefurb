@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote, type ShippingMethod, type InsertShippingMethod, type PaymentMethod, type InsertPaymentMethod } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes, shippingMethods, paymentMethods } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type ProductAddOn, type InsertProductAddOn, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote, type ShippingMethod, type InsertShippingMethod, type PaymentMethod, type InsertPaymentMethod } from "@shared/schema";
+import { users, products, productAddOns, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes, shippingMethods, paymentMethods } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -24,6 +24,12 @@ export interface IStorage {
   getProductsByModel(model: string): Promise<Product[]>;
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product | undefined>;
+  
+  // Product Add-ons
+  getProductAddOns(productId: string): Promise<ProductAddOn[]>;
+  createProductAddOn(addOn: InsertProductAddOn): Promise<ProductAddOn>;
+  updateProductAddOn(id: string, addOn: Partial<ProductAddOn>): Promise<ProductAddOn | undefined>;
+  deleteProductAddOn(id: string): Promise<boolean>;
   
   // Enhanced Search Methods
   searchProducts(filters: SearchFilters): Promise<SearchResult>;
@@ -223,6 +229,7 @@ export interface IStorage {
   // Subscriptions
   getSubscription(id: string): Promise<Subscription | undefined>;
   getSubscriptionsByUser(userId: string): Promise<Subscription[]>;
+  getAllSubscriptions(): Promise<Subscription[]>;
   createSubscription(subscription: InsertSubscription): Promise<Subscription>;
   updateSubscription(id: string, subscription: Partial<Subscription>): Promise<Subscription | undefined>;
   cancelSubscription(id: string, cancelAtPeriodEnd: boolean): Promise<Subscription | undefined>;
@@ -444,6 +451,33 @@ export class DatabaseStorage {
     const [product] = await db.update(products).set(updates).where(eq(products.id, id)).returning();
     this.invalidateCache('getProducts'); // Invalidate all product queries
     return product;
+  }
+
+  // Product Add-ons methods
+  async getProductAddOns(productId: string): Promise<ProductAddOn[]> {
+    const addOns = await db.select()
+      .from(productAddOns)
+      .where(and(
+        eq(productAddOns.productId, productId),
+        eq(productAddOns.isAvailable, true)
+      ))
+      .orderBy(asc(productAddOns.displayOrder), asc(productAddOns.name));
+    return addOns;
+  }
+
+  async createProductAddOn(insertAddOn: InsertProductAddOn): Promise<ProductAddOn> {
+    const [addOn] = await db.insert(productAddOns).values(insertAddOn).returning();
+    return addOn;
+  }
+
+  async updateProductAddOn(id: string, updates: Partial<ProductAddOn>): Promise<ProductAddOn | undefined> {
+    const [addOn] = await db.update(productAddOns).set(updates).where(eq(productAddOns.id, id)).returning();
+    return addOn;
+  }
+
+  async deleteProductAddOn(id: string): Promise<boolean> {
+    const result = await db.delete(productAddOns).where(eq(productAddOns.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // Enhanced Search Methods with comprehensive error handling
@@ -5893,6 +5927,12 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       .where(eq(subscriptions.userId, userId))
       .orderBy(desc(subscriptions.createdAt));
     return userSubscriptions;
+  }
+
+  async getAllSubscriptions(): Promise<Subscription[]> {
+    const allSubscriptions = await db.select().from(subscriptions)
+      .orderBy(desc(subscriptions.createdAt));
+    return allSubscriptions;
   }
 
   async createSubscription(subscription: InsertSubscription): Promise<Subscription> {

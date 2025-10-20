@@ -26,55 +26,125 @@ export default function ProductImageGallery({
   const mainImageRef = useRef<HTMLImageElement>(null);
   const thumbnailsRef = useRef<HTMLDivElement>(null);
 
-  // Fallback para imágenes - usar placeholders de alta calidad con mejor disponibilidad
+  // Fallback para imágenes - usar Unsplash con CALIDAD ALTA
   const getDefaultImage = (productName: string) => {
     // Detectar modelo de iPhone del nombre del producto
     const name = productName.toLowerCase();
     
+    // iPhone 15 Series
     if (name.includes('iphone 15 pro max') || name.includes('15 pro max')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple-iPhone-15-Pro-lineup-hero-230912.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1695048064444-b37d08773a4c?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 15 pro') || name.includes('15 pro')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple-iPhone-15-Pro-lineup-hero-230912.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 15 plus') || name.includes('15 plus')) {
-      return 'https://www.apple.com/newsroom/images/2023/09/apple-debuts-iphone-15-and-iphone-15-plus/article/Apple-iPhone-15-lineup-hero-230912.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 15') || name.includes('15')) {
-      return 'https://www.apple.com/newsroom/images/2023/09/apple-debuts-iphone-15-and-iphone-15-plus/article/Apple-iPhone-15-lineup-hero-230912.jpg.og.jpg';
-    } else if (name.includes('iphone 14 pro max') || name.includes('14 pro max')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple_iPhone-14-Pro-iPhone-14-Pro-Max_hero_220907.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone 14 Series
+    else if (name.includes('iphone 14 pro max') || name.includes('14 pro max')) {
+      return 'https://images.unsplash.com/photo-1678652197070-8d5955e46b8b?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 14 pro') || name.includes('14 pro')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple_iPhone-14-Pro-iPhone-14-Pro-Max_hero_220907.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1678652197109-339d20d0087b?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 14 plus') || name.includes('14 plus')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple_iPhone-14_iPhone-14-Plus_hero_220907.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 14') || name.includes('14')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple_iPhone-14_iPhone-14-Plus_hero_220907.jpg.og.jpg';
-    } else if (name.includes('iphone 13 pro max') || name.includes('13 pro max')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/apple_iphone-13-pro_09142021.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1663671409854-98f46ff28d94?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone 13 Series
+    else if (name.includes('iphone 13 pro max') || name.includes('13 pro max')) {
+      return 'https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 13 pro') || name.includes('13 pro')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/apple_iphone-13-pro_09142021.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1632661674859-2a654e6b0a5e?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 13 mini') || name.includes('13 mini')) {
+      return 'https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=800&h=800&fit=crop&auto=format&q=80';
     } else if (name.includes('iphone 13') || name.includes('13')) {
-      return 'https://www.apple.com/newsroom/images/product/iphone/standard/Apple_announce-iphone13_09142021.jpg.og.jpg';
+      return 'https://images.unsplash.com/photo-1632661674046-e14e876df65a?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone 12 Series
+    else if (name.includes('iphone 12 pro max') || name.includes('12 pro max')) {
+      return 'https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 12 pro') || name.includes('12 pro')) {
+      return 'https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 12 mini') || name.includes('12 mini')) {
+      return 'https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 12') || name.includes('12')) {
+      return 'https://images.unsplash.com/photo-1605787020600-b9ebd5df1d07?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone 11 Series
+    else if (name.includes('iphone 11 pro max') || name.includes('11 pro max')) {
+      return 'https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 11 pro') || name.includes('11 pro')) {
+      return 'https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 11') || name.includes('11')) {
+      return 'https://images.unsplash.com/photo-1574755393849-623942496936?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone X Series
+    else if (name.includes('iphone xs max') || name.includes('xs max')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone xs') || name.includes('xs')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone xr') || name.includes('xr')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone x') || name.includes(' x ')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone SE
+    else if (name.includes('iphone se')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } 
+    // iPhone 8 y anteriores
+    else if (name.includes('iphone 8')) {
+      return 'https://images.unsplash.com/photo-1556656793-08538906a9f8?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 7')) {
+      return 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&h=800&fit=crop&auto=format&q=80';
+    } else if (name.includes('iphone 6')) {
+      return 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&h=800&fit=crop&auto=format&q=80';
     }
     
-    // Fallback genérico
-    return 'https://www.apple.com/v/iphone/home/bq/images/overview/hero/hero_iphone__cbxn46qh2gia_large.jpg';
+    // Fallback genérico - iPhone moderno
+    return 'https://images.unsplash.com/photo-1592286927505-34272c6d6d4a?w=800&h=800&fit=crop&auto=format&q=80';
   };
 
   const defaultImage = getDefaultImage(productName);
   
-  // Filtrar y validar imágenes, agregar fallback si está vacío o tiene URLs inválidas
-  const validImages = images.filter(img => img && img.trim() !== '' && (img.startsWith('http://') || img.startsWith('https://')));
+  // Función para verificar si una URL es válida
+  const isValidImageUrl = (url: string): boolean => {
+    if (!url || url.trim() === '') return false;
+    
+    // URLs que empiezan con http/https
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      // Bloquear URLs de Apple Store que suelen fallar
+      if (url.includes('store.storeimages.cdn-apple.com')) {
+        console.log('🚫 Bloqueando URL de Apple Store (suele fallar):', url.substring(0, 50) + '...');
+        return false;
+      }
+      return true;
+    }
+    
+    // URLs relativas
+    if (url.startsWith('/')) {
+      return true;
+    }
+    
+    return false;
+  };
+  
+  // Filtrar y validar imágenes, usar fallback si todas fallan
+  const validImages = images.filter(img => isValidImageUrl(img));
+  
+  // Si no hay imágenes válidas o todas son de Apple Store, usar fallback de Unsplash
   const displayImages = validImages.length > 0 ? validImages : [defaultImage];
+  
+  console.log('🖼️ Imágenes para', productName, ':', {
+    original: images.length,
+    valid: validImages.length,
+    display: displayImages.length,
+    usingFallback: validImages.length === 0
+  });
 
-  // Función para proxear imágenes si es necesario (para evitar CORS)
-  const getProxiedImageUrl = (url: string) => {
-    // Si es de Apple o ya es del servidor local, no usar proxy
-    if (url.includes('apple.com') || url.startsWith('/') || url.includes(window.location.hostname)) {
-      return url;
-    }
-    // Para otras URLs externas, usar el proxy si tienen problemas
-    if (url.includes('gsmarena.com') || url.includes('fdn2.')) {
-      return `/api/proxy-image?url=${encodeURIComponent(url)}`;
-    }
+  // Función simplificada - ya no necesitamos proxy porque usamos Unsplash
+  const getImageUrl = (url: string) => {
     return url;
   };
 
@@ -197,7 +267,7 @@ export default function ProductImageGallery({
           
           <img
             ref={mainImageRef}
-            src={getProxiedImageUrl(displayImages[currentImageIndex])}
+            src={getImageUrl(displayImages[currentImageIndex])}
             alt={`${productName} - Imagen ${currentImageIndex + 1}`}
             className={cn(
               "w-full h-full object-contain transition-all duration-300 p-4",
@@ -293,7 +363,7 @@ export default function ProductImageGallery({
               data-testid={`thumbnail-${productId}-${index}`}
             >
               <img
-                src={getProxiedImageUrl(image)}
+                src={getImageUrl(image)}
                 alt={`${productName} - Miniatura ${index + 1}`}
                 className="w-full h-full object-contain p-2"
                 style={{
@@ -317,7 +387,7 @@ export default function ProductImageGallery({
         >
           <div className="relative max-w-4xl max-h-full">
             <img
-              src={getProxiedImageUrl(displayImages[currentImageIndex])}
+              src={getImageUrl(displayImages[currentImageIndex])}
               alt={`${productName} - Zoom`}
               className="max-w-full max-h-full object-contain"
               onError={handleImageError}

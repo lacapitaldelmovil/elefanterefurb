@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Product } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,6 @@ import { useCartStore } from "@/lib/cart-store";
 import { useToast } from "@/hooks/use-toast";
 import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
-import { getPriceForRegion } from "@/lib/i18n";
 import { isProductInStock } from "@/lib/product-stock";
 import ProductImageGallery from "@/components/product/product-image-gallery";
 import { cn } from "@/lib/utils";
@@ -88,11 +87,61 @@ export default function Configurator() {
   const { region } = useRegion();
   const [, setLocation] = useLocation();
 
+  // Referencias para auto-scroll
+  const storageRef = useRef<HTMLDivElement>(null);
+  const colorRef = useRef<HTMLDivElement>(null);
+  const conditionRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  // Función de scroll suave mejorada
+  const scrollToSection = (ref: React.RefObject<HTMLDivElement>, delay = 0) => {
+    setTimeout(() => {
+      if (ref.current) {
+        const offset = 100; // Offset desde el top para mejor visibilidad
+        const elementPosition = ref.current.getBoundingClientRect().top;
+        const offsetPosition = elementPosition + window.pageYOffset - offset;
+
+        window.scrollTo({
+          top: offsetPosition,
+          behavior: 'smooth'
+        });
+      }
+    }, delay);
+  };
+
   // Estado de selección
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const [selectedStorage, setSelectedStorage] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedCondition, setSelectedCondition] = useState<string>("A");
+
+  // Auto-scroll cuando cambia el almacenamiento (sección se renderiza)
+  useEffect(() => {
+    if (selectedModel && currentGroup) {
+      scrollToSection(storageRef, 400);
+    }
+  }, [selectedModel]);
+
+  // Auto-scroll cuando cambia el color (sección se renderiza)
+  useEffect(() => {
+    if (selectedStorage && currentGroup) {
+      scrollToSection(colorRef, 400);
+    }
+  }, [selectedStorage]);
+
+  // Auto-scroll cuando cambia la condición (sección se renderiza)
+  useEffect(() => {
+    if (selectedColor && currentGroup) {
+      scrollToSection(conditionRef, 400);
+    }
+  }, [selectedColor]);
+
+  // Auto-scroll a preview cuando cambia la condición
+  useEffect(() => {
+    if (currentProduct) {
+      scrollToSection(previewRef, 400);
+    }
+  }, [selectedCondition]);
 
   // Agrupar productos por modelo
   const modelGroups = useMemo(() => {
@@ -201,6 +250,16 @@ export default function Configurator() {
     }
   };
 
+  // Handler para cambio de color
+  const handleColorChange = (color: string) => {
+    setSelectedColor(color);
+  };
+
+  // Handler para cambio de condición
+  const handleConditionChange = (condition: string) => {
+    setSelectedCondition(condition);
+  };
+
   const handleAddToCart = () => {
     if (!currentProduct || !isProductInStock(currentProduct)) {
       toast({
@@ -286,9 +345,47 @@ export default function Configurator() {
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
-        <div className="animate-pulse space-y-4">
-          <div className="h-12 bg-gray-200 rounded w-1/3"></div>
-          <div className="h-48 sm:h-64 bg-gray-200 rounded"></div>
+        <div className="space-y-6">
+          {/* Header skeleton */}
+          <div className="animate-pulse space-y-3">
+            <div className="h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-1/2"></div>
+            <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-2/3"></div>
+          </div>
+          
+          {/* Grid skeleton */}
+          <div className="grid lg:grid-cols-2 gap-8">
+            {/* Left panel */}
+            <div className="space-y-6">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="animate-pulse">
+                  <CardHeader>
+                    <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/3"></div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[1, 2, 3, 4].map((j) => (
+                        <div key={j} className="h-20 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            
+            {/* Right panel */}
+            <Card className="animate-pulse">
+              <CardHeader>
+                <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/4"></div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="h-64 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
+                  <div className="h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/2"></div>
+                  <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-3/4"></div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     );
@@ -323,10 +420,10 @@ export default function Configurator() {
                       key={group.model}
                       onClick={() => handleModelChange(group.model)}
                       className={cn(
-                        "p-4 rounded-lg border-2 transition-all text-left hover:shadow-lg flex items-center gap-3",
+                        "p-4 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-lg flex items-center gap-3",
                         selectedModel === group.model
-                          ? "border-primary bg-primary/5 shadow-md"
-                          : "border-gray-200 hover:border-gray-300"
+                          ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
+                          : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
                       )}
                     >
                       {/* Imagen del modelo */}
@@ -346,9 +443,17 @@ export default function Configurator() {
                         </div>
                         <div className="text-xs text-muted-foreground">
                           Desde {formatPrice(
-                            Math.min(...group.products.map(p => 
-                              parseFloat(p.priceEur || p.price || "0")
-                            ))
+                            Math.min(...group.products.map(p => {
+                              const priceEur = typeof p.priceEur === 'number' 
+                                ? p.priceEur 
+                                : parseFloat(String(p.priceEur || p.price || '0'));
+                              const priceMxn = p.priceMxn 
+                                ? (typeof p.priceMxn === 'number' 
+                                    ? p.priceMxn 
+                                    : parseFloat(String(p.priceMxn)))
+                                : null;
+                              return region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
+                            }))
                           )}
                         </div>
                       </div>
@@ -367,7 +472,7 @@ export default function Configurator() {
 
           {/* Selección de Almacenamiento */}
           {currentGroup && (
-            <Card>
+            <Card ref={storageRef}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Package className="w-5 h-5" />
@@ -381,10 +486,10 @@ export default function Configurator() {
                       key={storage}
                       onClick={() => handleStorageChange(storage)}
                       className={cn(
-                        "p-4 rounded-lg border-2 transition-all hover:shadow-md relative",
+                        "p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative",
                         selectedStorage === storage
-                          ? "border-primary bg-primary/5 shadow-md"
-                          : "border-gray-200 hover:border-gray-300"
+                          ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
+                          : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
                       )}
                     >
                       <div className="text-lg font-bold">{storage}</div>
@@ -400,7 +505,7 @@ export default function Configurator() {
 
           {/* Selección de Color */}
           {currentGroup && selectedStorage && (
-            <Card>
+            <Card ref={colorRef}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Star className="w-5 h-5" />
@@ -423,14 +528,14 @@ export default function Configurator() {
                     return (
                       <button
                         key={color}
-                        onClick={() => isAvailable && setSelectedColor(color)}
+                        onClick={() => isAvailable && handleColorChange(color)}
                         disabled={!isAvailable}
                         className={cn(
-                          "p-4 rounded-lg border-2 transition-all hover:shadow-md relative",
+                          "p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative",
                           selectedColor === color
-                            ? "border-primary bg-primary/5 shadow-md"
-                            : "border-gray-200 hover:border-gray-300",
-                          !isAvailable && "opacity-50 cursor-not-allowed bg-gray-50"
+                            ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
+                            : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50",
+                          !isAvailable && "opacity-50 cursor-not-allowed bg-gray-50 dark:bg-gray-900"
                         )}
                       >
                         <div className="font-medium text-sm">{color}</div>
@@ -457,7 +562,7 @@ export default function Configurator() {
 
           {/* Selección de Condición */}
           {currentGroup && selectedStorage && selectedColor && (
-            <Card>
+            <Card ref={conditionRef}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="w-5 h-5" />
@@ -476,21 +581,25 @@ export default function Configurator() {
 
                     if (!product) return null;
 
-                    const price = getPriceForRegion(
-                      parseFloat(product.priceEur || product.price || "0"),
-                      product.priceMxn ? parseFloat(product.priceMxn) : null,
-                      region
-                    );
+                    const priceEur = typeof product.priceEur === 'number'
+                      ? product.priceEur
+                      : parseFloat(String(product.priceEur || product.price || '0'));
+                    const priceMxn = product.priceMxn
+                      ? (typeof product.priceMxn === 'number'
+                          ? product.priceMxn
+                          : parseFloat(String(product.priceMxn)))
+                      : null;
+                    const price = region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
 
                     return (
                       <button
                         key={condition}
-                        onClick={() => setSelectedCondition(condition)}
+                        onClick={() => handleConditionChange(condition)}
                         className={cn(
-                          "w-full p-4 rounded-lg border-2 transition-all hover:shadow-md text-left",
+                          "w-full p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md text-left",
                           selectedCondition === condition
-                            ? "border-primary bg-primary/5 shadow-md"
-                            : "border-gray-200 hover:border-gray-300"
+                            ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
+                            : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
                         )}
                       >
                         <div className="flex items-center justify-between mb-2">
@@ -522,7 +631,7 @@ export default function Configurator() {
         </div>
 
         {/* Panel de Vista Previa */}
-        <div className="lg:sticky lg:top-4 lg:self-start">
+        <div className="lg:sticky lg:top-4 lg:self-start" ref={previewRef}>
           <Card>
             <CardHeader>
               <CardTitle>Vista Previa</CardTitle>
@@ -607,26 +716,36 @@ export default function Configurator() {
                         <div>
                           <div className="text-sm text-muted-foreground mb-1">Precio</div>
                           <div className="text-3xl font-bold">
-                            {formatPrice(
-                              getPriceForRegion(
-                                parseFloat(currentProduct.priceEur || currentProduct.price || "0"),
-                                currentProduct.priceMxn ? parseFloat(currentProduct.priceMxn) : null,
-                                region
-                              )
-                            )}
+                            {(() => {
+                              const priceEur = typeof currentProduct.priceEur === 'number' 
+                                ? currentProduct.priceEur 
+                                : parseFloat(String(currentProduct.priceEur || currentProduct.price || '0'));
+                              const priceMxn = currentProduct.priceMxn 
+                                ? (typeof currentProduct.priceMxn === 'number' 
+                                    ? currentProduct.priceMxn 
+                                    : parseFloat(String(currentProduct.priceMxn)))
+                                : null;
+                              const price = region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
+                              return formatPrice(price);
+                            })()}
                           </div>
                         </div>
-                        {currentProduct.originalPrice && (
+                        {(currentProduct.originalPriceEur || currentProduct.originalPrice) && (
                           <div className="text-right">
                             <div className="text-sm text-muted-foreground mb-1">Antes</div>
                             <div className="text-lg line-through text-muted-foreground">
-                              {formatPrice(
-                                getPriceForRegion(
-                                  parseFloat(currentProduct.originalPrice),
-                                  null,
-                                  region
-                                )
-                              )}
+                              {(() => {
+                                const origPriceEur = typeof currentProduct.originalPriceEur === 'number'
+                                  ? currentProduct.originalPriceEur
+                                  : parseFloat(String(currentProduct.originalPriceEur || currentProduct.originalPrice || '0'));
+                                const origPriceMxn = currentProduct.originalPriceMxn
+                                  ? (typeof currentProduct.originalPriceMxn === 'number'
+                                      ? currentProduct.originalPriceMxn
+                                      : parseFloat(String(currentProduct.originalPriceMxn)))
+                                  : null;
+                                const price = region === 'mexico' && origPriceMxn !== null ? origPriceMxn : origPriceEur;
+                                return formatPrice(price);
+                              })()}
                             </div>
                           </div>
                         )}
@@ -717,16 +836,20 @@ export default function Configurator() {
               <CardContent>
                 <div className="space-y-3">
                   {getRecommendedProducts.map((product) => {
-                    const price = getPriceForRegion(
-                      parseFloat(product.priceEur || product.price || "0"),
-                      product.priceMxn ? parseFloat(product.priceMxn) : null,
-                      region
-                    );
+                    const priceEur = typeof product.priceEur === 'number'
+                      ? product.priceEur
+                      : parseFloat(String(product.priceEur || product.price || '0'));
+                    const priceMxn = product.priceMxn
+                      ? (typeof product.priceMxn === 'number'
+                          ? product.priceMxn
+                          : parseFloat(String(product.priceMxn)))
+                      : null;
+                    const price = region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
 
                     return (
                       <div
                         key={product.id}
-                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 transition-colors"
+                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                       >
                         <div className="flex-1">
                           <div className="font-medium text-sm">
@@ -797,7 +920,10 @@ export default function Configurator() {
               <Package className="w-12 h-12 mx-auto mb-4 text-accent" />
               <h3 className="font-semibold mb-2">Envío Gratis</h3>
               <p className="text-sm text-muted-foreground">
-                Envío gratuito en 2-3 días hábiles a toda España
+                {region === 'spain' 
+                  ? 'Envío gratuito en 2-3 días hábiles a toda España'
+                  : 'Envío gratuito en 2-3 días hábiles a todo México'
+                }
               </p>
             </div>
           </CardContent>

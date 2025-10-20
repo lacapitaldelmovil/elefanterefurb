@@ -14,11 +14,12 @@ import { Separator } from "@/components/ui/separator";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 import { useCartStore } from "@/lib/cart-store";
 import { useComparisonStore } from "@/lib/comparison-store";
-import { Product, Review } from "@shared/schema";
+import { Product, Review, ProductAddOn } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
 import ProductImageGallery from "@/components/product/product-image-gallery";
 import { cn } from "@/lib/utils";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
@@ -31,6 +32,7 @@ export default function ProductDetail() {
   const [selectedStorage, setSelectedStorage] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [selectedCondition, setSelectedCondition] = useState<string>("");
+  const [selectedAddOns, setSelectedAddOns] = useState<Set<string>>(new Set());
   const [reviewFilters, setReviewFilters] = useState({
     rating: "all",
     verified: "all",
@@ -55,6 +57,12 @@ export default function ProductDetail() {
   const { data: modelVariants = [] } = useQuery<Product[]>({
     queryKey: ["/api/products/model", product?.model, "variants"],
     enabled: !!product?.model,
+  });
+
+  // Get product add-ons
+  const { data: productAddOns = [] } = useQuery<ProductAddOn[]>({
+    queryKey: ["/api/products", id, "add-ons"],
+    enabled: !!id,
   });
 
   // Get available condition options for this model
@@ -94,6 +102,9 @@ export default function ProductDetail() {
     );
     return Array.from(colors);
   }, [modelVariants, selectedCondition, selectedStorage]);
+
+  // Scroll to top when product ID changes
+  useScrollToTop([id]);
 
   // Initialize selected condition, storage and color from current product
   useEffect(() => {
@@ -158,6 +169,24 @@ export default function ProductDetail() {
       region
     );
   }, [currentProduct, region]);
+
+  // Calculate add-ons total price
+  const addOnsTotal = useMemo(() => {
+    if (selectedAddOns.size === 0) return 0;
+    return productAddOns
+      .filter(addon => selectedAddOns.has(addon.id))
+      .reduce((total, addon) => {
+        const addonPrice = getPriceForRegion(
+          parseFloat(addon.priceEur || '0'),
+          addon.priceMxn ? parseFloat(addon.priceMxn) : null,
+          region
+        );
+        return total + addonPrice;
+      }, 0);
+  }, [selectedAddOns, productAddOns, region]);
+
+  // Total price including add-ons
+  const totalPrice = currentPrice + addOnsTotal;
 
   const originalPrice = useMemo(() => {
     if (!currentProduct) return null;
@@ -357,9 +386,21 @@ export default function ProductDetail() {
       return; // Don't add if out of stock or quantity exceeds available stock
     }
     
+    const selectedAddOnsList = productAddOns.filter(addon => selectedAddOns.has(addon.id));
+    
     for (let i = 0; i < quantity; i++) {
-      addItem(currentProduct);
+      addItem(currentProduct, selectedAddOnsList);
     }
+  };
+
+  const handleAddOnToggle = (addOnId: string) => {
+    const newSelectedAddOns = new Set(selectedAddOns);
+    if (newSelectedAddOns.has(addOnId)) {
+      newSelectedAddOns.delete(addOnId);
+    } else {
+      newSelectedAddOns.add(addOnId);
+    }
+    setSelectedAddOns(newSelectedAddOns);
   };
 
   const handleCompareToggle = () => {
@@ -664,8 +705,13 @@ export default function ProductDetail() {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <span className="text-2xl sm:text-3xl font-bold text-foreground" data-testid="text-product-price">
-                    {formatPrice(currentPrice)}
+                    {formatPrice(totalPrice)}
                   </span>
+                  {addOnsTotal > 0 && (
+                    <div className="text-sm text-muted-foreground mt-1">
+                      Base: {formatPrice(currentPrice)} + Extras: {formatPrice(addOnsTotal)}
+                    </div>
+                  )}
                   {originalPrice && (
                     <span className="text-base sm:text-lg text-muted-foreground line-through ml-2" data-testid="text-original-price">
                       {formatPrice(originalPrice)}
@@ -735,6 +781,64 @@ export default function ProductDetail() {
                 </div>
               )}
 
+              {/* Add-ons Section */}
+              {productAddOns.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-foreground mb-3">Opciones Adicionales</h3>
+                  <div className="space-y-3">
+                    {productAddOns
+                      .filter(addon => addon.isAvailable)
+                      .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+                      .map((addon) => {
+                        const addonPrice = getPriceForRegion(
+                          parseFloat(addon.priceEur || '0'),
+                          addon.priceMxn ? parseFloat(addon.priceMxn) : null,
+                          region
+                        );
+                        const isSelected = selectedAddOns.has(addon.id);
+                        
+                        return (
+                          <div 
+                            key={addon.id} 
+                            className={cn(
+                              "flex items-center justify-between p-4 border rounded-lg cursor-pointer transition-all",
+                              isSelected 
+                                ? "border-primary bg-primary/5" 
+                                : "border-muted-foreground/20 hover:border-primary/50"
+                            )}
+                            onClick={() => handleAddOnToggle(addon.id)}
+                            data-testid={`addon-${addon.id}`}
+                          >
+                            <div className="flex items-center space-x-3">
+                              <div className={cn(
+                                "w-5 h-5 rounded border-2 flex items-center justify-center",
+                                isSelected 
+                                  ? "border-primary bg-primary" 
+                                  : "border-muted-foreground/40"
+                              )}>
+                                {isSelected && (
+                                  <svg className="w-3 h-3 text-primary-foreground" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                  </svg>
+                                )}
+                              </div>
+                              <div>
+                                <div className="font-medium">{addon.name}</div>
+                                {addon.description && (
+                                  <div className="text-sm text-muted-foreground">{addon.description}</div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="font-semibold text-primary">
+                              +{formatPrice(addonPrice)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* Quantity selector */}
               {getStockDisplay().available && (
                 <div className="flex items-center space-x-4">
@@ -785,7 +889,7 @@ export default function ProductDetail() {
                 >
                   {isOutOfStock() 
                     ? 'Producto Agotado'
-                    : `Añadir al carrito - ${formatPrice(currentPrice * quantity)}`
+                    : `Añadir al carrito - ${formatPrice(totalPrice * quantity)}`
                   }
                 </Button>
                 

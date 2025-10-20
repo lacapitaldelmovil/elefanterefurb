@@ -135,6 +135,60 @@ const toNumber = (value: unknown): number => {
 
 const formatAmount = (value: unknown): string => toNumber(value).toFixed(2);
 
+// ERROR MESSAGES CONSTANTS
+const ERROR_MESSAGES = {
+  STOCK_UPDATE: "Error al actualizar stock",
+  IMAGE_REGISTER: "Error registrando la imagen subida",
+  IMAGE_UPLOAD: "No se pudieron registrar las imágenes subidas",
+  NO_FILES: "No se encontraron archivos subidos para registrar",
+} as const;
+
+// Reusable image upload handler
+const createImageUploadHandler = (
+  field: any,
+  setUploadedImages: (images: string[]) => void,
+  toast: any,
+  registerUploadedImage: (url: string) => Promise<string>
+) => {
+  return async (result: any) => {
+    const successful = Array.isArray(result?.successful) ? result.successful : [];
+    if (!successful.length) {
+      toast({ variant: 'destructive', description: ERROR_MESSAGES.NO_FILES });
+      return;
+    }
+
+    const uploadedPaths = await Promise.all(
+      successful.map(async (file: any) => {
+        const uploadUrl = typeof (file as any).uploadURL === 'string' ? (file as any).uploadURL : '';
+        if (!uploadUrl) return null;
+
+        try {
+          return await registerUploadedImage(uploadUrl);
+        } catch (error) {
+          console.error(ERROR_MESSAGES.IMAGE_REGISTER, error);
+          return null;
+        }
+      })
+    );
+
+    const newImages = uploadedPaths.filter((path): path is string => Boolean(path));
+    if (!newImages.length) {
+      toast({ variant: 'destructive', description: ERROR_MESSAGES.IMAGE_UPLOAD });
+      return;
+    }
+
+    const currentImages = field.value ? field.value.split(',').map((s: string) => s.trim()).filter(Boolean) : [];
+    const allImages = [...currentImages, ...newImages];
+    field.onChange(allImages.join(', '));
+    setUploadedImages(allImages);
+
+    toast({
+      title: 'Imágenes subidas',
+      description: `${newImages.length} imagen(es) subida(s) correctamente`,
+    });
+  };
+};
+
 const MODEL_OPTIONS = [
   { value: "iphone-15-pro-max", label: "iPhone 15 Pro Max" },
   { value: "iphone-15-pro", label: "iPhone 15 Pro" },
@@ -285,6 +339,10 @@ export default function AdminDashboard() {
 
   const { data: rentingPlans = [], isLoading: rentingPlansLoading } = useQuery<RentingPlan[]>({
     queryKey: ['/api/renting/plans'],
+  });
+
+  const { data: subscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
+    queryKey: ['/api/admin/subscriptions'],
   });
 
   // Analytics queries
@@ -499,7 +557,7 @@ export default function AdminDashboard() {
       if (context?.previousProducts) {
         queryClient.setQueryData(['/api/products'], context.previousProducts);
       }
-      const message = error?.message || "Error al actualizar stock";
+      const message = error?.message || ERROR_MESSAGES.STOCK_UPDATE;
       toast({ variant: "destructive", description: message });
     },
   });
@@ -1067,43 +1125,7 @@ export default function AdminDashboard() {
                                 maxFileSize={10485760}
                                 allowedFileTypes={['image/*']}
                                 onGetUploadParameters={requestUploadParameters}
-                                onComplete={async (result) => {
-                                  const successful = Array.isArray(result?.successful) ? result.successful : [];
-                                  if (!successful.length) {
-                                    toast({ variant: 'destructive', description: 'No se encontraron archivos subidos para registrar' });
-                                    return;
-                                  }
-
-                                  const uploadedPaths = await Promise.all(
-                                    successful.map(async (file) => {
-                                      const uploadUrl = typeof (file as any).uploadURL === 'string' ? (file as any).uploadURL : '';
-                                      if (!uploadUrl) return null;
-
-                                      try {
-                                        return await registerUploadedImage(uploadUrl);
-                                      } catch (error) {
-                                        console.error('Error registrando la imagen subida', error);
-                                        return null;
-                                      }
-                                    })
-                                  );
-
-                                  const newImages = uploadedPaths.filter((path): path is string => Boolean(path));
-                                  if (!newImages.length) {
-                                    toast({ variant: 'destructive', description: 'No se pudieron registrar las imágenes subidas' });
-                                    return;
-                                  }
-
-                                  const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
-                                  const allImages = [...currentImages, ...newImages];
-                                  field.onChange(allImages.join(', '));
-                                  setUploadedImages(allImages);
-
-                                  toast({
-                                    title: 'Imágenes subidas',
-                                    description: `${newImages.length} imagen(es) subida(s) correctamente`,
-                                  });
-                                }}
+                                onComplete={createImageUploadHandler(field, setUploadedImages, toast, registerUploadedImage)}
                                 buttonVariant="outline"
                               >
                                 <Upload className="w-4 h-4 mr-2" />
@@ -1566,45 +1588,7 @@ export default function AdminDashboard() {
                               maxFileSize={10485760}
                               allowedFileTypes={['image/*']}
                               onGetUploadParameters={requestUploadParameters}
-                              onComplete={async (result) => {
-                                const successfulUploads = Array.isArray(result?.successful) ? result.successful : [];
-                                if (!successfulUploads.length) {
-                                  toast({ variant: 'destructive', description: 'No se encontraron archivos subidos para registrar' });
-                                  return;
-                                }
-
-                                const uploadedPaths = await Promise.all(
-                                  successfulUploads.map(async (file) => {
-                                    const uploadUrl = typeof file.uploadURL === 'string' ? file.uploadURL : '';
-                                    if (!uploadUrl) {
-                                      return null;
-                                    }
-
-                                    try {
-                                      return await registerUploadedImage(uploadUrl);
-                                    } catch (error) {
-                                      console.error('Error registrando la imagen subida', error);
-                                      return null;
-                                    }
-                                  })
-                                );
-
-                                const newImages = uploadedPaths.filter((path): path is string => Boolean(path));
-                                if (!newImages.length) {
-                                  toast({ variant: 'destructive', description: 'No se pudieron registrar las imágenes subidas' });
-                                  return;
-                                }
-
-                                const currentImages = field.value ? field.value.split(',').map(s => s.trim()).filter(Boolean) : [];
-                                const allImages = [...currentImages, ...newImages];
-                                field.onChange(allImages.join(', '));
-                                setUploadedImages(allImages);
-
-                                toast({
-                                  title: 'Imágenes subidas',
-                                  description: `${newImages.length} imagen(es) subida(s) correctamente`,
-                                });
-                              }}
+                              onComplete={createImageUploadHandler(field, setUploadedImages, toast, registerUploadedImage)}
                               buttonVariant="outline"
                             >
                               <Upload className="w-4 h-4 mr-2" />
@@ -2674,10 +2658,102 @@ export default function AdminDashboard() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-8 text-muted-foreground">
-                  <p className="mb-2">Sistema de suscripciones en desarrollo</p>
-                  <p className="text-sm">Las suscripciones activas se mostrarán aquí una vez que los usuarios comiencen a suscribirse</p>
-                </div>
+                {subscriptionsLoading ? (
+                  <div className="text-center py-8">Cargando suscripciones...</div>
+                ) : subscriptions.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p className="mb-2">No hay suscripciones activas aún</p>
+                    <p className="text-sm">Las suscripciones se mostrarán aquí cuando los usuarios comiencen a suscribirse</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>ID</TableHead>
+                        <TableHead>Usuario</TableHead>
+                        <TableHead>Plan</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Inicio</TableHead>
+                        <TableHead>Meses Activo</TableHead>
+                        <TableHead>Acciones</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {subscriptions.map((subscription) => (
+                        <TableRow key={subscription.id} data-testid={`row-subscription-${subscription.id}`}>
+                          <TableCell className="font-mono text-xs">{subscription.id.substring(0, 8)}...</TableCell>
+                          <TableCell className="font-mono text-xs">{subscription.userId.substring(0, 8)}...</TableCell>
+                          <TableCell className="font-mono text-xs">{subscription.planId.substring(0, 8)}...</TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={
+                                subscription.status === 'active' ? 'default' :
+                                subscription.status === 'paused' ? 'secondary' :
+                                subscription.status === 'cancelled' ? 'destructive' :
+                                'secondary'
+                              }
+                            >
+                              {subscription.status === 'active' ? 'Activa' :
+                               subscription.status === 'paused' ? 'Pausada' :
+                               subscription.status === 'cancelled' ? 'Cancelada' :
+                               subscription.status === 'expired' ? 'Expirada' : subscription.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {subscription.startDate ? new Date(subscription.startDate).toLocaleDateString('es-ES') : 'N/A'}
+                          </TableCell>
+                          <TableCell>
+                            {subscription.monthsActive || 0} meses
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  // Ver detalles
+                                  toast({
+                                    title: "Detalles de suscripción",
+                                    description: `ID: ${subscription.id}`,
+                                  });
+                                }}
+                              >
+                                Ver
+                              </Button>
+                              {subscription.status === 'active' && (
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => {
+                                    if (confirm('¿Estás seguro de cancelar esta suscripción?')) {
+                                      apiRequest('PATCH', `/api/subscriptions/${subscription.id}/cancel`, { cancelAtPeriodEnd: false })
+                                        .then(() => {
+                                          queryClient.invalidateQueries({ queryKey: ['/api/admin/subscriptions'] });
+                                          toast({
+                                            title: "Suscripción cancelada",
+                                            description: "La suscripción ha sido cancelada correctamente",
+                                          });
+                                        })
+                                        .catch((error) => {
+                                          toast({
+                                            title: "Error",
+                                            description: error.message || "No se pudo cancelar la suscripción",
+                                            variant: "destructive",
+                                          });
+                                        });
+                                    }
+                                  }}
+                                >
+                                  Cancelar
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

@@ -12,6 +12,7 @@ import { PullToRefresh } from "@/components/mobile/pull-to-refresh";
 import { Product } from "@shared/schema";
 import { useAdvancedFilters } from "@/hooks/use-advanced-filters";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,9 @@ export default function Catalog() {
   
   // State for view mode
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  
+  // Scroll to top when catalog loads
+  useScrollToTop();
   
   // SEO optimization for catalog page
   useSEO(SEOTemplates.catalog({ 

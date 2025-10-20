@@ -3,24 +3,37 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { Smartphone, Battery, Package, Info, CheckCircle2 } from "lucide-react";
 
 const valuationSchema = z.object({
   deviceModel: z.string().min(1, "Selecciona un modelo"),
   deviceStorage: z.string().min(1, "Selecciona la capacidad"),
   deviceCondition: z.string().min(1, "Selecciona la condición"),
+  batteryHealth: z.string().min(1, "Indica el estado de la batería"),
+  screenCondition: z.string().min(1, "Selecciona el estado de la pantalla"),
+  hasOriginalBox: z.boolean().default(false),
+  hasCharger: z.boolean().default(false),
+  hasCable: z.boolean().default(false),
+  hasEarphones: z.boolean().default(false),
+  imei: z.string().optional(),
+  additionalNotes: z.string().optional(),
 });
 
 type ValuationFormData = z.infer<typeof valuationSchema>;
 
 export default function ValuationForm() {
   const [estimatedValue, setEstimatedValue] = useState<number | null>(null);
+  const [currentStep, setCurrentStep] = useState(1);
 
   const form = useForm<ValuationFormData>({
     resolver: zodResolver(valuationSchema),
@@ -28,6 +41,14 @@ export default function ValuationForm() {
       deviceModel: "",
       deviceStorage: "",
       deviceCondition: "",
+      batteryHealth: "",
+      screenCondition: "",
+      hasOriginalBox: false,
+      hasCharger: false,
+      hasCable: false,
+      hasEarphones: false,
+      imei: "",
+      additionalNotes: "",
     },
   });
 
@@ -38,11 +59,24 @@ export default function ValuationForm() {
     },
     onSuccess: (data) => {
       setEstimatedValue(data.estimatedValue);
+      setCurrentStep(3);
     },
   });
 
   const onSubmit = (data: ValuationFormData) => {
     calculateMutation.mutate(data);
+  };
+
+  const nextStep = () => {
+    if (currentStep < 2) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
   };
 
   return (

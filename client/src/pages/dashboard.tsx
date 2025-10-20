@@ -10,6 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { User, Order, TradeIn, Wishlist } from "@shared/schema";
 import { UserIcon, ShoppingBag, Package, Heart, Settings, Mail, Phone, Calendar, Shield, Eye, Smartphone, Bell } from "lucide-react";
@@ -79,6 +80,9 @@ export default function Dashboard() {
       email: user?.email || "",
     },
   });
+
+  // Scroll to top when dashboard loads
+  useScrollToTop();
 
   // Update form when user data loads
   useEffect(() => {

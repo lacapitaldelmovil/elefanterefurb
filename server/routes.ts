@@ -105,6 +105,14 @@ const adminNotificationRateLimit = rateLimit({
   legacyHeaders: false,
 });
 
+// Admin authentication middleware
+const requireAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!req.user || !req.user.isAdmin) {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  next();
+};
+
 // Analytics query parameter schemas
 const analyticsDateRangeSchema = z.object({
   from: z.string().transform((val) => new Date(val)).optional(),
@@ -686,7 +694,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Shipping Methods - Public endpoints
+  // Product Add-ons endpoints
+  app.get("/api/products/:id/add-ons", async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const addOns = await storage.getProductAddOns(productId);
+    res.json(addOns);
+  } catch (error: any) {
+    return handleDatabaseError(res, error, "consulta de opciones adicionales");
+  }
+});
+
+// Create product add-on
+app.post("/api/products/:id/add-ons", requireAdmin, async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const addOnData = { ...req.body, productId };
+    const addOn = await storage.createProductAddOn(addOnData);
+    res.json(addOn);
+  } catch (error: any) {
+    return handleDatabaseError(res, error, "creación de opción adicional");
+  }
+});
+
+// Update product add-on
+app.put("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req, res) => {
+  try {
+    const { addOnId } = req.params;
+    const updates = req.body;
+    const addOn = await storage.updateProductAddOn(addOnId, updates);
+    if (!addOn) {
+      return res.status(404).json({ message: "Opción adicional no encontrada" });
+    }
+    res.json(addOn);
+  } catch (error: any) {
+    return handleDatabaseError(res, error, "actualización de opción adicional");
+  }
+});
+
+// Delete product add-on
+app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req, res) => {
+  try {
+    const { addOnId } = req.params;
+    const success = await storage.deleteProductAddOn(addOnId);
+    if (!success) {
+      return res.status(404).json({ message: "Opción adicional no encontrada" });
+    }
+    res.json({ message: "Opción adicional eliminada correctamente" });
+  } catch (error: any) {
+    return handleDatabaseError(res, error, "eliminación de opción adicional");
+  }
+});  // Shipping Methods - Public endpoints
   app.get("/api/shipping-methods", async (req, res) => {
     try {
       const { region } = req.query;
@@ -3393,6 +3451,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error canceling subscription:", error);
       return handleDatabaseError(res, error, "cancelación de suscripción");
+    }
+  });
+
+  // Admin: Get all subscriptions
+  app.get("/api/admin/subscriptions", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const subscriptions = await storage.getAllSubscriptions();
+      res.json(subscriptions);
+    } catch (error: any) {
+      console.error("Error fetching all subscriptions:", error);
+      return handleDatabaseError(res, error, "consulta de suscripciones");
     }
   });
 
