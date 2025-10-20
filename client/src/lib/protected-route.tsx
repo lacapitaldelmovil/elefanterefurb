@@ -2,14 +2,14 @@
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 import { Route, useLocation } from "wouter";
-import { useEffect } from "react";
+import { useEffect, ComponentType, LazyExoticComponent } from "react";
 
 export function ProtectedRoute({
   path,
   component: Component,
 }: {
   path: string;
-  component: () => React.JSX.Element;
+  component: (() => React.JSX.Element) | LazyExoticComponent<() => React.JSX.Element>;
 }) {
   const { user, isLoading } = useAuth();
   const [location, setLocation] = useLocation();

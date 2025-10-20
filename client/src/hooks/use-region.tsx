@@ -23,6 +23,11 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     if (stored && (stored === 'spain' || stored === 'mexico')) {
       setRegionState(stored);
       setIsRegionSelected(true);
+      
+      // Sincronizar región inicial con cart store
+      import('@/lib/cart-store').then(({ useCartStore }) => {
+        useCartStore.getState().setRegion(stored as Region);
+      });
     }
   }, []);
 
@@ -30,6 +35,11 @@ export function RegionProvider({ children }: { children: ReactNode }) {
     setRegionState(newRegion);
     setIsRegionSelected(true);
     localStorage.setItem(REGION_STORAGE_KEY, newRegion);
+    
+    // Sincronizar con cart store
+    import('@/lib/cart-store').then(({ useCartStore }) => {
+      useCartStore.getState().setRegion(newRegion);
+    });
   };
 
   const config = region ? regions[region] : regions.spain;

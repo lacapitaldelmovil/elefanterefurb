@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Limpiar Carrito</title>
+</head>
+<body>
+    <h1>Limpiando carrito...</h1>
+    <script>
+        // Limpiar el carrito del localStorage
+        localStorage.removeItem('cart-storage');
+        document.body.innerHTML = '<h1>✅ Carrito limpiado</h1><p>Recarga la página y agrega productos de nuevo.</p>';
+        console.log('Carrito limpiado del localStorage');
+    </script>
+</body>
+</html>

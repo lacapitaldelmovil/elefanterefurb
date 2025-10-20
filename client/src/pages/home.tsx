@@ -11,6 +11,7 @@ import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useMemo } from "react";
 import "@/styles/home.css";
 
 export default function Home() {
@@ -49,6 +50,7 @@ export default function Home() {
       commissionRate: "15.00",
       vendorSku: null,
       isActive: true,
+      availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
     },
     {
@@ -79,6 +81,7 @@ export default function Home() {
       commissionRate: "15.00",
       vendorSku: null,
       isActive: true,
+      availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
     },
     {
@@ -109,6 +112,7 @@ export default function Home() {
       commissionRate: "15.00",
       vendorSku: null,
       isActive: true,
+      availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
     },
     {
@@ -139,6 +143,7 @@ export default function Home() {
       commissionRate: "15.00",
       vendorSku: null,
       isActive: true,
+      availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
     }
   ];
@@ -147,16 +152,21 @@ export default function Home() {
     queryKey: ["/api/products"],
     retry: 1,
     retryDelay: 1000,
+    staleTime: 5 * 60 * 1000, // Cache por 5 minutos
+    select: (data) => data.slice(0, 8), // SOLO mostrar 8 productos en home
   });
 
   // Use sample products as fallback if API fails
-  const products = productsError || apiProducts.length === 0 ? sampleProducts : apiProducts;
+  const products = productsError || apiProducts.length === 0 ? sampleProducts.slice(0, 4) : apiProducts;
 
   const { data: reviews = [], isLoading: reviewsLoading } = useQuery<Review[]>({
     queryKey: ["/api/reviews"],
+    staleTime: 10 * 60 * 1000, // Cache por 10 minutos
+    select: (data) => data.slice(0, 6), // SOLO mostrar 6 reviews en home
   });
 
-    const popularModels = [
+  // Memoizar datos estáticos para evitar recrear en cada render
+  const popularModels = useMemo(() => [
     { 
       id: "iphone-14", 
       name: "iPhone 14", 
@@ -185,9 +195,9 @@ export default function Home() {
       priceMxn: 4999,
       image: "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-se-2022-1.jpg"
     }
-  ];
+  ], []);
 
-  const categories = [
+  const categories = useMemo(() => [
     {
       id: "budget",
       name: "Mejores precios",
@@ -206,7 +216,7 @@ export default function Home() {
       description: "Máximo espacio para tus archivos",
       image: "https://images.pexels.com/photos/159304/network-cable-ethernet-computer-159304.jpeg?auto=compress&cs=tinysrgb&w=800&h=600&fit=crop",
     },
-  ];  return (
+  ], []);  return (
     <div className="bg-background">
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-background via-muted/20 to-background">
@@ -352,6 +362,7 @@ export default function Home() {
                 <img
                   src="https://images.pexels.com/photos/1092644/pexels-photo-1092644.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop"
                   alt="iPhone lineup showcasing refurbished quality"
+                  loading="eager"
                   className="rounded-2xl shadow-2xl w-full h-auto transform group-hover:scale-[1.02] transition-transform duration-500 border-4 border-background"
                   data-testid="img-hero"
                   onError={(e) => {
@@ -404,6 +415,7 @@ export default function Home() {
                       <img
                         src={model.image}
                         alt={model.name}
+                        loading="lazy"
                         className="w-full h-full object-contain transition-all duration-700 group-hover:scale-110 group-hover:rotate-3 drop-shadow-2xl"
                         data-testid={`img-model-${model.id}`}
                         onError={(e) => {
@@ -457,6 +469,7 @@ export default function Home() {
                     <img
                       src={category.image}
                       alt={category.name}
+                      loading="lazy"
                       className="w-full h-52 object-cover transition-transform duration-500 group-hover:scale-110"
                       data-testid={`img-category-${category.id}`}
                       onError={(e) => {

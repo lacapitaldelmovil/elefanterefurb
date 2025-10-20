@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, Minus, Plus, Trash2, CreditCard, Truck, Shield, Check } from "lucide-react";
+import { ArrowLeft, Minus, Plus, Trash2, CreditCard, Truck, Shield, Check, AlertCircle } from "lucide-react";
 import { Elements } from '@stripe/react-stripe-js';
 import { stripePromise, publishableKey } from "@/lib/stripe";
 import { StripePaymentForm } from "@/components/payment/stripe-payment-form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -16,14 +16,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/cart-store";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Product } from "@shared/schema";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { apiRequest, queryClient, ApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useAuth } from "@/hooks/use-auth";
 import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ShippingMethodSelector } from "@/components/cart/shipping-method-selector";
+import { PaymentMethodSelector } from "@/components/cart/payment-method-selector";
+import { OrderReview } from "@/components/cart/order-review";
+import { PaymentStep } from "@/components/cart/payment-step";
 
 const shippingSchema = z.object({
   email: z.string().email("Introduce un email válido"),
@@ -55,13 +60,92 @@ export default function Cart() {
   const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
   const { format: formatPrice } = usePrice();
   const { region, currency } = useRegion();
-  const [step, setStep] = useState<'cart' | 'shipping' | 'payment' | 'success'>('cart');
+  
+  // Memoizar función de cálculo de precio para evitar recalcular en cada render
+  const getUnitPrice = useCallback((product: Product): number => {
+    // Parse prices from strings to numbers
+    const priceEur = typeof product.priceEur === 'number' 
+      ? product.priceEur 
+      : parseFloat(String(product.priceEur || product.price || '0'));
+    
+    const priceMxn = product.priceMxn 
+      ? (typeof product.priceMxn === 'number' 
+          ? product.priceMxn 
+          : parseFloat(String(product.priceMxn)))
+      : null;
+    
+    // Use getPriceForRegion to get correct price based on region
+    const price = region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
+    
+    return Number.isFinite(price) ? price : 0;
+  }, [region]);
+  
+  const [step, setStep] = useState<'cart' | 'shipping' | 'review' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
   const [createAccount, setCreateAccount] = useState(false);
   const [billingCountry, setBillingCountry] = useState<string>("");
+  const [outOfStockItems, setOutOfStockItems] = useState<Set<string>>(new Set());
+  const [selectedShippingMethodId, setSelectedShippingMethodId] = useState<string | null>(null);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string | null>(null);
+  const [shippingFormData, setShippingFormData] = useState<ShippingFormData | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Fetch selected shipping method details
+  const { data: selectedShippingMethod } = useQuery({
+    queryKey: ["/api/shipping-methods", selectedShippingMethodId],
+    queryFn: async () => {
+      if (!selectedShippingMethodId) return null;
+      const response = await fetch(`/api/shipping-methods/${selectedShippingMethodId}`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!selectedShippingMethodId,
+  });
+
+  // Fetch selected payment method details
+  const { data: selectedPaymentMethod } = useQuery({
+    queryKey: ["/api/payment-methods", selectedPaymentMethodId],
+    queryFn: async () => {
+      if (!selectedPaymentMethodId) return null;
+      const response = await fetch(`/api/payment-methods/${selectedPaymentMethodId}`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!selectedPaymentMethodId,
+  });
+
+  // Memoizar función de verificación de stock
+  const checkProductStock = useCallback((product: Product, quantity: number): boolean => {
+    const stockQty = typeof product.stockQuantity === 'number' 
+      ? product.stockQuantity 
+      : parseInt(String(product.stockQuantity ?? 0), 10);
+    return stockQty >= quantity && product.isActive !== false;
+  }, []);
+
+  // Verificar stock al continuar al checkout
+  const handleProceedToCheckout = useCallback(() => {
+    const outOfStock = new Set<string>();
+    
+    items.forEach(item => {
+      if (!checkProductStock(item.product, item.quantity)) {
+        outOfStock.add(item.product.id);
+      }
+    });
+
+    if (outOfStock.size > 0) {
+      setOutOfStockItems(outOfStock);
+      toast({
+        title: "Productos sin stock",
+        description: "Algunos productos en tu carrito no tienen stock suficiente. Por favor, actualiza las cantidades o elimina los productos.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setStep('shipping');
+  }, [items, checkProductStock, toast]);
 
   const form = useForm<ShippingFormData>({
     resolver: zodResolver(shippingSchema),
@@ -79,11 +163,49 @@ export default function Cart() {
     },
   });
 
-  const total = getTotal();
-  const subtotal = total;
-  const taxRate = region === 'spain' ? 0.21 : 0.16; // 21% España, 16% México
-  const tax = total * taxRate;
-  const finalTotal = subtotal + tax;
+  // Memoizar cálculos de precio para evitar recalcular en cada render
+  const { total, subtotal, tax, finalTotal, taxRate, shippingCost, paymentFee } = useMemo(() => {
+    // Calculate total from items directly to ensure reactivity
+    const calculatedTotal = items.reduce((sum, item) => {
+      return sum + (getUnitPrice(item.product) * item.quantity);
+    }, 0);
+    
+    const calculatedSubtotal = calculatedTotal;
+    
+    // Calculate payment processing fee if payment method selected
+    let calculatedPaymentFee = 0;
+    if (selectedPaymentMethod) {
+      const feeRate = parseFloat(selectedPaymentMethod.processingFee || '0');
+      calculatedPaymentFee = calculatedSubtotal * feeRate;
+    }
+    
+    // Add payment fee to subtotal before tax
+    const totalBeforeTax = calculatedSubtotal + calculatedPaymentFee;
+    
+    const calculatedTaxRate = region === 'spain' ? 0.21 : 0.16; // 21% España, 16% México
+    const calculatedTax = totalBeforeTax * calculatedTaxRate;
+    
+    // Calculate shipping cost if shipping method selected
+    let calculatedShippingCost = 0;
+    if (selectedShippingMethod) {
+      const shippingPrice = region === 'spain' 
+        ? parseFloat(selectedShippingMethod.priceEur || '0')
+        : parseFloat(selectedShippingMethod.priceMxn || '0');
+      calculatedShippingCost = Number.isFinite(shippingPrice) ? shippingPrice : 0;
+    }
+    
+    const calculatedFinalTotal = totalBeforeTax + calculatedTax + calculatedShippingCost;
+    
+    return {
+      total: calculatedTotal,
+      subtotal: calculatedSubtotal,
+      tax: calculatedTax,
+      finalTotal: calculatedFinalTotal,
+      taxRate: calculatedTaxRate,
+      shippingCost: calculatedShippingCost,
+      paymentFee: calculatedPaymentFee
+    };
+  }, [items, region, getUnitPrice, selectedShippingMethod, selectedPaymentMethod]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
@@ -91,16 +213,24 @@ export default function Cart() {
       const orderResponse = await apiRequest("POST", "/api/orders", orderData);
       const order = await orderResponse.json();
       
-      // Create payment intent for the order
-      const paymentIntentResponse = await apiRequest("POST", `/api/orders/${order.id}/create-payment-intent`, {});
-      const paymentIntent = await paymentIntentResponse.json();
+      // Only create payment intent for Stripe payments
+      let paymentIntent = null;
+      if (selectedPaymentMethod?.provider === 'stripe') {
+        const paymentIntentResponse = await apiRequest("POST", `/api/orders/${order.id}/create-payment-intent`, {});
+        paymentIntent = await paymentIntentResponse.json();
+      }
       
       return { order, paymentIntent };
     },
     onSuccess: (data) => {
-      // Store the client secret and order ID for payment
-      setClientSecret(data.paymentIntent.clientSecret);
+      // Store the order ID
       setCurrentOrderId(data.order.id);
+      
+      // For Stripe, store client secret
+      if (data.paymentIntent) {
+        setClientSecret(data.paymentIntent.clientSecret);
+      }
+      
       setStep('payment');
       
       toast({
@@ -108,49 +238,88 @@ export default function Cart() {
         description: "Procede con el pago para completar tu pedido",
       });
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       console.error("Order or payment error:", error);
-      
-      // Handle authentication errors
-      if (error?.status === 401 || error?.message?.includes('Authentication required')) {
+
+      if (error instanceof ApiError) {
+        if (error.status === 401 || error.message.includes('Authentication required')) {
+          toast({
+            title: "Sesión expirada",
+            description: "Por favor, inicia sesión para completar tu pedido",
+            variant: "destructive",
+          });
+          window.location.href = '/auth?redirect=/cart';
+          return;
+        }
+
+        if (error.message.toLowerCase().includes('payment')) {
+          toast({
+            title: "Error en el pago",
+            description: error.message,
+            variant: "destructive",
+          });
+          return;
+        }
+
         toast({
-          title: "Sesión expirada",
-          description: "Por favor, inicia sesión para completar tu pedido",
+          title: "Error",
+          description: error.message,
           variant: "destructive",
         });
-        // Redirect to login with return path
-        window.location.href = '/auth?redirect=/cart';
         return;
       }
-      
-      // Handle payment-specific errors
-      if (error?.message?.includes('payment') || error?.message?.includes('Payment')) {
-        toast({
-          title: "Error en el pago",
-          description: "Hubo un problema al procesar el pago. Tu pedido no ha sido completado.",
-          variant: "destructive",
-        });
-        return;
+
+      if (typeof error === 'object' && error !== null) {
+        const maybeStatus = (error as { status?: number }).status;
+        const maybeMessage = (error as { message?: string }).message;
+
+        if (maybeStatus === 401 || maybeMessage?.includes('Authentication required')) {
+          toast({
+            title: "Sesión expirada",
+            description: "Por favor, inicia sesión para completar tu pedido",
+            variant: "destructive",
+          });
+          window.location.href = '/auth?redirect=/cart';
+          return;
+        }
+
+        if (maybeMessage?.toLowerCase().includes('payment')) {
+          toast({
+            title: "Error en el pago",
+            description: maybeMessage,
+            variant: "destructive",
+          });
+          return;
+        }
+
+        if (maybeMessage) {
+          toast({
+            title: "Error",
+            description: maybeMessage,
+            variant: "destructive",
+          });
+          return;
+        }
       }
-      
-      // Handle other errors
-      const errorMessage = error?.message || "Hubo un problema al procesar tu pedido";
+
       toast({
         title: "Error",
-        description: errorMessage,
+        description: "Hubo un problema al procesar tu pedido",
         variant: "destructive",
       });
     },
   });
 
-  // Handlers for Stripe payment
-  const handlePaymentSuccess = async (paymentIntentId: string) => {
+  // Handlers for payment - Memoizados para evitar recrear funciones
+  const handlePaymentSuccess = useCallback(async (paymentIntentId?: string) => {
     try {
-      // Confirm payment with backend
-      const confirmResponse = await apiRequest("POST", `/api/orders/${currentOrderId}/pay`, {
-        paymentIntentId
-      });
-      const paidOrder = await confirmResponse.json();
+      // For Stripe payments, confirm with backend
+      if (paymentIntentId) {
+        const confirmResponse = await apiRequest("POST", `/api/orders/${currentOrderId}/pay`, {
+          paymentIntentId
+        });
+        await confirmResponse.json();
+      }
       
       setStep('success');
       clearCart();
@@ -169,46 +338,92 @@ export default function Cart() {
         variant: "destructive",
       });
     }
-  };
+  }, [currentOrderId, clearCart, toast]);
 
-  const handlePaymentError = (errorMessage: string) => {
+  const handlePaymentError = useCallback((errorMessage: string) => {
     toast({
       title: "Error en el pago",
       description: errorMessage,
       variant: "destructive",
     });
-  };
+  }, [toast]);
 
-  const onShippingSubmit = (data: ShippingFormData) => {
-    // Store the billing country for Stripe payment
+  const onShippingSubmit = useCallback((data: ShippingFormData) => {
+    // Validate shipping and payment methods are selected
+    if (!selectedShippingMethodId) {
+      toast({
+        title: "Método de envío requerido",
+        description: "Por favor, selecciona un método de envío",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!selectedPaymentMethodId) {
+      toast({
+        title: "Método de pago requerido",
+        description: "Por favor, selecciona un método de pago",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Store shipping form data and move to review step
+    setShippingFormData(data);
     setBillingCountry(data.country);
+    setStep('review');
+  }, [selectedShippingMethodId, selectedPaymentMethodId, toast]);
+
+  // New handler for confirming order from review step
+  const handleConfirmOrder = useCallback(() => {
+    if (!shippingFormData) return;
     
     const orderData = {
-      customerEmail: data.email,
-      customerName: `${data.firstName} ${data.lastName}`,
-      customerPhone: data.phone,
+      customerEmail: shippingFormData.email,
+      customerName: `${shippingFormData.firstName} ${shippingFormData.lastName}`,
+      customerPhone: shippingFormData.phone,
       shippingAddress: {
-        address: data.address,
-        city: data.city,
-        postalCode: data.postalCode,
-        country: data.country,
+        address: shippingFormData.address,
+        city: shippingFormData.city,
+        postalCode: shippingFormData.postalCode,
+        country: shippingFormData.country,
       },
-      items: items.map((item: any) => ({
-        productId: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        image: item.product.images[0],
-      })),
+      shippingMethodId: selectedShippingMethodId,
+      paymentMethodId: selectedPaymentMethodId,
+      items: items.map((item: any) => {
+        const unitPrice = getUnitPrice(item.product);
+        return {
+          productId: item.product.id,
+          name: item.product.name,
+          price: unitPrice.toFixed(2),
+          priceEur: item.product.priceEur,
+          priceMxn: item.product.priceMxn,
+          quantity: item.quantity,
+          image: item.product.images[0],
+          region,
+          currency,
+        };
+      }),
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
       total: finalTotal.toFixed(2),
-      createAccount: data.createAccount,
-      password: data.password,
+      region: region, // Añadir región para el cálculo correcto de impuestos
+      currency: currency, // Añadir moneda para Stripe
+      createAccount: shippingFormData.createAccount,
+      password: shippingFormData.password,
     };
 
     createOrderMutation.mutate(orderData);
-  };
+  }, [shippingFormData, items, getUnitPrice, region, currency, subtotal, tax, finalTotal, selectedShippingMethodId, selectedPaymentMethodId, createOrderMutation]);
+
+  // Handler for editing sections from review
+  const handleEditFromReview = useCallback((section: 'cart' | 'shipping' | 'payment') => {
+    if (section === 'cart') {
+      setStep('cart');
+    } else if (section === 'shipping' || section === 'payment') {
+      setStep('shipping');
+    }
+  }, []);
 
   if (items.length === 0 && step === 'cart') {
     return (
@@ -325,10 +540,16 @@ export default function Cart() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  {items.map((item: any) => (
+                  {items.map((item: any) => {
+                    const isOutOfStock = outOfStockItems.has(item.product.id);
+                    const stockQty = typeof item.product.stockQuantity === 'number' 
+                      ? item.product.stockQuantity 
+                      : parseInt(String(item.product.stockQuantity ?? 0), 10);
+                    
+                    return (
                     <div
                       key={item.product.id}
-                      className="flex items-start space-x-4 p-4 border border-border rounded-lg"
+                      className={`flex items-start space-x-4 p-4 border rounded-lg ${isOutOfStock ? 'border-destructive bg-destructive/5' : 'border-border'}`}
                       data-testid={`cart-item-${item.product.id}`}
                     >
                       <img
@@ -350,10 +571,18 @@ export default function Cart() {
                             <Badge className={`condition-${item.product.condition.toLowerCase()} mt-1`}>
                               Grado {item.product.condition}
                             </Badge>
+                            {isOutOfStock && (
+                              <Alert variant="destructive" className="mt-2 py-2">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription className="text-xs">
+                                  Stock insuficiente. Solo quedan {stockQty} unidad{stockQty !== 1 ? 'es' : ''} disponible{stockQty !== 1 ? 's' : ''}.
+                                </AlertDescription>
+                              </Alert>
+                            )}
                           </div>
                           <div className="text-right">
                             <p className="text-lg font-semibold text-foreground" data-testid={`text-cart-price-${item.product.id}`}>
-                              {formatPrice(item.product.price)}
+                              {formatPrice(getUnitPrice(item.product))}
                             </p>
                             <p className="text-sm text-muted-foreground">por unidad</p>
                           </div>
@@ -376,7 +605,18 @@ export default function Cart() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                              onClick={() => {
+                                if (item.quantity < stockQty) {
+                                  updateQuantity(item.product.id, item.quantity + 1);
+                                } else {
+                                  toast({
+                                    title: "Stock máximo alcanzado",
+                                    description: `Solo hay ${stockQty} unidades disponibles de este producto.`,
+                                    variant: "destructive",
+                                  });
+                                }
+                              }}
+                              disabled={item.quantity >= stockQty}
                               data-testid={`button-increase-${item.product.id}`}
                             >
                               <Plus className="w-4 h-4" />
@@ -385,7 +625,7 @@ export default function Cart() {
                           
                           <div className="flex items-center space-x-2">
                             <p className="font-semibold text-foreground" data-testid={`text-item-total-${item.product.id}`}>
-                              {formatPrice(parseFloat(item.product.price) * item.quantity)}
+                              {formatPrice(getUnitPrice(item.product) * item.quantity)}
                             </p>
                             <Button
                               variant="ghost"
@@ -399,12 +639,13 @@ export default function Cart() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                   
                   <div className="pt-6">
                     <Button
                       className="w-full"
-                      onClick={() => setStep('shipping')}
+                      onClick={handleProceedToCheckout}
                       data-testid="button-proceed-checkout"
                     >
                       Continuar al checkout
@@ -537,16 +778,53 @@ export default function Cart() {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                <SelectItem value="ES">España</SelectItem>
-                                <SelectItem value="PT">Portugal</SelectItem>
-                                <SelectItem value="FR">Francia</SelectItem>
-                                <SelectItem value="DE">Alemania</SelectItem>
-                                <SelectItem value="IT">Italia</SelectItem>
+                                {region === 'spain' ? (
+                                  <>
+                                    <SelectItem value="ES">🇪🇸 España</SelectItem>
+                                    <SelectItem value="PT">🇵🇹 Portugal</SelectItem>
+                                    <SelectItem value="FR">🇫🇷 Francia</SelectItem>
+                                    <SelectItem value="DE">🇩🇪 Alemania</SelectItem>
+                                    <SelectItem value="IT">🇮🇹 Italia</SelectItem>
+                                    <SelectItem value="GB">🇬🇧 Reino Unido</SelectItem>
+                                    <SelectItem value="NL">🇳🇱 Países Bajos</SelectItem>
+                                    <SelectItem value="BE">🇧🇪 Bélgica</SelectItem>
+                                    <SelectItem value="AT">🇦🇹 Austria</SelectItem>
+                                    <SelectItem value="CH">🇨🇭 Suiza</SelectItem>
+                                  </>
+                                ) : (
+                                  <>
+                                    <SelectItem value="MX">🇲🇽 México</SelectItem>
+                                    <SelectItem value="US">🇺🇸 Estados Unidos</SelectItem>
+                                    <SelectItem value="CA">🇨🇦 Canadá</SelectItem>
+                                    <SelectItem value="CO">🇨🇴 Colombia</SelectItem>
+                                    <SelectItem value="AR">🇦🇷 Argentina</SelectItem>
+                                    <SelectItem value="CL">🇨🇱 Chile</SelectItem>
+                                    <SelectItem value="PE">🇵🇪 Perú</SelectItem>
+                                    <SelectItem value="BR">🇧🇷 Brasil</SelectItem>
+                                  </>
+                                )}
                               </SelectContent>
                             </Select>
                             <FormMessage />
                           </FormItem>
                         )}
+                      />
+
+                      <Separator />
+
+                      {/* Shipping Method Selector */}
+                      <ShippingMethodSelector
+                        selectedMethodId={selectedShippingMethodId}
+                        onMethodSelect={setSelectedShippingMethodId}
+                      />
+
+                      <Separator />
+
+                      {/* Payment Method Selector */}
+                      <PaymentMethodSelector
+                        selectedMethodId={selectedPaymentMethodId}
+                        onMethodSelect={setSelectedPaymentMethodId}
+                        subtotal={subtotal}
                       />
 
                       {!user && (
@@ -618,10 +896,9 @@ export default function Cart() {
                         <Button 
                           type="submit" 
                           className="sm:flex-1"
-                          data-testid="button-continue-payment"
-                          disabled={createOrderMutation.isPending}
+                          data-testid="button-continue-review"
                         >
-                          {createOrderMutation.isPending ? "Procesando..." : "Continuar al pago"}
+                          Revisar pedido
                         </Button>
                       </div>
                     </form>
@@ -630,40 +907,97 @@ export default function Cart() {
               </Card>
             )}
 
-            {step === 'payment' && clientSecret && (
+            {step === 'review' && shippingFormData && selectedShippingMethod && selectedPaymentMethod && (
               <div className="space-y-6">
-                <div className="flex items-center gap-2 mb-4">
+                <div className="flex items-center gap-2 mb-6">
                   <Button 
                     type="button" 
-                    variant="outline" 
+                    variant="ghost" 
                     onClick={() => setStep('shipping')}
                     className="w-auto"
-                    data-testid="button-back-to-shipping"
                   >
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Volver al envío
+                    Volver
                   </Button>
+                  <div className="flex-1">
+                    <h2 className="text-2xl font-bold">Revisa tu pedido</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Verifica que todo esté correcto antes de proceder al pago
+                    </p>
+                  </div>
                 </div>
 
-                {!publishableKey ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      <strong>Error de configuración:</strong> Las claves de Stripe no están configuradas. 
-                      Contacta al administrador para habilitar los pagos.
-                    </AlertDescription>
-                  </Alert>
-                ) : (
-                  <Elements stripe={stripePromise} options={{ clientSecret }}>
-                    <StripePaymentForm
-                      clientSecret={clientSecret}
-                      onPaymentSuccess={handlePaymentSuccess}
-                      onPaymentError={handlePaymentError}
-                      isProcessing={false}
-                      orderTotal={finalTotal}
-                      billingCountry={billingCountry}
-                    />
-                  </Elements>
-                )}
+                <OrderReview
+                  items={items.map(item => ({
+                    id: item.product.id,
+                    product: {
+                      name: item.product.name,
+                      color: item.product.color,
+                      storage: item.product.storage,
+                      images: item.product.images,
+                    },
+                    quantity: item.quantity,
+                    unitPrice: getUnitPrice(item.product),
+                  }))}
+                  shippingAddress={{
+                    fullName: `${shippingFormData.firstName} ${shippingFormData.lastName}`,
+                    street: shippingFormData.address,
+                    city: shippingFormData.city,
+                    state: shippingFormData.city, // Using city as state for simplicity
+                    postalCode: shippingFormData.postalCode,
+                    country: shippingFormData.country,
+                  }}
+                  shippingMethod={{
+                    name: selectedShippingMethod.name,
+                    carrier: selectedShippingMethod.carrier,
+                    estimatedDays: selectedShippingMethod.estimatedDays,
+                    price: region === 'spain' 
+                      ? parseFloat(selectedShippingMethod.priceEur || '0')
+                      : parseFloat(selectedShippingMethod.priceMxn || '0'),
+                  }}
+                  paymentMethod={{
+                    name: selectedPaymentMethod.name,
+                    provider: selectedPaymentMethod.provider,
+                    processingFee: parseFloat(selectedPaymentMethod.processingFee || '0'),
+                  }}
+                  subtotal={subtotal}
+                  tax={tax}
+                  taxRate={taxRate}
+                  region={region}
+                  onEdit={handleEditFromReview}
+                  onConfirm={handleConfirmOrder}
+                  loading={createOrderMutation.isPending}
+                />
+              </div>
+            )}
+
+            {step === 'payment' && selectedPaymentMethod && (
+              <div className="space-y-6">
+                <div className="flex items-center gap-2 mb-6">
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    onClick={() => setStep('review')}
+                    className="w-auto"
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Volver
+                  </Button>
+                  <div className="flex-1">
+                    <h2 className="text-2xl font-bold">Completa el pago</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {formatPrice(finalTotal)} • {selectedPaymentMethod.name}
+                    </p>
+                  </div>
+                </div>
+
+                <PaymentStep
+                  paymentMethod={selectedPaymentMethod}
+                  clientSecret={clientSecret}
+                  orderId={currentOrderId}
+                  onBack={() => setStep('review')}
+                  onSuccess={handlePaymentSuccess}
+                />
               </div>
             )}
           </div>
@@ -692,7 +1026,7 @@ export default function Cart() {
                         </p>
                       </div>
                       <span className="text-sm font-medium" data-testid={`summary-price-${item.product.id}`}>
-                        {formatPrice(parseFloat(item.product.price) * item.quantity)}
+                        {formatPrice(getUnitPrice(item.product) * item.quantity)}
                       </span>
                     </div>
                   ))}
@@ -705,28 +1039,47 @@ export default function Cart() {
                     <span className="text-muted-foreground">Subtotal</span>
                     <span data-testid="text-subtotal">{formatPrice(subtotal)}</span>
                   </div>
+                  
+                  {paymentFee > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Comisión de pago</span>
+                      <span data-testid="text-payment-fee">+{formatPrice(paymentFee)}</span>
+                    </div>
+                  )}
+                  
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">IVA ({(taxRate * 100).toFixed(0)}%)</span>
                     <span data-testid="text-tax">{formatPrice(tax)}</span>
                   </div>
+                  
                   <div className="flex justify-between items-center" data-testid="text-shipping">
                     <div className="flex items-center space-x-2">
-                      <Truck className="w-4 h-4 text-green-600" />
+                      <Truck className="w-4 h-4" />
                       <span className="text-muted-foreground">Envío</span>
                     </div>
-                    <span className="text-green-600 font-medium">Gratis</span>
+                    {shippingCost === 0 ? (
+                      <span className="text-green-600 font-medium">Gratis</span>
+                    ) : (
+                      <span>{formatPrice(shippingCost)}</span>
+                    )}
                   </div>
-                  <div className="bg-green-50 dark:bg-green-950/30 p-3 rounded-lg">
-                    <div className="flex items-center space-x-2 text-sm">
-                      <Truck className="w-4 h-4 text-green-600" />
-                      <span className="text-green-700 dark:text-green-300 font-medium">
-                        Envío siempre gratuito
-                      </span>
+                  
+                  {selectedShippingMethod && (
+                    <div className="bg-muted/50 p-3 rounded-lg">
+                      <div className="flex items-center space-x-2 text-sm">
+                        <Truck className="w-4 h-4 text-primary" />
+                        <span className="font-medium">
+                          {selectedShippingMethod.name}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1 ml-6" data-testid="text-delivery-estimate">
+                        {selectedShippingMethod.estimatedDays}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1 ml-6">
+                        {selectedShippingMethod.carrier}
+                      </p>
                     </div>
-                    <p className="text-xs text-green-600 dark:text-green-400 mt-1 ml-6" data-testid="text-delivery-estimate">
-                      Entrega estimada: 24-48 horas laborables
-                    </p>
-                  </div>
+                  )}
                 </div>
 
                 <Separator />

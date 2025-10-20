@@ -48,12 +48,16 @@ import {
   History,
   Upload,
   FileText,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Truck,
+  CreditCard
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import useStockMonitor from "@/hooks/use-stock-monitor";
 import { ObjectUploader } from "@/components/ObjectUploader";
+import { ShippingMethodsManager } from "@/components/admin/shipping-methods-manager";
+import { PaymentMethodsManager } from "@/components/admin/payment-methods-manager";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -65,6 +69,7 @@ const createProductFormSchema = insertProductSchema.extend({
   originalPriceEur: z.string().optional(),
   originalPriceMxn: z.string().optional(),
   batteryHealth: z.number().min(0).max(100),
+  availableInRegions: z.array(z.enum(['spain', 'mexico'])).default(['spain', 'mexico']),
 });
 
 const createProductSchema = createProductFormSchema.extend({
@@ -261,6 +266,9 @@ export default function AdminDashboard() {
 
   const { data: products = [], isLoading: productsLoading } = useQuery<Product[]>({
     queryKey: ['/api/products'],
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    staleTime: 0, // Always consider data stale in admin to ensure fresh data
   });
 
   const { data: tradeIns = [], isLoading: tradeInsLoading } = useQuery<TradeIn[]>({
@@ -411,14 +419,16 @@ export default function AdminDashboard() {
       description: "",
       specs: "",
       category: "flagship",
+      availableInRegions: ['spain', 'mexico'] as ('spain' | 'mexico')[],
     },
   });
 
   // Create product mutation
   const createProductMutation = useMutation({
     mutationFn: (data: CreateProductData) => apiRequest('POST', '/api/admin/products', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+    onSuccess: async () => {
+      // Force immediate refetch to ensure sync
+      await queryClient.refetchQueries({ queryKey: ['/api/products'] });
       toast({ description: "Producto creado exitosamente" });
       setIsCreateDialogOpen(false);
       setUploadedImages([]);
@@ -432,8 +442,9 @@ export default function AdminDashboard() {
   // Delete product mutation
   const deleteProductMutation = useMutation({
     mutationFn: (productId: string) => apiRequest('DELETE', `/api/admin/products/${productId}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+    onSuccess: async () => {
+      // Force immediate refetch to ensure sync
+      await queryClient.refetchQueries({ queryKey: ['/api/products'] });
       toast({ description: "Producto eliminado exitosamente" });
     },
     onError: () => {
@@ -453,13 +464,41 @@ export default function AdminDashboard() {
       lowStockThreshold, 
       reason 
     }),
+    onMutate: async ({ productId, stockQuantity, lowStockThreshold }) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ['/api/products'] });
+      
+      // Snapshot previous value
+      const previousProducts = queryClient.getQueryData<Product[]>(['/api/products']);
+      
+      // Optimistically update
+      if (previousProducts) {
+        queryClient.setQueryData<Product[]>(['/api/products'], (old) => 
+          old?.map(p => 
+            p.id === productId 
+              ? { 
+                  ...p, 
+                  stockQuantity: stockQuantity !== undefined ? stockQuantity : p.stockQuantity,
+                  lowStockThreshold: lowStockThreshold !== undefined ? lowStockThreshold : p.lowStockThreshold 
+                }
+              : p
+          )
+        );
+      }
+      
+      return { previousProducts };
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/products'] });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/summary'] });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/movements'] });
       toast({ description: "Stock actualizado exitosamente" });
     },
-    onError: (error: any) => {
+    onError: (error: any, variables, context) => {
+      // Rollback on error
+      if (context?.previousProducts) {
+        queryClient.setQueryData(['/api/products'], context.previousProducts);
+      }
       const message = error?.message || "Error al actualizar stock";
       toast({ variant: "destructive", description: message });
     },
@@ -468,10 +507,11 @@ export default function AdminDashboard() {
   const bulkUpdateStockMutation = useMutation({
     mutationFn: (updates: Array<{ productId: string; newQuantity: number; reason?: string }>) => 
       apiRequest('POST', '/api/admin/stock/bulk-update', { updates }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/stock/movements'] });
+    onSuccess: async () => {
+      // Force immediate refetch to ensure all data is in sync
+      await queryClient.refetchQueries({ queryKey: ['/api/products'] });
+      await queryClient.refetchQueries({ queryKey: ['/api/admin/stock/summary'] });
+      await queryClient.refetchQueries({ queryKey: ['/api/admin/stock/movements'] });
       toast({ description: "Stock actualizado masivamente" });
     },
     onError: () => {
@@ -483,8 +523,9 @@ export default function AdminDashboard() {
   const updateProductMutation = useMutation({
     mutationFn: ({ productId, data }: { productId: string; data: Partial<CreateProductData> }) => 
       apiRequest('PUT', `/api/admin/products/${productId}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/products'] });
+    onSuccess: async () => {
+      // Force immediate refetch instead of just invalidating
+      await queryClient.refetchQueries({ queryKey: ['/api/products'] });
       toast({ description: "Producto actualizado exitosamente" });
       setIsEditDialogOpen(false);
       setSelectedProduct(null);
@@ -553,6 +594,7 @@ export default function AdminDashboard() {
       description: product.description || "",
       specs: JSON.stringify(product.specs || {}),
       category: product.category || "",
+      availableInRegions: product.availableInRegions || ['spain', 'mexico'] as ('spain' | 'mexico')[],
     });
     
     setUploadedImages(imageArray);
@@ -646,7 +688,7 @@ export default function AdminDashboard() {
         {/* Tabs for different admin sections */}
         <Tabs defaultValue="products" className="w-full">
           <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0 mb-4">
-            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:w-full sm:grid-cols-5 lg:grid-cols-10 gap-1 bg-muted/50 p-1.5">
+            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:w-full sm:grid-cols-6 lg:grid-cols-12 gap-1 bg-muted/50 p-1.5">
               <TabsTrigger value="products" data-testid="tab-products" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
                 <Package className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                 Productos
@@ -679,6 +721,14 @@ export default function AdminDashboard() {
                 <TrendingUp className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                 Planes
               </TabsTrigger>
+              <TabsTrigger value="shipping" data-testid="tab-shipping" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Truck className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Envíos
+              </TabsTrigger>
+              <TabsTrigger value="payments" data-testid="tab-payments" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <CreditCard className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Pagos
+              </TabsTrigger>
               <TabsTrigger value="stock" data-testid="tab-stock" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
                 <Warehouse className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                 Stock
@@ -706,7 +756,7 @@ export default function AdminDashboard() {
                     Crear Producto
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-2xl">
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Crear Nuevo Producto</DialogTitle>
                     <DialogDescription>
@@ -1115,6 +1165,61 @@ export default function AdminDashboard() {
                                 {...field} 
                                 data-testid="textarea-product-specs"
                               />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="availableInRegions"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Disponibilidad por Región</FormLabel>
+                            <FormControl>
+                              <div className="space-y-2">
+                                <div className="flex items-center space-x-4">
+                                  <label className="flex items-center space-x-2 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={field.value?.includes('spain')}
+                                      onChange={(e) => {
+                                        const current = field.value || [];
+                                        if (e.target.checked) {
+                                          field.onChange([...current.filter(r => r !== 'spain'), 'spain']);
+                                        } else {
+                                          field.onChange(current.filter(r => r !== 'spain'));
+                                        }
+                                      }}
+                                      className="w-4 h-4"
+                                      data-testid="checkbox-region-spain"
+                                    />
+                                    <span className="text-sm">🇪🇸 España</span>
+                                  </label>
+                                  
+                                  <label className="flex items-center space-x-2 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={field.value?.includes('mexico')}
+                                      onChange={(e) => {
+                                        const current = field.value || [];
+                                        if (e.target.checked) {
+                                          field.onChange([...current.filter(r => r !== 'mexico'), 'mexico']);
+                                        } else {
+                                          field.onChange(current.filter(r => r !== 'mexico'));
+                                        }
+                                      }}
+                                      className="w-4 h-4"
+                                      data-testid="checkbox-region-mexico"
+                                    />
+                                    <span className="text-sm">🇲🇽 México</span>
+                                  </label>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  Selecciona en qué regiones estará disponible este producto
+                                </p>
+                              </div>
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -2665,6 +2770,16 @@ export default function AdminDashboard() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Shipping Methods Tab */}
+          <TabsContent value="shipping" className="space-y-4">
+            <ShippingMethodsManager />
+          </TabsContent>
+
+          {/* Payment Methods Tab */}
+          <TabsContent value="payments" className="space-y-4">
+            <PaymentMethodsManager />
           </TabsContent>
         </Tabs>
 

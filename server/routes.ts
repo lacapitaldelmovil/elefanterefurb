@@ -3,7 +3,7 @@ import express from "express";
 import { createServer, type Server } from "http";
 import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
-import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, insertUserNotificationPreferencesSchema, insertNotificationSchema, insertNotificationTemplateSchema, type SearchFilters } from "@shared/schema";
+import { insertProductSchema, insertTradeInSchema, insertOrderSchema, insertReviewSchema, insertWishlistSchema, insertStockMovementSchema, insertSearchAnalyticsSchema, insertUserNotificationPreferencesSchema, insertNotificationSchema, insertNotificationTemplateSchema, type SearchFilters, type Order } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth, hashPassword } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
@@ -686,6 +686,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Shipping Methods - Public endpoints
+  app.get("/api/shipping-methods", async (req, res) => {
+    try {
+      const { region } = req.query;
+      const methods = await storage.getShippingMethods(region as string);
+      res.json(methods);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de métodos de envío");
+    }
+  });
+
+  app.get("/api/shipping-methods/:id", async (req, res) => {
+    try {
+      const method = await storage.getShippingMethod(req.params.id);
+      if (!method) {
+        return sendError(res, 404, "Método de envío no encontrado", "El método de envío solicitado no existe.");
+      }
+      res.json(method);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de método de envío");
+    }
+  });
+
+  // Payment Methods - Public endpoints
+  app.get("/api/payment-methods", async (req, res) => {
+    try {
+      const { region } = req.query;
+      const methods = await storage.getPaymentMethods(region as string);
+      res.json(methods);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de métodos de pago");
+    }
+  });
+
+  app.get("/api/payment-methods/:id", async (req, res) => {
+    try {
+      const method = await storage.getPaymentMethod(req.params.id);
+      if (!method) {
+        return sendError(res, 404, "Método de pago no encontrado", "El método de pago solicitado no existe.");
+      }
+      res.json(method);
+    } catch (error: any) {
+      return handleDatabaseError(res, error, "consulta de método de pago");
+    }
+  });
+
   // Trade-ins routes - require authentication
   app.post("/api/trade-ins", async (req, res) => {
     try {
@@ -847,7 +893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      const { items, shippingAddress, tradeInId, customerEmail, customerName, customerPhone, createAccount, password } = req.body;
+      const { items, shippingAddress, tradeInId, customerEmail, customerName, customerPhone, createAccount, password, shippingMethodId, paymentMethodId } = req.body;
       
       let userId = null;
       let userEmail = customerEmail;
@@ -903,6 +949,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return sendError(res, 400, "Pedido vacío", "El pedido debe contener al menos un producto.", "EMPTY_ORDER");
       }
 
+      const requestedRegion = typeof req.body.region === 'string' ? req.body.region : items[0]?.region;
+      const normalizedRegion = typeof requestedRegion === 'string'
+        ? (requestedRegion.toLowerCase().includes('mex') ? 'mexico' : 'spain')
+        : 'spain';
+      const requestedCurrency = typeof req.body.currency === 'string' ? req.body.currency : items[0]?.currency;
+      const normalizedCurrency = typeof requestedCurrency === 'string' && requestedCurrency.toUpperCase() === 'MXN' ? 'MXN' : 'EUR';
+
       // SECURITY: Validate all products exist and calculate totals server-side
       let calculatedSubtotal = 0;
       const validatedItems = [];
@@ -920,26 +973,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return sendError(res, 404, "Producto no encontrado", `El producto ${productId} no existe o no está disponible.`, "PRODUCT_NOT_FOUND");
         }
 
-        if (!product.inStock) {
-          return sendError(res, 400, "Producto agotado", `El producto ${product.name} no está disponible en este momento.`, "OUT_OF_STOCK");
+        // Check if product is active
+        if (!product.isActive) {
+          return sendError(res, 400, "Producto no disponible", `El producto ${product.name} no está disponible en este momento.`, "PRODUCT_INACTIVE");
         }
 
         // STOCK VALIDATION: Check if enough stock is available
+        console.log(`🔍 Validating stock for product ${product.name} (${productId})`);
+        console.log(`   Requested quantity: ${quantity}`);
+        console.log(`   Product stockQuantity: ${product.stockQuantity}`);
+        
         const hasStock = await storage.validateStock(productId, quantity);
+        console.log(`   validateStock result: ${hasStock}`);
+        
         if (!hasStock) {
-          return sendError(res, 400, "Stock insuficiente", `Solo quedan ${product.stockQuantity} unidades de ${product.name}. Requested: ${quantity}`, "INSUFFICIENT_STOCK");
+          const availableUnits = typeof product.stockQuantity === "number" ? product.stockQuantity : parseInt(String(product.stockQuantity ?? 0), 10);
+          console.log(`   ❌ INSUFFICIENT STOCK: available=${availableUnits}, requested=${quantity}`);
+          return sendError(res, 400, "Stock insuficiente", `Solo quedan ${availableUnits} unidades de ${product.name}. Solicitado: ${quantity}`, "INSUFFICIENT_STOCK");
         }
+        
+        console.log(`   ✅ Stock validation passed`);
+
 
         // Use database price, not client price
-        const itemTotal = parseFloat(product.price) * quantity;
+        const itemCurrencyPreference = typeof item.currency === 'string' ? item.currency : normalizedCurrency;
+        const shouldUseMxn = itemCurrencyPreference && itemCurrencyPreference.toUpperCase() === 'MXN';
+        const priceSource = shouldUseMxn && product.priceMxn
+          ? product.priceMxn
+          : (product.priceEur ?? product.price);
+
+        const parsedUnitPrice = typeof priceSource === 'number'
+          ? priceSource
+          : parseFloat(String(priceSource ?? '0'));
+        const unitPrice = Number.isFinite(parsedUnitPrice) ? parsedUnitPrice : 0;
+        const itemTotal = unitPrice * quantity;
         calculatedSubtotal += itemTotal;
 
         validatedItems.push({
           productId: product.id,
           productName: product.name,
-          productPrice: product.price,
-          quantity: quantity,
-          total: itemTotal.toFixed(2)
+          quantity,
+          productPrice: unitPrice.toFixed(2),
+          currency: shouldUseMxn && product.priceMxn ? 'MXN' : 'EUR',
+          total: itemTotal.toFixed(2),
+          storage: product.storage,
+          color: product.color,
+          condition: product.condition,
+          batteryHealth: product.batteryHealth,
+          image: Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null,
         });
       }
 
@@ -955,9 +1036,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Trade-in ${tradeInId} ownership verified for user ${userId}`);
       }
 
-      // SECURITY: Calculate tax and total server-side (21% IVA)
-      const calculatedTax = calculatedSubtotal * 0.21;
+      // SECURITY: Calculate tax and total server-side (region-based IVA)
+      const taxRate = normalizedRegion === 'mexico' ? 0.16 : 0.21;
+      const calculatedTax = calculatedSubtotal * taxRate;
       const calculatedTotal = calculatedSubtotal + calculatedTax;
+
+      // Calculate shipping cost if shipping method provided
+      let shippingCost = 0;
+      if (shippingMethodId) {
+        const shippingMethod = await storage.getShippingMethod(shippingMethodId);
+        if (shippingMethod) {
+          const shippingPrice = normalizedRegion === 'mexico' 
+            ? parseFloat(shippingMethod.priceMxn || '0') 
+            : parseFloat(shippingMethod.priceEur || '0');
+          shippingCost = Number.isFinite(shippingPrice) ? shippingPrice : 0;
+        }
+      }
+
+      // Calculate payment processing fee if payment method provided
+      let paymentFee = 0;
+      if (paymentMethodId) {
+        const paymentMethod = await storage.getPaymentMethod(paymentMethodId);
+        if (paymentMethod) {
+          const feeRate = parseFloat(paymentMethod.processingFee || '0');
+          paymentFee = calculatedSubtotal * feeRate;
+        }
+      }
+
+      // Recalculate total including shipping and payment fees
+      const totalBeforeTax = calculatedSubtotal + paymentFee;
+      const recalculatedTax = totalBeforeTax * taxRate;
+      const recalculatedTotal = totalBeforeTax + recalculatedTax + shippingCost;
 
       // Create order with server-calculated totals
       const orderData = insertOrderSchema.parse({
@@ -967,8 +1076,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         shippingAddress,
         items: validatedItems,
         subtotal: calculatedSubtotal.toFixed(2),
-        tax: calculatedTax.toFixed(2),
-        total: calculatedTotal.toFixed(2),
+        tax: recalculatedTax.toFixed(2),
+        total: recalculatedTotal.toFixed(2),
+        shippingCost: shippingCost.toFixed(2),
+        shippingMethodId: shippingMethodId || null,
+        paymentMethodId: paymentMethodId || null,
         userId: userId,
         tradeInId: tradeInId || null,
       });
@@ -1062,14 +1174,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Determine currency from order items (all items should have same currency)
+      const orderItems = Array.isArray(order.items) ? order.items : [];
+      const itemCurrency = orderItems.length > 0 && orderItems[0]?.currency 
+        ? String(orderItems[0].currency).toLowerCase()
+        : 'eur';
+      const stripeCurrency = itemCurrency === 'mxn' ? 'mxn' : 'eur';
+
       // Create new payment intent
       const paymentIntent = await StripeService.createPaymentIntent({
         amount: parseFloat(order.total),
-        currency: "eur",
+        currency: stripeCurrency,
         orderId: order.id,
         metadata: {
           customerEmail: order.customerEmail || "",
           customerName: order.customerName || "",
+          orderCurrency: stripeCurrency,
         },
       });
 
@@ -1260,6 +1380,224 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "Ocurrió un problema durante el procesamiento. Inténtelo nuevamente o contacte al soporte.", 
         "PAYMENT_PROCESSING_ERROR"
       );
+    }
+  });
+
+  // PayPal payment endpoints
+  app.post("/api/orders/:id/pay-paypal", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // TODO: Implementar PayPalService.createOrder() cuando tengas las credenciales
+      // const paypalOrder = await PayPalService.createOrder(order.total, order.currency || 'EUR', order.id);
+      
+      // Por ahora, respuesta dummy
+      res.json({
+        success: true,
+        provider: 'paypal',
+        orderId: order.id,
+        approvalUrl: `https://www.sandbox.paypal.com/checkoutnow?token=DUMMY_TOKEN`,
+        message: 'PayPal payment endpoint - implementar con credenciales reales'
+      });
+    } catch (error) {
+      console.error("PayPal payment error:", error);
+      res.status(500).json({ message: "Error creating PayPal payment" });
+    }
+  });
+
+  app.post("/api/orders/:id/pay-paypal/capture", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const { paypalOrderId } = req.body;
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // TODO: Implementar PayPalService.captureOrder(paypalOrderId)
+      
+      // Por ahora, simular captura exitosa
+      await storage.updateOrder(order.id, {
+        paymentStatus: "paid",
+        status: "processing",
+      });
+
+      res.json({
+        success: true,
+        message: 'PayPal payment captured (dummy)',
+        order
+      });
+    } catch (error) {
+      console.error("PayPal capture error:", error);
+      res.status(500).json({ message: "Error capturing PayPal payment" });
+    }
+  });
+
+  // Conekta (OXXO) payment endpoints
+  app.post("/api/orders/:id/pay-oxxo", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // TODO: Implementar ConektaService.createOXXOOrder()
+      
+      // Por ahora, respuesta dummy con referencia OXXO ficticia
+      res.json({
+        success: true,
+        provider: 'conekta-oxxo',
+        orderId: order.id,
+        oxxoReference: `9876${Date.now().toString().slice(-10)}`,
+        barcodeUrl: 'https://via.placeholder.com/300x100?text=OXXO+Barcode',
+        amount: order.total,
+        expiresAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+        message: 'OXXO payment endpoint - implementar con credenciales reales',
+        instructions: [
+          '1. Acude a cualquier tienda OXXO',
+          '2. Proporciona la referencia al cajero',
+          '3. Realiza el pago en efectivo',
+          '4. Guarda tu comprobante'
+        ]
+      });
+    } catch (error) {
+      console.error("OXXO payment error:", error);
+      res.status(500).json({ message: "Error creating OXXO payment" });
+    }
+  });
+
+  // Mercado Pago payment endpoints
+  app.post("/api/orders/:id/pay-mercadopago", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // TODO: Implementar MercadoPagoService.createPreference()
+      
+      // Por ahora, respuesta dummy
+      res.json({
+        success: true,
+        provider: 'mercadopago',
+        orderId: order.id,
+        checkoutUrl: `https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=DUMMY_PREF_ID`,
+        preferenceId: 'DUMMY_PREF_ID',
+        message: 'Mercado Pago payment endpoint - implementar con credenciales reales'
+      });
+    } catch (error) {
+      console.error("Mercado Pago payment error:", error);
+      res.status(500).json({ message: "Error creating Mercado Pago payment" });
+    }
+  });
+
+  // Bizum payment endpoint (España)
+  app.post("/api/orders/:id/pay-bizum", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // Bizum requiere integración con banco específico
+      res.json({
+        success: true,
+        provider: 'bizum',
+        orderId: order.id,
+        phoneNumber: '+34600000000', // Número dummy para testing
+        amount: order.total,
+        message: 'Bizum payment endpoint - requiere integración bancaria',
+        instructions: [
+          '1. Abre tu app bancaria',
+          '2. Selecciona Bizum',
+          '3. Envía el pago al número indicado',
+          '4. Incluye como concepto el número de pedido'
+        ]
+      });
+    } catch (error) {
+      console.error("Bizum payment error:", error);
+      res.status(500).json({ message: "Error creating Bizum payment" });
+    }
+  });
+
+  // SPEI/Bank Transfer payment endpoint (México)
+  app.post("/api/orders/:id/pay-spei", async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) return;
+
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+
+      // SPEI requiere CLABE interbancaria
+      res.json({
+        success: true,
+        provider: 'spei',
+        orderId: order.id,
+        clabe: '012345678901234567', // CLABE dummy
+        beneficiary: 'RefurbSwap México SA de CV',
+        bank: 'BBVA México',
+        reference: order.id.slice(-8).toUpperCase(),
+        amount: order.total,
+        message: 'SPEI payment endpoint - configurar cuenta bancaria real',
+        instructions: [
+          '1. Ingresa a tu banca en línea',
+          '2. Selecciona Transferencia SPEI',
+          '3. Usa la CLABE proporcionada',
+          '4. Incluye la referencia en el concepto',
+          '5. El pago se refleja en 24-48 horas'
+        ]
+      });
+    } catch (error) {
+      console.error("SPEI payment error:", error);
+      res.status(500).json({ message: "Error creating SPEI payment" });
+    }
+  });
+
+  // Webhook endpoints (dummy por ahora)
+  app.post("/api/webhooks/paypal", async (req, res) => {
+    try {
+      // TODO: Verificar firma del webhook con PayPalService.verifyWebhook()
+      console.log("PayPal webhook received:", req.body);
+      res.status(200).send("Webhook received");
+    } catch (error) {
+      console.error("PayPal webhook error:", error);
+      res.status(500).send("Webhook processing failed");
+    }
+  });
+
+  app.post("/api/webhooks/conekta", async (req, res) => {
+    try {
+      // TODO: Verificar firma del webhook con ConektaService.verifyWebhook()
+      console.log("Conekta webhook received:", req.body);
+      res.status(200).send("Webhook received");
+    } catch (error) {
+      console.error("Conekta webhook error:", error);
+      res.status(500).send("Webhook processing failed");
+    }
+  });
+
+  app.post("/api/webhooks/mercadopago", async (req, res) => {
+    try {
+      // TODO: Verificar firma del webhook con MercadoPagoService.verifyWebhook()
+      console.log("Mercado Pago webhook received:", req.body);
+      res.status(200).send("Webhook received");
+    } catch (error) {
+      console.error("Mercado Pago webhook error:", error);
+      res.status(500).send("Webhook processing failed");
     }
   });
 
@@ -2268,6 +2606,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid product data", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create product" });
+    }
+  });
+
+  // Admin: Shipping Methods Management
+  app.get("/api/admin/shipping-methods", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const methods = await storage.getAllShippingMethods();
+      res.json(methods);
+    } catch (error) {
+      console.error("Error fetching shipping methods:", error);
+      res.status(500).json({ message: "Failed to fetch shipping methods" });
+    }
+  });
+
+  app.post("/api/admin/shipping-methods", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const method = await storage.createShippingMethod(req.body);
+      console.log(`Admin ${user.id} created shipping method ${method.id}`);
+      res.status(201).json(method);
+    } catch (error) {
+      console.error("Error creating shipping method:", error);
+      res.status(500).json({ message: "Failed to create shipping method" });
+    }
+  });
+
+  app.put("/api/admin/shipping-methods/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const method = await storage.updateShippingMethod(req.params.id, req.body);
+      if (!method) {
+        return res.status(404).json({ message: "Shipping method not found" });
+      }
+
+      console.log(`Admin ${user.id} updated shipping method ${method.id}`);
+      res.json(method);
+    } catch (error) {
+      console.error("Error updating shipping method:", error);
+      res.status(500).json({ message: "Failed to update shipping method" });
+    }
+  });
+
+  app.delete("/api/admin/shipping-methods/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const deleted = await storage.deleteShippingMethod(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Shipping method not found" });
+      }
+
+      console.log(`Admin ${user.id} deleted shipping method ${req.params.id}`);
+      res.json({ message: "Shipping method deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting shipping method:", error);
+      res.status(500).json({ message: "Failed to delete shipping method" });
+    }
+  });
+
+  // Admin: Payment Methods Management
+  app.get("/api/admin/payment-methods", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const methods = await storage.getAllPaymentMethods();
+      res.json(methods);
+    } catch (error) {
+      console.error("Error fetching payment methods:", error);
+      res.status(500).json({ message: "Failed to fetch payment methods" });
+    }
+  });
+
+  app.post("/api/admin/payment-methods", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const method = await storage.createPaymentMethod(req.body);
+      console.log(`Admin ${user.id} created payment method ${method.id}`);
+      res.status(201).json(method);
+    } catch (error) {
+      console.error("Error creating payment method:", error);
+      res.status(500).json({ message: "Failed to create payment method" });
+    }
+  });
+
+  app.put("/api/admin/payment-methods/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const method = await storage.updatePaymentMethod(req.params.id, req.body);
+      if (!method) {
+        return res.status(404).json({ message: "Payment method not found" });
+      }
+
+      console.log(`Admin ${user.id} updated payment method ${method.id}`);
+      res.json(method);
+    } catch (error) {
+      console.error("Error updating payment method:", error);
+      res.status(500).json({ message: "Failed to update payment method" });
+    }
+  });
+
+  app.delete("/api/admin/payment-methods/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const deleted = await storage.deletePaymentMethod(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Payment method not found" });
+      }
+
+      console.log(`Admin ${user.id} deleted payment method ${req.params.id}`);
+      res.json({ message: "Payment method deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting payment method:", error);
+      res.status(500).json({ message: "Failed to delete payment method" });
     }
   });
 

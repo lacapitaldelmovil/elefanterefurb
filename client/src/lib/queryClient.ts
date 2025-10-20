@@ -1,10 +1,72 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-async function throwIfResNotOk(res: Response) {
-  if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  code?: string;
+
+  constructor(status: number, body: unknown, message: string, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+    this.code = code;
   }
+}
+
+async function throwIfResNotOk(res: Response) {
+  if (res.ok) {
+    return;
+  }
+
+  const fallbackMessage = res.statusText || `Request failed with status ${res.status}`;
+  let body: unknown = null;
+  let message = fallbackMessage;
+  let code: string | undefined;
+
+  const rawText = await res.text();
+
+  if (rawText) {
+    try {
+      const parsed = JSON.parse(rawText);
+      body = parsed;
+
+      if (parsed && typeof parsed === "object") {
+        const parsedMessage =
+          typeof (parsed as Record<string, unknown>).message === "string"
+            ? (parsed as Record<string, unknown>).message
+            : typeof (parsed as Record<string, unknown>).error === "object" &&
+                (parsed as Record<string, any>).error &&
+                typeof (parsed as Record<string, any>).error.message === "string"
+              ? (parsed as Record<string, any>).error.message
+              : undefined;
+
+        if (parsedMessage && parsedMessage.trim().length > 0) {
+          message = parsedMessage;
+        }
+
+        const parsedCode =
+          typeof (parsed as Record<string, unknown>).code === "string"
+            ? (parsed as Record<string, unknown>).code
+            : typeof (parsed as Record<string, any>).error === "object" &&
+                (parsed as Record<string, any>).error &&
+                typeof (parsed as Record<string, any>).error.code === "string"
+              ? (parsed as Record<string, any>).error.code
+              : undefined;
+
+        if (parsedCode) {
+          code = parsedCode;
+        }
+      }
+    } catch {
+      body = rawText;
+      if (rawText.trim().length > 0) {
+        message = rawText;
+      }
+    }
+  }
+
+  throw new ApiError(res.status, body, message, code);
 }
 
 export async function apiRequest(

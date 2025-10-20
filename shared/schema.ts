@@ -42,6 +42,7 @@ export const products = pgTable("products", {
   commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("15.00"),
   vendorSku: varchar("vendor_sku", { length: 100 }),
   isActive: boolean("is_active").default(true).notNull(),
+  availableInRegions: text("available_in_regions").array().default(sql`ARRAY['spain', 'mexico']::text[]`).notNull(), // regions where product is available
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
@@ -81,6 +82,10 @@ export const orders = pgTable("orders", {
   carrier: varchar("carrier", { length: 50 }), // "Correos", "MRW", "SEUR", etc.
   estimatedDeliveryDate: timestamp("estimated_delivery_date"),
   actualDeliveryDate: timestamp("actual_delivery_date"),
+  // Shipping and payment method selections
+  shippingMethodId: varchar("shipping_method_id"),
+  paymentMethodId: varchar("payment_method_id"),
+  shippingCost: decimal("shipping_cost", { precision: 10, scale: 2 }).default("0"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -391,6 +396,42 @@ export const orderItems = pgTable("order_items", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Shipping Methods - Available shipping carriers/options
+export const shippingMethods = pgTable("shipping_methods", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // "FedEx Express", "DHL International", "UPS Standard"
+  carrier: text("carrier").notNull(), // "fedex", "dhl", "ups", "correos", "estafeta"
+  description: text("description"),
+  region: text("region").notNull(), // "spain", "mexico", "both"
+  estimatedDays: integer("estimated_days").notNull(), // Delivery time in days
+  price: decimal("price", { precision: 10, scale: 2 }).notNull().default('0'), // 0 for free shipping
+  priceEur: decimal("price_eur", { precision: 10, scale: 2 }).notNull().default('0'),
+  priceMxn: decimal("price_mxn", { precision: 10, scale: 2 }),
+  trackingAvailable: boolean("tracking_available").default(true),
+  isActive: boolean("is_active").default(true),
+  displayOrder: integer("display_order").default(0),
+  icon: text("icon"), // Icon/logo URL
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Payment Methods - Available payment options
+export const paymentMethods = pgTable("payment_methods", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // "Tarjeta de Crédito/Débito", "PayPal", "OXXO"
+  type: text("type").notNull(), // "card", "paypal", "oxxo", "transfer", "cash"
+  provider: text("provider"), // "stripe", "paypal", "conekta", "mercadopago"
+  description: text("description"),
+  region: text("region").notNull(), // "spain", "mexico", "both"
+  processingFee: decimal("processing_fee", { precision: 5, scale: 2 }).default('0'), // % fee
+  isActive: boolean("is_active").default(true),
+  displayOrder: integer("display_order").default(0),
+  icon: text("icon"), // Icon/logo URL
+  config: jsonb("config"), // API keys, settings (encrypted in real app)
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -535,6 +576,18 @@ export const insertVendorCommissionSchema = createInsertSchema(vendorCommissions
 });
 
 export const insertOrderItemSchema = createInsertSchema(orderItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertShippingMethodSchema = createInsertSchema(shippingMethods).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPaymentMethodSchema = createInsertSchema(paymentMethods).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -688,6 +741,12 @@ export type InsertVendorCommission = z.infer<typeof insertVendorCommissionSchema
 
 export type OrderItem = typeof orderItems.$inferSelect;
 export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
+
+export type ShippingMethod = typeof shippingMethods.$inferSelect;
+export type InsertShippingMethod = z.infer<typeof insertShippingMethodSchema>;
+
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {

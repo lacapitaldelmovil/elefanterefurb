@@ -12,6 +12,7 @@ interface StripePaymentFormProps {
   isProcessing: boolean;
   orderTotal: number;
   billingCountry: string;
+  currency?: 'EUR' | 'MXN';
 }
 
 export function StripePaymentForm({
@@ -20,7 +21,8 @@ export function StripePaymentForm({
   onPaymentError,
   isProcessing,
   orderTotal,
-  billingCountry
+  billingCountry,
+  currency = 'EUR'
 }: StripePaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
@@ -124,7 +126,9 @@ export function StripePaymentForm({
           <div className="bg-muted/50 rounded-lg p-4 space-y-2">
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Total a pagar</span>
-              <span className="text-lg font-bold" data-testid="payment-total">€{orderTotal.toFixed(2)}</span>
+              <span className="text-lg font-bold" data-testid="payment-total">
+                {currency === 'MXN' ? `$${orderTotal.toFixed(2)} MXN` : `€${orderTotal.toFixed(2)}`}
+              </span>
             </div>
             <p className="text-xs text-muted-foreground">
               Tu pago será procesado de forma segura
@@ -144,7 +148,9 @@ export function StripePaymentForm({
                 Procesando pago...
               </>
             ) : (
-              `Pagar €${orderTotal.toFixed(2)}`
+              currency === 'MXN' 
+                ? `Pagar $${orderTotal.toFixed(2)} MXN`
+                : `Pagar €${orderTotal.toFixed(2)}`
             )}
           </Button>
 

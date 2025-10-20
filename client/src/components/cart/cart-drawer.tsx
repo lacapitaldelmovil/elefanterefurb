@@ -3,14 +3,33 @@ import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/lib/cart-store";
 import { useSwipeGesture } from "@/hooks/use-swipe-gesture";
 import { usePrice } from "@/hooks/use-price";
+import { useRegion } from "@/hooks/use-region";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import type { Product } from "@shared/schema";
 
 export default function CartDrawer() {
   const { items, isOpen, removeItem, updateQuantity, setCartOpen, getTotal, clearCart } = useCartStore();
   const { format: formatPrice } = usePrice();
+  const { region } = useRegion();
   const [isSwipeClosing, setIsSwipeClosing] = useState(false);
+  
+  // Function to get unit price based on region
+  const getUnitPrice = useMemo(() => (product: Product): number => {
+    const priceEur = typeof product.priceEur === 'number' 
+      ? product.priceEur 
+      : parseFloat(String(product.priceEur || product.price || '0'));
+    
+    const priceMxn = product.priceMxn 
+      ? (typeof product.priceMxn === 'number' 
+          ? product.priceMxn 
+          : parseFloat(String(product.priceMxn)))
+      : null;
+    
+    const price = region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
+    return Number.isFinite(price) ? price : 0;
+  }, [region]);
 
   // Handle swipe-to-close gestures with edge detection
   const handleSwipeClose = (touchInfo: { startX: number; startY: number; endX: number; endY: number; deltaX: number; deltaY: number }) => {
@@ -96,7 +115,7 @@ export default function CartDrawer() {
                       {item.product.storage} • {item.product.color}
                     </p>
                     <p className="text-sm font-semibold text-foreground" data-testid={`text-cart-price-${item.product.id}`}>
-                      {formatPrice(item.product.price)}
+                      {formatPrice(getUnitPrice(item.product))}
                     </p>
                     
                     <div className="flex items-center mt-2 space-x-3">

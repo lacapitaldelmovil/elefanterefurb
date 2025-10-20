@@ -259,6 +259,31 @@
     --secondary-foreground: hsl(240, 12%, 4%); /* Darker text for improved contrast ratio */
   }
   
+  /* AGGRESSIVE PERFORMANCE MODE - Reduce animations globally */
+  * {
+    /* Shorten all transition durations for snappier feel */
+    transition-duration: 0.15s !important;
+  }
+  
+  .card-elevated:hover,
+  .phone-card:hover {
+    /* Reduce transform intensity */
+    transform: translateY(-2px) scale(1.01) !important;
+  }
+  
+  .button-primary:hover {
+    transform: translateY(-1px) scale(1.02) !important;
+  }
+  
+  /* Reduce backdrop-blur globally for better performance */
+  .backdrop-blur-md {
+    backdrop-filter: blur(4px);
+  }
+  
+  .backdrop-blur-sm {
+    backdrop-filter: blur(2px);
+  }
+  
   /* Prefers reduced motion - disable intensive animations and effects */
   @media (prefers-reduced-motion: reduce) {
     .card-elevated,

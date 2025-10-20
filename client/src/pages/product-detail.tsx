@@ -399,6 +399,105 @@ export default function ProductDetail() {
       ? Object.entries(product.specs as Record<string, unknown>)
       : [];
 
+  const formatSpecLabel = (specKey: string): string =>
+    specKey
+      .replace(/[_-]/g, ' ')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+
+  const formatSpecValue = (value: unknown): string => {
+    if (value === null || value === undefined) {
+      return 'N/A';
+    }
+
+    if (typeof value === 'string') {
+      return value;
+    }
+
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? String(value) : 'N/A';
+    }
+
+    if (typeof value === 'boolean') {
+      return value ? 'Sí' : 'No';
+    }
+
+    if (Array.isArray(value)) {
+      const formattedItems = value
+        .map((item) => formatSpecValue(item))
+        .filter((item) => item && item !== 'N/A');
+
+      return formattedItems.length > 0 ? formattedItems.join(' • ') : 'N/A';
+    }
+
+    if (typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+
+      if ('label' in record && typeof record.label === 'string') {
+        const extras = Object.entries(record)
+          .filter(([key]) => key !== 'label')
+          .map(([nestedKey, nestedValue]) => {
+            const formattedNested = formatSpecValue(nestedValue);
+            if (!formattedNested || formattedNested === 'N/A') {
+              return null;
+            }
+            return `${formatSpecLabel(nestedKey)}: ${formattedNested}`;
+          })
+          .filter((entry): entry is string => Boolean(entry));
+
+        if (extras.length === 0) {
+          return record.label;
+        }
+
+        return [record.label, ...extras].join(' • ');
+      }
+
+      if (
+        'value' in record &&
+        typeof record.value === 'string' &&
+        Object.keys(record).length === 1
+      ) {
+        return record.value;
+      }
+
+      const parts = Object.entries(record)
+        .map(([nestedKey, nestedValue]) => {
+          const formattedNested = formatSpecValue(nestedValue);
+          if (!formattedNested || formattedNested === 'N/A') {
+            return null;
+          }
+          return `${formatSpecLabel(nestedKey)}: ${formattedNested}`;
+        })
+        .filter((entry): entry is string => Boolean(entry));
+
+      if (parts.length === 0) {
+        try {
+          return JSON.stringify(record);
+        } catch (error) {
+          console.error('Error serializing specification value', error);
+          return 'N/A';
+        }
+      }
+
+      return parts.join(' • ');
+    }
+
+    return String(value);
+  };
+
+  const formattedSpecs = specsEntries
+    .map(([key, value]) => {
+      const label = formatSpecLabel(key);
+      const formattedValue = formatSpecValue(value);
+
+      if (!formattedValue) {
+        return null;
+      }
+
+      return { key: label, value: formattedValue, rawKey: key };
+    })
+    .filter((entry): entry is { key: string; value: string; rawKey: string } => entry !== null);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
@@ -620,21 +719,18 @@ export default function ProductDetail() {
               )}
 
               {/* Specs */}
-              {specsEntries.length > 0 && (
+              {formattedSpecs.length > 0 && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Especificaciones</h3>
                   <div className="space-y-2">
-                    {specsEntries.map(([key, value]) => {
-                      const displayValue: string = value !== null && value !== undefined ? String(value) : 'N/A';
-                      return (
-                        <div key={key} className="flex items-center justify-between">
-                          <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                          <span className="font-medium" data-testid={`text-spec-${key}`}>
-                            {displayValue}
-                          </span>
-                        </div>
-                      );
-                    })}
+                    {formattedSpecs.map(({ key, value, rawKey }) => (
+                      <div key={rawKey} className="flex items-center justify-between">
+                        <span className="text-muted-foreground">{key}:</span>
+                        <span className="font-medium" data-testid={`text-spec-${rawKey}`}>
+                          {value}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

@@ -152,7 +152,7 @@ export class NotificationService {
         return;
       }
 
-      const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = wishlistUsers.map(user => ({
+  const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = wishlistUsers.map((user) => ({
         userId: user.userId,
         type: 'stock_alert',
         title: '📱 ¡Ya disponible!',
@@ -194,7 +194,7 @@ export class NotificationService {
         return;
       }
 
-      const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = interestedUsers.map(user => ({
+  const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = interestedUsers.map((user) => ({
         userId: user.userId,
         type: 'new_product',
         title: '🆕 Nuevo producto disponible',
@@ -239,7 +239,7 @@ export class NotificationService {
 
       const savings = (parseFloat(oldPrice) - parseFloat(newPrice)).toFixed(2);
 
-      const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = wishlistUsers.map(user => ({
+  const notifications: Array<Omit<InsertNotification, 'id' | 'createdAt'>> = wishlistUsers.map((user) => ({
         userId: user.userId,
         type: 'price_drop',
         title: '💰 ¡Precio rebajado!',

@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote } from "@shared/schema";
-import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote, type ShippingMethod, type InsertShippingMethod, type PaymentMethod, type InsertPaymentMethod } from "@shared/schema";
+import { users, products, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes, shippingMethods, paymentMethods } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -260,7 +260,7 @@ export interface IStorage {
 
 const PostgresSessionStore = connectPg(session);
 
-export class DatabaseStorage implements IStorage {
+export class DatabaseStorage {
   sessionStore: session.Store;
   private cache = new Map<string, { data: any; timestamp: number; ttl: number }>();
   private readonly MAX_CACHE_SIZE = 1000; // Memory cap to prevent memory issues
@@ -1601,7 +1601,7 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export class MemStorage implements IStorage {
+export class MemStorage {
   private products: Map<string, Product> = new Map();
   private tradeIns: Map<string, TradeIn> = new Map();
   private orders: Map<string, Order> = new Map();
@@ -2554,7 +2554,7 @@ export class MemStorage implements IStorage {
     const newUser: User = {
       ...user,
       id,
-      isAdmin: user.isAdmin ?? false,
+      isAdmin: false,
       createdAt: new Date(),
       phone: user.phone ?? null,
       role: user.role ?? "customer",
@@ -5778,7 +5778,7 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
   // Bulk notification methods implementation above
 
   async getUsersForNotificationType(type: string, filters?: { hasProduct?: string; inWishlist?: string }): Promise<User[]> {
-    let query = db.select().from(users);
+    let query: any = db.select().from(users);
     
     // Join with notification preferences
     const conditions: any[] = [];
@@ -5848,7 +5848,7 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     }
     
     if (conditions.length > 0) {
-      query = query.where(and(...conditions));
+  query = query.where(and(...conditions));
     }
     
     const result = await query;
@@ -5857,7 +5857,7 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
 
   // Renting Plans methods
   async getRentingPlans(filters?: { isActive?: boolean }): Promise<RentingPlan[]> {
-    let query = db.select().from(rentingPlans);
+  let query: any = db.select().from(rentingPlans);
     
     if (filters?.isActive !== undefined) {
       query = query.where(eq(rentingPlans.isActive, filters.isActive));
@@ -5927,7 +5927,7 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
   }
 
   async getAllEnterpriseRequests(filters?: { status?: string }): Promise<EnterpriseRequest[]> {
-    let query = db.select().from(enterpriseRequests);
+  let query: any = db.select().from(enterpriseRequests);
     
     if (filters?.status) {
       query = query.where(eq(enterpriseRequests.status, filters.status));
@@ -5964,7 +5964,7 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
   }
 
   async getAllEnterpriseQuotes(filters?: { status?: string; companyName?: string }): Promise<EnterpriseQuote[]> {
-    let query = db.select().from(enterpriseQuotes);
+  let query: any = db.select().from(enterpriseQuotes);
     
     const conditions = [];
     if (filters?.status) {
@@ -6171,10 +6171,118 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
       ordersByStatus
     };
   }
+
+  // Shipping Methods
+  async getShippingMethods(region?: string): Promise<ShippingMethod[]> {
+    if (region) {
+      return db.select()
+        .from(shippingMethods)
+        .where(
+          and(
+            eq(shippingMethods.isActive, true),
+            or(
+              eq(shippingMethods.region, region),
+              eq(shippingMethods.region, 'both')
+            )
+          )
+        )
+        .orderBy(asc(shippingMethods.displayOrder));
+    }
+    return db.select()
+      .from(shippingMethods)
+      .where(eq(shippingMethods.isActive, true))
+      .orderBy(asc(shippingMethods.displayOrder));
+  }
+
+  async getShippingMethod(id: string): Promise<ShippingMethod | undefined> {
+    const [method] = await db.select()
+      .from(shippingMethods)
+      .where(eq(shippingMethods.id, id))
+      .limit(1);
+    return method;
+  }
+
+  async getAllShippingMethods(): Promise<ShippingMethod[]> {
+    return db.select()
+      .from(shippingMethods)
+      .orderBy(asc(shippingMethods.displayOrder));
+  }
+
+  async createShippingMethod(data: InsertShippingMethod): Promise<ShippingMethod> {
+    const [method] = await db.insert(shippingMethods).values(data).returning();
+    return method;
+  }
+
+  async updateShippingMethod(id: string, data: Partial<ShippingMethod>): Promise<ShippingMethod | undefined> {
+    const [method] = await db.update(shippingMethods)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(shippingMethods.id, id))
+      .returning();
+    return method;
+  }
+
+  async deleteShippingMethod(id: string): Promise<boolean> {
+    const result = await db.delete(shippingMethods)
+      .where(eq(shippingMethods.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  // Payment Methods
+  async getPaymentMethods(region?: string): Promise<PaymentMethod[]> {
+    if (region) {
+      return db.select()
+        .from(paymentMethods)
+        .where(
+          and(
+            eq(paymentMethods.isActive, true),
+            or(
+              eq(paymentMethods.region, region),
+              eq(paymentMethods.region, 'both')
+            )
+          )
+        )
+        .orderBy(asc(paymentMethods.displayOrder));
+    }
+    return db.select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.isActive, true))
+      .orderBy(asc(paymentMethods.displayOrder));
+  }
+
+  async getPaymentMethod(id: string): Promise<PaymentMethod | undefined> {
+    const [method] = await db.select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.id, id))
+      .limit(1);
+    return method;
+  }
+
+  async getAllPaymentMethods(): Promise<PaymentMethod[]> {
+    return db.select()
+      .from(paymentMethods)
+      .orderBy(asc(paymentMethods.displayOrder));
+  }
+
+  async createPaymentMethod(data: InsertPaymentMethod): Promise<PaymentMethod> {
+    const [method] = await db.insert(paymentMethods).values(data).returning();
+    return method;
+  }
+
+  async updatePaymentMethod(id: string, data: Partial<PaymentMethod>): Promise<PaymentMethod | undefined> {
+    const [method] = await db.update(paymentMethods)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(paymentMethods.id, id))
+      .returning();
+    return method;
+  }
+
+  async deletePaymentMethod(id: string): Promise<boolean> {
+    const result = await db.delete(paymentMethods)
+      .where(eq(paymentMethods.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
 }
 
 // Create storage instance - always use DatabaseStorage (with PostgreSQL session store)
 // If database connection fails, the error will be caught at startup
-const storage: IStorage = new DatabaseStorageWithStock();
-
-export { storage };
+export const storage = new DatabaseStorageWithStock();

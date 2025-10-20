@@ -18,13 +18,13 @@ import ProductImageGallery from "@/components/product/product-image-gallery";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
-import { useState, useRef } from "react";
+import { useState, useRef, memo, useMemo, useCallback } from "react";
 
 interface ProductCardProps {
   product: Product;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+function ProductCard({ product }: ProductCardProps) {
   const { addItem, removeItem } = useCartStore();
   const { 
     addToComparison, 
@@ -37,18 +37,18 @@ export default function ProductCard({ product }: ProductCardProps) {
   const { format: formatPrice } = usePrice();
   const { region } = useRegion();
   
-  // Real-time stock updates for this product
-  const { data: updatedProduct } = useProductStockUpdates(product.id);
+  // Real-time stock updates for this product (deshabilitado temporalmente para mejorar rendimiento)
+  // const { data: updatedProduct } = useProductStockUpdates(product.id);
   
-  // Use updated product data if available, fallback to original product
-  const currentProduct = updatedProduct || product;
+  // Use product data directly (optimización)
+  const currentProduct = product;
 
-  // Calculate price based on region
-  const productPrice = getPriceForRegion(
+  // Memoizar cálculo de precio para evitar recálculos
+  const productPrice = useMemo(() => getPriceForRegion(
     parseFloat(currentProduct.priceEur || currentProduct.price || '0'),
     currentProduct.priceMxn ? parseFloat(currentProduct.priceMxn) : null,
     region
-  );
+  ), [currentProduct.priceEur, currentProduct.price, currentProduct.priceMxn, region]);
 
   // Visual feedback states
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
@@ -113,7 +113,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     return (currentProduct.stockQuantity || 0) <= 0;
   };
 
-  const handleAddToCart = (e?: React.MouseEvent, showUndo = false) => {
+  const handleAddToCart = useCallback((e?: React.MouseEvent, showUndo = false) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -157,25 +157,25 @@ export default function ProductCard({ product }: ProductCardProps) {
         description: `${product.name} se agregó al carrito`,
       });
     }
-  };
+  }, [currentProduct, product, addItem, removeItem, toast]);
 
-  const handleWishlistToggle = () => {
+  const handleWishlistToggle = useCallback(() => {
     toggleWishlist(product.id);
-  };
+  }, [product.id, toggleWishlist]);
 
   // Swipe gesture handlers
-  const handleSwipeRight = () => {
+  const handleSwipeRight = useCallback(() => {
     if (isOutOfStock()) return;
     setSwipeDirection('right');
     setTimeout(() => setSwipeDirection(null), 300);
     handleAddToCart(undefined, true);
-  };
+  }, [isOutOfStock, handleAddToCart]);
 
-  const handleSwipeLeft = () => {
+  const handleSwipeLeft = useCallback(() => {
     setSwipeDirection('left');
     setTimeout(() => setSwipeDirection(null), 300);
     handleWishlistToggle();
-  };
+  }, [handleWishlistToggle]);
 
   // Setup swipe gesture
   const { ref: swipeRef } = useSwipeGesture<HTMLDivElement>({
@@ -185,7 +185,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     maxTime: 500,
   });
 
-  const handleCompareToggle = (e: React.MouseEvent) => {
+  const handleCompareToggle = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
@@ -194,7 +194,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     } else if (canAddToComparison()) {
       addToComparison(product);
     }
-  };
+  }, [product.id, product, isInComparison, removeFromComparison, canAddToComparison, addToComparison]);
 
   const isProductInComparison = isInComparison(product.id);
   const canCompare = canAddToComparison();
@@ -360,3 +360,12 @@ export default function ProductCard({ product }: ProductCardProps) {
     </Card>
   );
 }
+
+// Memoizar componente para evitar re-renders innecesarios
+export default memo(ProductCard, (prevProps, nextProps) => {
+  // Solo re-renderizar si cambian estos campos críticos
+  return prevProps.product.id === nextProps.product.id &&
+    prevProps.product.stockQuantity === nextProps.product.stockQuantity &&
+    prevProps.product.priceEur === nextProps.product.priceEur &&
+    prevProps.product.priceMxn === nextProps.product.priceMxn;
+});

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Product } from '@shared/schema';
+import { getPriceForRegion, type Region } from './i18n';
 
 interface CartItem {
   product: Product;
@@ -10,6 +11,8 @@ interface CartItem {
 interface CartStore {
   items: CartItem[];
   isOpen: boolean;
+  region: Region; // Añadir región al store
+  setRegion: (region: Region) => void;
   addItem: (product: Product) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -25,6 +28,11 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
       isOpen: false,
+      region: 'spain' as Region, // Default region
+      
+      setRegion: (region: Region) => {
+        set({ region });
+      },
       
       addItem: (product: Product) => {
         const items = get().items;
@@ -77,8 +85,13 @@ export const useCartStore = create<CartStore>()(
       },
 
       getTotal: () => {
-        return get().items.reduce((total, item) => {
-          return total + (parseFloat(item.product.price) * item.quantity);
+        const { items, region } = get();
+        return items.reduce((total, item) => {
+          // Usar getPriceForRegion para obtener el precio correcto según la región
+          const priceEur = parseFloat(item.product.priceEur || item.product.price || '0');
+          const priceMxn = item.product.priceMxn ? parseFloat(item.product.priceMxn) : null;
+          const unitPrice = getPriceForRegion(priceEur, priceMxn, region);
+          return total + unitPrice * item.quantity;
         }, 0);
       },
 
