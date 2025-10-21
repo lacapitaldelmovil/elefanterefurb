@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import ValuationForm from "@/components/trade-in/valuation-form";
+import EnhancedValuationForm from "@/components/trade-in/enhanced-valuation-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle, ArrowLeft, Smartphone, DollarSign, Zap, Package, Shield, Clock } from "lucide-react";
@@ -191,9 +191,9 @@ export default function TradeIn() {
             </Card>
           </div>
 
-          {/* Right side - Valuation Form */}
+          {/* Right side - Enhanced Valuation Form */}
           <div>
-            <ValuationForm />
+            <EnhancedValuationForm />
           </div>
         </div>
       </div>

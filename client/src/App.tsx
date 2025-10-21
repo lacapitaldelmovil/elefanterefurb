@@ -1,5 +1,5 @@
 import { Switch, Route } from "wouter";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useTransition } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,17 +13,19 @@ import { RegionProvider } from "@/hooks/use-region";
 import { RegionSelector } from "@/components/region-selector";
 import { ProtectedRoute } from "@/lib/protected-route";
 
-// Lazy load pages for better initial load performance
+// Import critical pages directly (no lazy loading to avoid suspense issues)
+import Home from "@/pages/home";
+import Catalog from "@/pages/catalog";
+import Cart from "@/pages/cart";
+import AuthPage from "@/pages/auth";
+import TradeIn from "@/pages/trade-in";
+
+// Lazy load less critical pages for better initial load performance
 const NotFound = lazy(() => import("@/pages/not-found"));
-const Home = lazy(() => import("@/pages/home"));
-const Catalog = lazy(() => import("@/pages/catalog"));
 const Configurator = lazy(() => import("@/pages/configurator"));
 const ProductDetail = lazy(() => import("@/pages/product-detail"));
-const TradeIn = lazy(() => import("@/pages/trade-in"));
-const Cart = lazy(() => import("@/pages/cart"));
 const Wishlist = lazy(() => import("@/pages/wishlist"));
 const ComparisonPage = lazy(() => import("@/pages/comparison"));
-const AuthPage = lazy(() => import("@/pages/auth"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const OrdersPage = lazy(() => import("@/pages/orders"));
 const OrderDetailPage = lazy(() => import("@/pages/order-detail"));

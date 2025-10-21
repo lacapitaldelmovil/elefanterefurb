@@ -12,7 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 import { Smartphone, Battery, Package, Info, CheckCircle2 } from "lucide-react";
 
 const valuationSchema = z.object({
@@ -34,6 +37,10 @@ type ValuationFormData = z.infer<typeof valuationSchema>;
 export default function ValuationForm() {
   const [estimatedValue, setEstimatedValue] = useState<number | null>(null);
   const [currentStep, setCurrentStep] = useState(1);
+  const [formData, setFormData] = useState<ValuationFormData | null>(null);
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const form = useForm<ValuationFormData>({
     resolver: zodResolver(valuationSchema),
@@ -57,11 +64,53 @@ export default function ValuationForm() {
       const response = await apiRequest("POST", "/api/trade-ins/calculate", data);
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       setEstimatedValue(data.estimatedValue);
+      setFormData(variables);
       setCurrentStep(3);
     },
   });
+
+  const createTradeInMutation = useMutation({
+    mutationFn: async (data: ValuationFormData & { estimatedValue: number }) => {
+      const response = await apiRequest("POST", "/api/trade-ins", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/trade-ins'] });
+      toast({
+        title: "¡Trade-in creado!",
+        description: "Tu solicitud ha sido enviada. Puedes verla en tu dashboard.",
+      });
+      setLocation("/dashboard");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo crear el trade-in. Intenta de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAcceptOffer = () => {
+    if (!user) {
+      toast({
+        title: "Inicia sesión",
+        description: "Necesitas iniciar sesión para aceptar la oferta.",
+        variant: "destructive",
+      });
+      setLocation("/auth");
+      return;
+    }
+
+    if (formData && estimatedValue) {
+      createTradeInMutation.mutate({
+        ...formData,
+        estimatedValue,
+      });
+    }
+  };
 
   const onSubmit = (data: ValuationFormData) => {
     calculateMutation.mutate(data);
@@ -488,10 +537,12 @@ export default function ValuationForm() {
                 <div className="space-y-3">
                   <Button
                     type="button"
+                    onClick={handleAcceptOffer}
+                    disabled={createTradeInMutation.isPending}
                     className="w-full h-12 bg-gradient-to-r from-secondary to-accent hover:opacity-90 text-white font-semibold shadow-lg"
                     data-testid="button-accept-offer"
                   >
-                    Aceptar oferta y continuar
+                    {createTradeInMutation.isPending ? "Procesando..." : "Aceptar oferta y continuar"}
                   </Button>
                   <Button
                     type="button"

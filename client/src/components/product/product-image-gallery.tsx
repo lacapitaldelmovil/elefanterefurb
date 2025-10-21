@@ -186,15 +186,13 @@ export default function ProductImageGallery({
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null);
     setTouchStart(e.targetTouches[0].clientX);
-    e.preventDefault();
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     setTouchEnd(e.targetTouches[0].clientX);
-    e.preventDefault();
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchEnd = () => {
     if (!touchStart || !touchEnd) return;
     
     const distance = touchStart - touchEnd;
@@ -206,8 +204,6 @@ export default function ProductImageGallery({
     } else if (isRightSwipe) {
       prevImage();
     }
-    
-    e.preventDefault();
   };
 
   // Teclado navigation
@@ -256,7 +252,13 @@ export default function ProductImageGallery({
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          onClick={() => setIsZoomed(true)}
+          onClick={(e) => {
+            // Solo hacer zoom si se hace clic en la imagen, no en los botones
+            const target = e.target as HTMLElement;
+            if (!target.closest('button')) {
+              setIsZoomed(true);
+            }
+          }}
         >
           {/* Loading skeleton */}
           {isLoading && (
@@ -359,7 +361,11 @@ export default function ProductImageGallery({
                   ? "border-primary shadow-lg scale-105 ring-2 ring-primary/30" 
                   : "border-gray-200 hover:border-gray-300 hover:scale-105"
               )}
-              onClick={() => goToImage(index)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                goToImage(index);
+              }}
               data-testid={`thumbnail-${productId}-${index}`}
             >
               <img

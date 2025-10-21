@@ -50,7 +50,8 @@ import {
   FileText,
   Image as ImageIcon,
   Truck,
-  CreditCard
+  CreditCard,
+  Settings
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -58,6 +59,8 @@ import useStockMonitor from "@/hooks/use-stock-monitor";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { ShippingMethodsManager } from "@/components/admin/shipping-methods-manager";
 import { PaymentMethodsManager } from "@/components/admin/payment-methods-manager";
+import { TradeInPricingConfigManager } from "@/components/admin/tradein-pricing-config";
+import { IPhoneImagesManager } from "@/components/admin/iphone-images-manager";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -134,6 +137,8 @@ const toNumber = (value: unknown): number => {
 };
 
 const formatAmount = (value: unknown): string => toNumber(value).toFixed(2);
+
+const getStringField = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 // ERROR MESSAGES CONSTANTS
 const ERROR_MESSAGES = {
@@ -284,6 +289,12 @@ export default function AdminDashboard() {
   const [trackingNumber, setTrackingNumber] = useState<string>("");
   const [orderStatus, setOrderStatus] = useState<string>("");
 
+  // Enterprise filters state
+  const [enterpriseStatusFilter, setEnterpriseStatusFilter] = useState<string>("all");
+  const [enterpriseSearchTerm, setEnterpriseSearchTerm] = useState<string>("");
+  const [quotesStatusFilter, setQuotesStatusFilter] = useState<string>("all");
+  const [quotesSearchTerm, setQuotesSearchTerm] = useState<string>("");
+
   // Analytics state
   const [analyticsDateRange, setAnalyticsDateRange] = useState<DateRange>({
     from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Last 30 days
@@ -331,6 +342,10 @@ export default function AdminDashboard() {
 
   const { data: enterpriseRequests = [], isLoading: enterpriseRequestsLoading } = useQuery<EnterpriseRequest[]>({
     queryKey: ['/api/admin/enterprise/requests'],
+  });
+
+  const { data: adminTradeIns = [], isLoading: adminTradeInsLoading } = useQuery<TradeIn[]>({
+    queryKey: ['/api/admin/trade-ins'],
   });
 
   const { data: enterpriseQuotes = [], isLoading: enterpriseQuotesLoading } = useQuery<EnterpriseQuote[]>({
@@ -790,6 +805,14 @@ export default function AdminDashboard() {
               <TabsTrigger value="stock" data-testid="tab-stock" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
                 <Warehouse className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
                 Stock
+              </TabsTrigger>
+              <TabsTrigger value="tradein-config" data-testid="tab-tradein-config" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <Settings className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Trade-In Config
+              </TabsTrigger>
+              <TabsTrigger value="product-images" data-testid="tab-product-images" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
+                <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
+                Imágenes iPhone
               </TabsTrigger>
               <TabsTrigger value="analytics" data-testid="tab-analytics" className="data-[state=active]:bg-background flex-shrink-0 text-xs sm:text-sm">
                 <BarChart3 className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
@@ -2017,6 +2040,16 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          {/* Trade-In Pricing Config Tab */}
+          <TabsContent value="tradein-config" className="space-y-4">
+            <TradeInPricingConfigManager />
+          </TabsContent>
+
+          {/* Product Images Manager Tab */}
+          <TabsContent value="product-images" className="space-y-4">
+            <IPhoneImagesManager />
+          </TabsContent>
+
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
             <div className="flex justify-between items-center">
@@ -2433,98 +2466,1148 @@ export default function AdminDashboard() {
           </TabsContent>
 
           {/* Enterprise Requests Tab */}
-          <TabsContent value="enterprise" className="space-y-4">
+          <TabsContent value="enterprise" className="space-y-6">
+            {/* Header con Estadísticas Empresariales */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900 border-blue-200 dark:border-blue-800">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                    Solicitudes Totales
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-blue-900 dark:text-blue-100">
+                    {enterpriseRequests.length}
+                  </div>
+                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                    {enterpriseRequests.filter(r => r.status === 'pending').length} pendientes
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 border-green-200 dark:border-green-800">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium text-green-700 dark:text-green-300">
+                    Cotizaciones Activas
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-green-900 dark:text-green-100">
+                    {enterpriseQuotes.filter(q => q.status === 'pending' || q.status === 'sent').length}
+                  </div>
+                  <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                    {enterpriseQuotes.length} totales
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950 dark:to-purple-900 border-purple-200 dark:border-purple-800">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium text-purple-700 dark:text-purple-300">
+                    Volumen Estimado
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-purple-900 dark:text-purple-100">
+                    {enterpriseRequests.reduce((sum, r) => sum + (r.estimatedQuantity || 0), 0)}
+                  </div>
+                  <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">
+                    dispositivos solicitados
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900 border-orange-200 dark:border-orange-800">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium text-orange-700 dark:text-orange-300">
+                    Valor Potencial
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-orange-900 dark:text-orange-100">
+                    {formatPrice(enterpriseQuotes.reduce((sum, q) => sum + (parseFloat(q.total) || 0), 0))}
+                  </div>
+                  <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
+                    en cotizaciones
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Panel de Análisis y Métricas Avanzadas */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Gráfico de Estado de Solicitudes */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <BarChart3 className="w-5 h-5" />
+                    Estado de Solicitudes
+                  </CardTitle>
+                  <CardDescription>Distribución por estado</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {[
+                      { status: 'pending', label: 'Pendientes', color: 'bg-yellow-500', textColor: 'text-yellow-600' },
+                      { status: 'contacted', label: 'Contactados', color: 'bg-blue-500', textColor: 'text-blue-600' },
+                      { status: 'completed', label: 'Completados', color: 'bg-green-500', textColor: 'text-green-600' },
+                      { status: 'rejected', label: 'Rechazados', color: 'bg-red-500', textColor: 'text-red-600' },
+                    ].map(({ status, label, color, textColor }) => {
+                      const count = enterpriseRequests.filter(r => r.status === status).length;
+                      const percentage = enterpriseRequests.length > 0 
+                        ? ((count / enterpriseRequests.length) * 100).toFixed(0)
+                        : 0;
+                      
+                      return (
+                        <div key={status}>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-sm font-medium">{label}</span>
+                            <span className={`text-sm font-bold ${textColor}`}>
+                              {count} ({percentage}%)
+                            </span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-2.5">
+                            <div 
+                              className={`${color} h-2.5 rounded-full transition-all duration-500`}
+                              style={{ width: `${percentage}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Top Empresas por Volumen */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <TrendingUp className="w-5 h-5" />
+                    Top Empresas por Volumen
+                  </CardTitle>
+                  <CardDescription>Mayores solicitudes de dispositivos</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {enterpriseRequests
+                      .sort((a, b) => (b.estimatedQuantity || 0) - (a.estimatedQuantity || 0))
+                      .slice(0, 5)
+                      .map((request, index) => (
+                        <div key={request.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
+                              index === 0 ? 'bg-yellow-500 text-white' :
+                              index === 1 ? 'bg-gray-400 text-white' :
+                              index === 2 ? 'bg-orange-600 text-white' :
+                              'bg-muted text-muted-foreground'
+                            }`}>
+                              #{index + 1}
+                            </div>
+                            <div>
+                              <div className="font-medium text-sm">{request.companyName}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {request.contactName}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-bold text-lg">{request.estimatedQuantity}</div>
+                            <div className="text-xs text-muted-foreground">dispositivos</div>
+                          </div>
+                        </div>
+                      ))}
+                    {enterpriseRequests.length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground text-sm">
+                        No hay datos disponibles
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Métricas de Conversión */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Package className="w-5 h-5" />
+                    Tasa de Conversión
+                  </CardTitle>
+                  <CardDescription>De solicitud a cotización</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {(() => {
+                      const totalRequests = enterpriseRequests.length;
+                      const completedRequests = enterpriseRequests.filter(r => r.status === 'completed').length;
+                      const totalQuotes = enterpriseQuotes.length;
+                      const acceptedQuotes = enterpriseQuotes.filter(q => q.status === 'accepted').length;
+                      
+                      const conversionRate = totalRequests > 0 
+                        ? ((completedRequests / totalRequests) * 100).toFixed(1)
+                        : 0;
+                      
+                      const acceptanceRate = totalQuotes > 0
+                        ? ((acceptedQuotes / totalQuotes) * 100).toFixed(1)
+                        : 0;
+
+                      return (
+                        <>
+                          <div className="p-4 rounded-lg bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900">
+                            <div className="text-sm text-blue-700 dark:text-blue-300 mb-1">
+                              Solicitudes Completadas
+                            </div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-3xl font-bold text-blue-900 dark:text-blue-100">
+                                {conversionRate}%
+                              </span>
+                              <span className="text-sm text-blue-600 dark:text-blue-400">
+                                {completedRequests} de {totalRequests}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-lg bg-gradient-to-r from-green-50 to-green-100 dark:from-green-950 dark:to-green-900">
+                            <div className="text-sm text-green-700 dark:text-green-300 mb-1">
+                              Cotizaciones Aceptadas
+                            </div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-3xl font-bold text-green-900 dark:text-green-100">
+                                {acceptanceRate}%
+                              </span>
+                              <span className="text-sm text-green-600 dark:text-green-400">
+                                {acceptedQuotes} de {totalQuotes}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="p-3 rounded-lg bg-muted">
+                              <div className="text-xs text-muted-foreground mb-1">Promedio Dispositivos</div>
+                              <div className="text-xl font-bold">
+                                {totalRequests > 0 
+                                  ? Math.round(enterpriseRequests.reduce((sum, r) => sum + (r.estimatedQuantity || 0), 0) / totalRequests)
+                                  : 0}
+                              </div>
+                            </div>
+                            <div className="p-3 rounded-lg bg-muted">
+                              <div className="text-xs text-muted-foreground mb-1">Valor Promedio</div>
+                              <div className="text-xl font-bold">
+                                {totalQuotes > 0 
+                                  ? formatPrice(enterpriseQuotes.reduce((sum, q) => sum + (parseFloat(q.total) || 0), 0) / totalQuotes)
+                                  : formatPrice(0)}
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Actividad Reciente */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <History className="w-5 h-5" />
+                    Actividad Reciente
+                  </CardTitle>
+                  <CardDescription>Últimas actualizaciones</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {[...enterpriseRequests]
+                      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+                      .slice(0, 5)
+                      .map((request) => (
+                        <div key={request.id} className="flex items-start gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
+                            request.status === 'pending' ? 'bg-yellow-500' :
+                            request.status === 'contacted' ? 'bg-blue-500' :
+                            request.status === 'completed' ? 'bg-green-500' :
+                            'bg-red-500'
+                          }`} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">
+                              {request.companyName}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {request.estimatedQuantity} dispositivos • {
+                                request.createdAt 
+                                  ? new Date(request.createdAt).toLocaleDateString('es-ES', { 
+                                      day: 'numeric', 
+                                      month: 'short' 
+                                    })
+                                  : 'Fecha no disponible'
+                              }
+                            </p>
+                          </div>
+                          <Badge variant="outline" className="flex-shrink-0 text-xs">
+                            {request.status === 'pending' ? '⏳' :
+                             request.status === 'contacted' ? '📞' :
+                             request.status === 'completed' ? '✅' : '❌'}
+                          </Badge>
+                        </div>
+                      ))}
+                    {enterpriseRequests.length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground text-sm">
+                        No hay actividad reciente
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Solicitudes Empresariales Mejoradas */}
             <Card>
               <CardHeader>
-                <CardTitle>Solicitudes Empresariales</CardTitle>
-                <CardDescription>
-                  Gestiona las solicitudes de empresas interesadas en compras al por mayor
-                </CardDescription>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Package className="w-5 h-5" />
+                      Solicitudes Empresariales
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      Gestiona las solicitudes de empresas interesadas en compras al por mayor
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      placeholder="🔍 Buscar empresa..."
+                      className="w-[200px]"
+                      value={enterpriseSearchTerm}
+                      onChange={(e) => setEnterpriseSearchTerm(e.target.value)}
+                    />
+                    <Select 
+                      value={enterpriseStatusFilter} 
+                      onValueChange={setEnterpriseStatusFilter}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Filtrar por estado" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">📋 Todos los estados</SelectItem>
+                        <SelectItem value="pending">⏳ Pendientes</SelectItem>
+                        <SelectItem value="contacted">📞 Contactados</SelectItem>
+                        <SelectItem value="completed">✅ Completados</SelectItem>
+                        <SelectItem value="rejected">❌ Rechazados</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        const csvData = enterpriseRequests.map(r => ({
+                          Empresa: r.companyName,
+                          Contacto: r.contactName,
+                          Email: r.email,
+                          Telefono: r.phone || '',
+                          Empleados: r.employeeCount,
+                          Cantidad: r.estimatedQuantity,
+                          Presupuesto: (r as any).budget || '',
+                          Estado: r.status,
+                          Fecha: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ''
+                        }));
+                        
+                        const csv = [
+                          Object.keys(csvData[0] || {}).join(','),
+                          ...csvData.map(row => Object.values(row).join(','))
+                        ].join('\n');
+                        
+                        const blob = new Blob([csv], { type: 'text/csv' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `solicitudes_empresariales_${new Date().toISOString().split('T')[0]}.csv`;
+                        a.click();
+                        
+                        toast({
+                          title: "✅ Exportado",
+                          description: "Datos exportados a CSV correctamente"
+                        });
+                      }}
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      Exportar CSV
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {enterpriseRequestsLoading ? (
+                  <div className="text-center py-12">
+                    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                    <p className="text-muted-foreground">Cargando solicitudes...</p>
+                  </div>
+                ) : (() => {
+                  // Filtrar solicitudes
+                  const filteredRequests = enterpriseRequests.filter(request => {
+                    const matchesStatus = enterpriseStatusFilter === 'all' || request.status === enterpriseStatusFilter;
+                    const matchesSearch = enterpriseSearchTerm === '' || 
+                      request.companyName?.toLowerCase().includes(enterpriseSearchTerm.toLowerCase()) ||
+                      request.contactName?.toLowerCase().includes(enterpriseSearchTerm.toLowerCase()) ||
+                      request.email?.toLowerCase().includes(enterpriseSearchTerm.toLowerCase());
+                    return matchesStatus && matchesSearch;
+                  });
+
+                  return filteredRequests.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <Package className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                      <h3 className="text-lg font-semibold mb-2">
+                        {enterpriseSearchTerm || enterpriseStatusFilter !== 'all' 
+                          ? 'No se encontraron resultados' 
+                          : 'No hay solicitudes empresariales'}
+                      </h3>
+                      <p className="text-sm">
+                        {enterpriseSearchTerm || enterpriseStatusFilter !== 'all'
+                          ? 'Intenta ajustar los filtros de búsqueda'
+                          : 'Las nuevas solicitudes aparecerán aquí'}
+                      </p>
+                      {(enterpriseSearchTerm || enterpriseStatusFilter !== 'all') && (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="mt-4"
+                          onClick={() => {
+                            setEnterpriseSearchTerm('');
+                            setEnterpriseStatusFilter('all');
+                          }}
+                        >
+                          Limpiar filtros
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mb-4 flex items-center justify-between px-2">
+                        <div className="text-sm text-muted-foreground">
+                          Mostrando <span className="font-semibold text-foreground">{filteredRequests.length}</span> de <span className="font-semibold text-foreground">{enterpriseRequests.length}</span> solicitudes
+                        </div>
+                        {(enterpriseSearchTerm || enterpriseStatusFilter !== 'all') && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => {
+                              setEnterpriseSearchTerm('');
+                              setEnterpriseStatusFilter('all');
+                            }}
+                          >
+                            Limpiar filtros
+                          </Button>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="min-w-[200px]">Empresa</TableHead>
+                              <TableHead className="min-w-[150px]">Contacto</TableHead>
+                              <TableHead className="min-w-[180px]">Email / Teléfono</TableHead>
+                              <TableHead className="min-w-[100px]">Empleados</TableHead>
+                              <TableHead className="min-w-[120px]">Cantidad</TableHead>
+                              <TableHead className="min-w-[150px]">Presupuesto</TableHead>
+                              <TableHead className="min-w-[100px]">Estado</TableHead>
+                              <TableHead className="min-w-[120px]">Fecha</TableHead>
+                              <TableHead className="min-w-[250px]">Acciones</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {filteredRequests.map((request) => (
+                          <TableRow key={request.id} data-testid={`row-enterprise-${request.id}`} className="hover:bg-muted/50">
+                            <TableCell>
+                              <div className="flex items-start gap-3">
+                                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                  <Package className="w-5 h-5 text-primary" />
+                                </div>
+                                <div>
+                                  <div className="font-medium">{request.companyName}</div>
+                                  {(request as any).industry && (
+                                    <Badge variant="outline" className="mt-1 text-xs">
+                                      {(request as any).industry}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="font-medium">{request.contactName}</div>
+                              {(request as any).position && (
+                                <div className="text-xs text-muted-foreground">{(request as any).position}</div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1">
+                                <div className="text-sm">{request.email}</div>
+                                {request.phone && (
+                                  <div className="text-xs text-muted-foreground">{request.phone}</div>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {request.employeeCount}+ empleados
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1">
+                                <Smartphone className="w-4 h-4 text-muted-foreground" />
+                                <span className="font-semibold">{request.estimatedQuantity}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {(request as any).budget ? (
+                                <div className="font-medium text-green-600 dark:text-green-400">
+                                  {formatPrice((request as any).budget)}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground text-sm">No especificado</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge 
+                                variant={
+                                  request.status === 'pending' ? 'secondary' :
+                                  request.status === 'contacted' ? 'default' :
+                                  request.status === 'completed' ? 'default' : 
+                                  request.status === 'rejected' ? 'destructive' : 'secondary'
+                                }
+                                className="min-w-[90px] justify-center"
+                              >
+                                {request.status === 'pending' ? '⏳ Pendiente' :
+                                 request.status === 'contacted' ? '📞 Contactado' :
+                                 request.status === 'completed' ? '✅ Completado' :
+                                 request.status === 'rejected' ? '❌ Rechazado' : request.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="text-sm">
+                                {request.createdAt ? new Date(request.createdAt).toLocaleDateString('es-ES', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric'
+                                }) : 'N/A'}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {request.createdAt ? new Date(request.createdAt).toLocaleTimeString('es-ES', {
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                }) : ''}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-2">
+                                <Select
+                                  defaultValue={request.status || 'pending'}
+                                  onValueChange={(value) => {
+                                    apiRequest('PATCH', `/api/admin/enterprise/requests/${request.id}`, { status: value })
+                                      .then(() => {
+                                        queryClient.invalidateQueries({ queryKey: ['/api/admin/enterprise/requests'] });
+                                        toast({
+                                          title: "✅ Estado actualizado",
+                                          description: `La solicitud de ${request.companyName} ha sido actualizada`,
+                                        });
+                                      })
+                                      .catch((error) => {
+                                        toast({
+                                          title: "❌ Error",
+                                          description: error.message || "No se pudo actualizar el estado",
+                                          variant: "destructive",
+                                        });
+                                      });
+                                  }}
+                                >
+                                  <SelectTrigger className="w-full" data-testid={`select-status-${request.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="pending">⏳ Pendiente</SelectItem>
+                                    <SelectItem value="contacted">📞 Contactado</SelectItem>
+                                    <SelectItem value="completed">✅ Completado</SelectItem>
+                                    <SelectItem value="rejected">❌ Rechazado</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1"
+                                    onClick={() => {
+                                      toast({
+                                        title: "📧 Enviar email",
+                                        description: `Abriendo cliente de email para ${request.email}`,
+                                      });
+                                      window.location.href = `mailto:${request.email}?subject=Solicitud Empresarial - ${request.companyName}`;
+                                    }}
+                                  >
+                                    <FileText className="w-3 h-3 mr-1" />
+                                    Email
+                                  </Button>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    className="flex-1"
+                                    onClick={() => {
+                                      toast({
+                                        title: "📝 Crear cotización",
+                                        description: `Preparando cotización para ${request.companyName}`,
+                                      });
+                                    }}
+                                  >
+                                    <Plus className="w-3 h-3 mr-1" />
+                                    Cotizar
+                                  </Button>
+                                </div>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+
+            {/* Cotizaciones Empresariales Mejoradas */}
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="w-5 h-5" />
+                      Cotizaciones Empresariales
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      Gestiona las cotizaciones enviadas a empresas
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      placeholder="🔍 Buscar cotización..."
+                      className="w-[200px]"
+                      value={quotesSearchTerm}
+                      onChange={(e) => setQuotesSearchTerm(e.target.value)}
+                    />
+                    <Select 
+                      value={quotesStatusFilter} 
+                      onValueChange={setQuotesStatusFilter}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Filtrar por estado" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">📋 Todos los estados</SelectItem>
+                        <SelectItem value="draft">📝 Borradores</SelectItem>
+                        <SelectItem value="sent">📤 Enviadas</SelectItem>
+                        <SelectItem value="accepted">✅ Aceptadas</SelectItem>
+                        <SelectItem value="rejected">❌ Rechazadas</SelectItem>
+                        <SelectItem value="expired">⏰ Expiradas</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        toast({
+                          title: "📝 Nueva Cotización",
+                          description: "Funcionalidad para crear cotización en desarrollo"
+                        });
+                      }}
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Nueva
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        toast({
+                          title: "📄 Exportar PDF",
+                          description: "Funcionalidad de exportación en desarrollo"
+                        });
+                      }}
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      Exportar
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {enterpriseQuotesLoading ? (
+                  <div className="text-center py-12">
+                    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                    <p className="text-muted-foreground">Cargando cotizaciones...</p>
+                  </div>
+                ) : (() => {
+                  // Filtrar cotizaciones
+                  const filteredQuotes = enterpriseQuotes.filter(quote => {
+                    const matchesStatus = quotesStatusFilter === 'all' || quote.status === quotesStatusFilter;
+                    const matchesSearch = quotesSearchTerm === '' || 
+                      quote.quoteNumber?.toLowerCase().includes(quotesSearchTerm.toLowerCase()) ||
+                      quote.companyName?.toLowerCase().includes(quotesSearchTerm.toLowerCase()) ||
+                      quote.email?.toLowerCase().includes(quotesSearchTerm.toLowerCase());
+                    return matchesStatus && matchesSearch;
+                  });
+
+                  return filteredQuotes.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <FileText className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                      <h3 className="text-lg font-semibold mb-2">
+                        {quotesSearchTerm || quotesStatusFilter !== 'all'
+                          ? 'No se encontraron resultados'
+                          : 'No hay cotizaciones empresariales'}
+                      </h3>
+                      <p className="text-sm mb-4">
+                        {quotesSearchTerm || quotesStatusFilter !== 'all'
+                          ? 'Intenta ajustar los filtros de búsqueda'
+                          : 'Crea cotizaciones personalizadas para tus clientes empresariales'}
+                      </p>
+                      {(quotesSearchTerm || quotesStatusFilter !== 'all') ? (
+                        <Button 
+                          variant="outline" 
+                          onClick={() => {
+                            setQuotesSearchTerm('');
+                            setQuotesStatusFilter('all');
+                          }}
+                        >
+                          Limpiar filtros
+                        </Button>
+                      ) : (
+                        <Button variant="default">
+                          <Plus className="w-4 h-4 mr-2" />
+                          Crear Primera Cotización
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mb-4 flex items-center justify-between px-2">
+                        <div className="text-sm text-muted-foreground">
+                          Mostrando <span className="font-semibold text-foreground">{filteredQuotes.length}</span> de <span className="font-semibold text-foreground">{enterpriseQuotes.length}</span> cotizaciones
+                        </div>
+                        {(quotesSearchTerm || quotesStatusFilter !== 'all') && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => {
+                              setQuotesSearchTerm('');
+                              setQuotesStatusFilter('all');
+                            }}
+                          >
+                            Limpiar filtros
+                          </Button>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="min-w-[150px]">Número</TableHead>
+                              <TableHead className="min-w-[200px]">Empresa</TableHead>
+                              <TableHead className="min-w-[100px]">Items</TableHead>
+                              <TableHead className="min-w-[120px]">Subtotal</TableHead>
+                              <TableHead className="min-w-[120px]">Descuento</TableHead>
+                              <TableHead className="min-w-[140px]">Total</TableHead>
+                              <TableHead className="min-w-[130px]">Válida hasta</TableHead>
+                              <TableHead className="min-w-[120px]">Estado</TableHead>
+                              <TableHead className="min-w-[120px]">Fecha</TableHead>
+                              <TableHead className="min-w-[200px]">Acciones</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                      <TableBody>
+                        {enterpriseQuotes.map((quote) => {
+                          const isExpired = quote.validUntil && new Date(quote.validUntil) < new Date();
+                          const discountPercent = quote.subtotal && quote.discount 
+                            ? ((parseFloat(quote.discount) / parseFloat(quote.subtotal)) * 100).toFixed(0)
+                            : 0;
+
+                          return (
+                            <TableRow key={quote.id} data-testid={`row-quote-${quote.id}`} className="hover:bg-muted/50">
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-8 h-8 rounded bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center">
+                                    <FileText className="w-4 h-4 text-primary" />
+                                  </div>
+                                  <div>
+                                    <div className="font-mono text-sm font-bold">{quote.quoteNumber}</div>
+                                    {isExpired && (
+                                      <Badge variant="destructive" className="text-xs mt-1">
+                                        Expirada
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="font-medium">{quote.companyName || 'Sin especificar'}</div>
+                                {quote.email && (
+                                  <div className="text-xs text-muted-foreground">{quote.email}</div>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-1">
+                                  <Package className="w-4 h-4 text-muted-foreground" />
+                                  <span className="font-semibold">{Array.isArray(quote.items) ? quote.items.length : 0}</span>
+                                  <span className="text-xs text-muted-foreground">items</span>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="text-sm text-muted-foreground">
+                                  {formatPrice(quote.subtotal)}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {quote.discount && parseFloat(quote.discount) > 0 ? (
+                                  <div>
+                                    <div className="font-medium text-red-600 dark:text-red-400">
+                                      -{formatPrice(quote.discount)}
+                                    </div>
+                                    <Badge variant="outline" className="text-xs mt-1">
+                                      {discountPercent}% OFF
+                                    </Badge>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground text-sm">Sin descuento</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="font-bold text-lg text-green-600 dark:text-green-400">
+                                  {formatPrice(parseFloat(quote.total) || 0)}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {quote.validUntil ? (
+                                  <div className={isExpired ? 'text-red-600 dark:text-red-400' : ''}>
+                                    <div className="text-sm font-medium">
+                                      {new Date(quote.validUntil).toLocaleDateString('es-ES', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                        year: 'numeric'
+                                      })}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {isExpired ? '⚠️ Expirada' : '✅ Vigente'}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground text-sm">Sin fecha</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    quote.status === 'draft' ? 'outline' :
+                                    quote.status === 'sent' ? 'secondary' :
+                                    quote.status === 'accepted' ? 'default' :
+                                    quote.status === 'rejected' ? 'destructive' : 'outline'
+                                  }
+                                  className="min-w-[90px] justify-center"
+                                >
+                                  {quote.status === 'draft' ? '📝 Borrador' :
+                                   quote.status === 'sent' ? '📤 Enviada' :
+                                   quote.status === 'accepted' ? '✅ Aceptada' :
+                                   quote.status === 'rejected' ? '❌ Rechazada' :
+                                   quote.status === 'expired' ? '⏰ Expirada' : quote.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="text-sm">
+                                  {quote.createdAt ? new Date(quote.createdAt).toLocaleDateString('es-ES', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric'
+                                  }) : 'N/A'}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col gap-2">
+                                  <Select
+                                    defaultValue={quote.status || 'draft'}
+                                    onValueChange={(value) => {
+                                      apiRequest('PATCH', `/api/admin/enterprise/quotes/${quote.id}`, { status: value })
+                                        .then(() => {
+                                          queryClient.invalidateQueries({ queryKey: ['/api/admin/enterprise/quotes'] });
+                                          toast({
+                                            title: "✅ Estado actualizado",
+                                            description: `Cotización ${quote.quoteNumber} actualizada`,
+                                          });
+                                        })
+                                        .catch((error) => {
+                                          toast({
+                                            title: "❌ Error",
+                                            description: error.message || "No se pudo actualizar el estado",
+                                            variant: "destructive",
+                                          });
+                                        });
+                                    }}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="draft">📝 Borrador</SelectItem>
+                                      <SelectItem value="sent">📤 Enviada</SelectItem>
+                                      <SelectItem value="accepted">✅ Aceptada</SelectItem>
+                                      <SelectItem value="rejected">❌ Rechazada</SelectItem>
+                                      <SelectItem value="expired">⏰ Expirada</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  <div className="flex gap-1">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="flex-1"
+                                      onClick={() => {
+                                        toast({
+                                          title: "👁️ Ver detalles",
+                                          description: `Mostrando cotización ${quote.quoteNumber}`,
+                                        });
+                                      }}
+                                    >
+                                      <Eye className="w-3 h-3 mr-1" />
+                                      Ver
+                                    </Button>
+                                    <Button
+                                      variant="default"
+                                      size="sm"
+                                      className="flex-1"
+                                      onClick={() => {
+                                        toast({
+                                          title: "📄 Descargar PDF",
+                                          description: `Generando PDF de ${quote.quoteNumber}`,
+                                        });
+                                      }}
+                                    >
+                                      <Upload className="w-3 h-3 mr-1" />
+                                      PDF
+                                    </Button>
+                                  </div>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Trade-ins Tab */}
+          <TabsContent value="trade-ins" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Solicitudes de Trade-in</CardTitle>
+                <CardDescription>
+                  Gestiona las solicitudes de intercambio de dispositivos de los usuarios
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {adminTradeInsLoading ? (
                   <div className="text-center py-8">Cargando solicitudes...</div>
-                ) : enterpriseRequests.length === 0 ? (
+                ) : adminTradeIns.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
-                    No hay solicitudes empresariales
+                    <Smartphone className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No hay solicitudes de trade-in</p>
                   </div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Empresa</TableHead>
-                        <TableHead>Contacto</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Empleados</TableHead>
-                        <TableHead>Cantidad</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Acciones</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {enterpriseRequests.map((request) => (
-                        <TableRow key={request.id} data-testid={`row-enterprise-${request.id}`}>
-                          <TableCell className="font-medium">{request.companyName}</TableCell>
-                          <TableCell>{request.contactName}</TableCell>
-                          <TableCell>{request.email}</TableCell>
-                          <TableCell>{request.employeeCount}</TableCell>
-                          <TableCell>{request.estimatedQuantity} dispositivos</TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant={
-                                request.status === 'pending' ? 'secondary' :
-                                request.status === 'contacted' ? 'default' :
-                                request.status === 'completed' ? 'default' : 'secondary'
-                              }
-                            >
-                              {request.status === 'pending' ? 'Pendiente' :
-                               request.status === 'contacted' ? 'Contactado' :
-                               request.status === 'completed' ? 'Completado' :
-                               request.status === 'rejected' ? 'Rechazado' : request.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            {request.createdAt ? new Date(request.createdAt).toLocaleDateString('es-ES') : 'N/A'}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <Select
-                                defaultValue={request.status || 'pending'}
-                                onValueChange={(value) => {
-                                  apiRequest('PATCH', `/api/admin/enterprise/requests/${request.id}`, { status: value })
-                                    .then(() => {
-                                      queryClient.invalidateQueries({ queryKey: ['/api/admin/enterprise/requests'] });
-                                      toast({
-                                        title: "Estado actualizado",
-                                        description: "El estado de la solicitud se ha actualizado correctamente",
-                                      });
-                                    })
-                                    .catch((error) => {
-                                      toast({
-                                        title: "Error",
-                                        description: error.message || "No se pudo actualizar el estado",
-                                        variant: "destructive",
-                                      });
-                                    });
-                                }}
-                              >
-                                <SelectTrigger className="w-32" data-testid={`select-status-${request.id}`}>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="pending">Pendiente</SelectItem>
-                                  <SelectItem value="contacted">Contactado</SelectItem>
-                                  <SelectItem value="completed">Completado</SelectItem>
-                                  <SelectItem value="rejected">Rechazado</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </TableCell>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Usuario</TableHead>
+                          <TableHead>Dispositivo</TableHead>
+                          <TableHead>Almacenamiento</TableHead>
+                          <TableHead>Condición</TableHead>
+                          <TableHead>Batería</TableHead>
+                          <TableHead>Valor Estimado</TableHead>
+                          <TableHead>Valor Aprobado</TableHead>
+                          <TableHead>Estado</TableHead>
+                          <TableHead>Fecha</TableHead>
+                          <TableHead>Acciones</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {adminTradeIns.map((tradeIn) => (
+                          <TableRow key={tradeIn.id} data-testid={`row-tradein-${tradeIn.id}`}>
+                            <TableCell className="font-mono text-xs">
+                              {tradeIn.id.slice(-8)}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {tradeIn.customerEmail}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              {tradeIn.deviceModel.replace(/-/g, ' ').toUpperCase()}
+                            </TableCell>
+                            <TableCell>{tradeIn.deviceStorage}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="capitalize">
+                                {tradeIn.deviceCondition === 'excellent' ? 'Excelente' :
+                                 tradeIn.deviceCondition === 'good' ? 'Bueno' : 'Regular'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {tradeIn.batteryHealth || 'N/A'}
+                            </TableCell>
+                            <TableCell className="font-semibold text-secondary">
+                              €{tradeIn.estimatedValue || '0.00'}
+                            </TableCell>
+                            <TableCell className="font-semibold text-green-600">
+                              {tradeIn.approvedValue ? `€${tradeIn.approvedValue}` : '-'}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  tradeIn.status === 'pending' ? 'secondary' :
+                                  tradeIn.status === 'approved' ? 'default' :
+                                  tradeIn.status === 'rejected' ? 'destructive' :
+                                  tradeIn.status === 'completed' ? 'default' : 'outline'
+                                }
+                              >
+                                {tradeIn.status === 'pending' ? 'Pendiente' :
+                                 tradeIn.status === 'approved' ? 'Aprobado' :
+                                 tradeIn.status === 'rejected' ? 'Rechazado' :
+                                 tradeIn.status === 'shipped' ? 'Enviado' :
+                                 tradeIn.status === 'received' ? 'Recibido' :
+                                 tradeIn.status === 'completed' ? 'Completado' : tradeIn.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {tradeIn.createdAt ? new Date(tradeIn.createdAt).toLocaleDateString('es-ES') : 'N/A'}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Dialog>
+                                  <DialogTrigger asChild>
+                                    <Button variant="outline" size="sm" data-testid={`btn-view-${tradeIn.id}`}>
+                                      <Eye className="w-3 h-3" />
+                                    </Button>
+                                  </DialogTrigger>
+                                  <DialogContent className="max-w-2xl">
+                                    <DialogHeader>
+                                      <DialogTitle>Detalles del Trade-in</DialogTitle>
+                                      <DialogDescription>
+                                        Información completa del dispositivo
+                                      </DialogDescription>
+                                    </DialogHeader>
+                                    <div className="grid grid-cols-2 gap-4 py-4">
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Usuario</p>
+                                        <p className="font-medium">{tradeIn.customerEmail}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">ID Solicitud</p>
+                                        <p className="font-mono text-sm">{tradeIn.id}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Modelo</p>
+                                        <p className="font-medium">{tradeIn.deviceModel.replace(/-/g, ' ')}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Almacenamiento</p>
+                                        <p className="font-medium">{tradeIn.deviceStorage}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Condición General</p>
+                                        <p className="font-medium capitalize">{tradeIn.deviceCondition}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Batería</p>
+                                        <p className="font-medium">{tradeIn.batteryHealth || 'No especificado'}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">Pantalla</p>
+                                        <p className="font-medium capitalize">{tradeIn.screenCondition || 'No especificado'}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-sm text-muted-foreground">IMEI</p>
+                                        <p className="font-mono text-sm">{tradeIn.imei || 'No proporcionado'}</p>
+                                      </div>
+                                      <div className="col-span-2">
+                                        <p className="text-sm text-muted-foreground mb-2">Accesorios incluidos</p>
+                                        <div className="flex gap-2 flex-wrap">
+                                          {tradeIn.hasOriginalBox && <Badge variant="outline">Caja original</Badge>}
+                                          {tradeIn.hasCharger && <Badge variant="outline">Cargador</Badge>}
+                                          {tradeIn.hasCable && <Badge variant="outline">Cable</Badge>}
+                                          {tradeIn.hasEarphones && <Badge variant="outline">Auriculares</Badge>}
+                                          {!tradeIn.hasOriginalBox && !tradeIn.hasCharger && !tradeIn.hasCable && !tradeIn.hasEarphones && (
+                                            <span className="text-sm text-muted-foreground">Sin accesorios</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                      {tradeIn.additionalNotes && (
+                                        <div className="col-span-2">
+                                          <p className="text-sm text-muted-foreground mb-1">Notas adicionales</p>
+                                          <p className="text-sm p-3 bg-muted rounded-lg">{tradeIn.additionalNotes}</p>
+                                        </div>
+                                      )}
+                                      <div className="col-span-2 border-t pt-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <div>
+                                            <p className="text-sm text-muted-foreground">Valor estimado</p>
+                                            <p className="text-2xl font-bold text-secondary">€{tradeIn.estimatedValue || '0.00'}</p>
+                                          </div>
+                                          {tradeIn.approvedValue && (
+                                            <div>
+                                              <p className="text-sm text-muted-foreground">Valor aprobado</p>
+                                              <p className="text-2xl font-bold text-green-600">€{tradeIn.approvedValue}</p>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </DialogContent>
+                                </Dialog>
+                                
+                                <Select
+                                  defaultValue={tradeIn.status || 'pending'}
+                                  onValueChange={(value) => {
+                                    apiRequest('PATCH', `/api/admin/trade-ins/${tradeIn.id}`, { status: value })
+                                      .then(() => {
+                                        queryClient.invalidateQueries({ queryKey: ['/api/admin/trade-ins'] });
+                                        toast({
+                                          title: "Estado actualizado",
+                                          description: "El estado del trade-in se ha actualizado correctamente",
+                                        });
+                                      })
+                                      .catch((error) => {
+                                        toast({
+                                          title: "Error",
+                                          description: error.message || "No se pudo actualizar el estado",
+                                          variant: "destructive",
+                                        });
+                                      });
+                                  }}
+                                >
+                                  <SelectTrigger className="w-32" data-testid={`select-status-${tradeIn.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="pending">Pendiente</SelectItem>
+                                    <SelectItem value="approved">Aprobado</SelectItem>
+                                    <SelectItem value="rejected">Rechazado</SelectItem>
+                                    <SelectItem value="shipped">Enviado</SelectItem>
+                                    <SelectItem value="received">Recibido</SelectItem>
+                                    <SelectItem value="completed">Completado</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -2894,14 +3977,34 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Shipping Address */}
-                {selectedOrder.shippingAddress && (
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <h3 className="font-semibold text-lg mb-2">Dirección de Envío</h3>
-                    <div className="text-sm space-y-1">
-                      <p>{selectedOrder.shippingAddress}</p>
+                {selectedOrder.shippingAddress && (() => {
+                  const shippingAddress = typeof selectedOrder.shippingAddress === 'object'
+                    ? (selectedOrder.shippingAddress as Record<string, unknown>)
+                    : null;
+                  
+                  return shippingAddress ? (
+                    <div className="border rounded-lg p-4 space-y-2">
+                      <h3 className="font-semibold text-lg mb-2">Dirección de Envío</h3>
+                      <div className="text-sm space-y-1">
+                        <div>
+                          <strong>
+                            {getStringField(shippingAddress['firstName'])} {getStringField(shippingAddress['lastName'])}
+                          </strong>
+                        </div>
+                        <div>{getStringField(shippingAddress['address'])}</div>
+                        <div>
+                          {getStringField(shippingAddress['city'])}{getStringField(shippingAddress['city']) && getStringField(shippingAddress['postalCode']) ? ', ' : ''}{getStringField(shippingAddress['postalCode'])}
+                        </div>
+                        {getStringField(shippingAddress['country']) && (
+                          <div>{getStringField(shippingAddress['country'])}</div>
+                        )}
+                        {getStringField(shippingAddress['phone']) && (
+                          <div>Tel: {getStringField(shippingAddress['phone'])}</div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ) : null;
+                })()}
 
                 {/* Order Products */}
                 <div className="border rounded-lg p-4">

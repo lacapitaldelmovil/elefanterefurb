@@ -15,6 +15,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { User, Order, TradeIn, Wishlist } from "@shared/schema";
 import { UserIcon, ShoppingBag, Package, Heart, Settings, Mail, Phone, Calendar, Shield, Eye, Smartphone, Bell } from "lucide-react";
 import { Link } from "wouter";
+import TradeInStatus from "@/components/trade-in/trade-in-status";
 
 // Profile edit form schema
 const profileFormSchema = z.object({
@@ -386,6 +387,31 @@ export default function Dashboard() {
                     )}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            {/* Trade-Ins Section */}
+            <Card data-testid="card-trade-ins">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Smartphone className="w-5 h-5" />
+                      Mis Intercambios
+                    </CardTitle>
+                    <CardDescription>
+                      Estado de tus dispositivos enviados
+                    </CardDescription>
+                  </div>
+                  <Link href="/trade-in">
+                    <Button variant="outline" size="sm">
+                      Nuevo
+                    </Button>
+                  </Link>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <TradeInStatus />
               </CardContent>
             </Card>
           </div>

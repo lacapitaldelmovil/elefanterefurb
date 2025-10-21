@@ -73,9 +73,77 @@ export const tradeIns = pgTable("trade_ins", {
   deviceCondition: text("device_condition").notNull(), // excellent, good, fair
   estimatedValue: decimal("estimated_value", { precision: 10, scale: 2 }).notNull(),
   actualValue: decimal("actual_value", { precision: 10, scale: 2 }),
-  status: text("status").default("pending"), // pending, approved, completed, rejected
+  approvedValue: decimal("approved_value", { precision: 10, scale: 2 }),
+  status: text("status").default("pending"), // pending, approved, rejected, shipped, received, completed
+  notes: text("notes"),
+  adminNotes: text("admin_notes"),
+  rejectionReason: text("rejection_reason"),
+  trackingNumber: varchar("tracking_number", { length: 100 }),
+  // New fields for enhanced trade-in
+  batteryHealth: text("battery_health"),
+  screenCondition: text("screen_condition"),
+  hasOriginalBox: boolean("has_original_box").default(false),
+  hasCharger: boolean("has_charger").default(false),
+  hasCable: boolean("has_cable").default(false),
+  hasEarphones: boolean("has_earphones").default(false),
+  imei: varchar("imei", { length: 15 }),
+  additionalNotes: text("additional_notes"),
+  deviceDeliveredAt: timestamp("device_delivered_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const tradeInPricingConfig = pgTable("trade_in_pricing_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deviceModel: varchar("device_model", { length: 100 }).notNull().unique(),
+  basePriceEur: decimal("base_price_eur", { precision: 10, scale: 2 }).notNull().default("0"),
+  basePriceMxn: decimal("base_price_mxn", { precision: 10, scale: 2 }).notNull().default("0"),
+  
+  // Multiplicadores por condición
+  conditionExcellentMultiplier: decimal("condition_excellent_multiplier", { precision: 5, scale: 2 }).default("1.00"),
+  conditionGoodMultiplier: decimal("condition_good_multiplier", { precision: 5, scale: 2 }).default("0.80"),
+  conditionAcceptableMultiplier: decimal("condition_acceptable_multiplier", { precision: 5, scale: 2 }).default("0.60"),
+  
+  // Multiplicadores por almacenamiento
+  storage64gbMultiplier: decimal("storage_64gb_multiplier", { precision: 5, scale: 2 }).default("0.85"),
+  storage128gbMultiplier: decimal("storage_128gb_multiplier", { precision: 5, scale: 2 }).default("1.00"),
+  storage256gbMultiplier: decimal("storage_256gb_multiplier", { precision: 5, scale: 2 }).default("1.15"),
+  storage512gbMultiplier: decimal("storage_512gb_multiplier", { precision: 5, scale: 2 }).default("1.30"),
+  storage1tbMultiplier: decimal("storage_1tb_multiplier", { precision: 5, scale: 2 }).default("1.45"),
+  
+  // Penalizaciones por defectos
+  batteryPoorPenalty: decimal("battery_poor_penalty", { precision: 10, scale: 2 }).default("50.00"),
+  batteryFairPenalty: decimal("battery_fair_penalty", { precision: 10, scale: 2 }).default("30.00"),
+  batteryGoodPenalty: decimal("battery_good_penalty", { precision: 10, scale: 2 }).default("15.00"),
+  
+  screenScratchedPenalty: decimal("screen_scratched_penalty", { precision: 10, scale: 2 }).default("40.00"),
+  screenCrackedPenalty: decimal("screen_cracked_penalty", { precision: 10, scale: 2 }).default("80.00"),
+  
+  bodyScratchedPenalty: decimal("body_scratched_penalty", { precision: 10, scale: 2 }).default("20.00"),
+  bodyDentedPenalty: decimal("body_dented_penalty", { precision: 10, scale: 2 }).default("35.00"),
+  
+  cameraDefectPenalty: decimal("camera_defect_penalty", { precision: 10, scale: 2 }).default("60.00"),
+  buttonDefectPenalty: decimal("button_defect_penalty", { precision: 10, scale: 2 }).default("30.00"),
+  speakerDefectPenalty: decimal("speaker_defect_penalty", { precision: 10, scale: 2 }).default("25.00"),
+  microphoneDefectPenalty: decimal("microphone_defect_penalty", { precision: 10, scale: 2 }).default("25.00"),
+  faceidDefectPenalty: decimal("faceid_defect_penalty", { precision: 10, scale: 2 }).default("70.00"),
+  touchidDefectPenalty: decimal("touchid_defect_penalty", { precision: 10, scale: 2 }).default("40.00"),
+  chargingPortDefectPenalty: decimal("charging_port_defect_penalty", { precision: 10, scale: 2 }).default("35.00"),
+  wifiDefectPenalty: decimal("wifi_defect_penalty", { precision: 10, scale: 2 }).default("30.00"),
+  bluetoothDefectPenalty: decimal("bluetooth_defect_penalty", { precision: 10, scale: 2 }).default("20.00"),
+  
+  // Bonificaciones
+  hasBoxBonus: decimal("has_box_bonus", { precision: 10, scale: 2 }).default("20.00"),
+  hasChargerBonus: decimal("has_charger_bonus", { precision: 10, scale: 2 }).default("15.00"),
+  hasCableBonus: decimal("has_cable_bonus", { precision: 10, scale: 2 }).default("10.00"),
+  hasEarphonesBonus: decimal("has_earphones_bonus", { precision: 10, scale: 2 }).default("25.00"),
+  
+  // Meta información
+  isActive: boolean("is_active").default(true),
+  displayName: varchar("display_name", { length: 200 }),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const orders = pgTable("orders", {
@@ -720,6 +788,9 @@ export type InsertProductAddOn = z.infer<typeof insertProductAddOnSchema>;
 export type TradeIn = typeof tradeIns.$inferSelect;
 export type InsertTradeIn = z.infer<typeof insertTradeInSchema>;
 
+export type TradeInPricingConfig = typeof tradeInPricingConfig.$inferSelect;
+export type InsertTradeInPricingConfig = typeof tradeInPricingConfig.$inferInsert;
+
 export type Order = typeof orders.$inferSelect;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 
@@ -779,6 +850,97 @@ export type InsertShippingMethod = z.infer<typeof insertShippingMethodSchema>;
 
 export type PaymentMethod = typeof paymentMethods.$inferSelect;
 export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
+
+// Financing (Financiación) tables
+export const financingApplications = pgTable("financing_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").references(() => orders.id),
+  userId: varchar("user_id").references(() => users.id),
+  customerEmail: text("customer_email").notNull(),
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone").notNull(),
+  
+  // Financial data
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  downPayment: decimal("down_payment", { precision: 10, scale: 2 }).notNull(),
+  financedAmount: decimal("financed_amount", { precision: 10, scale: 2 }).notNull(),
+  planId: varchar("plan_id", { length: 50 }).notNull(),
+  months: integer("months").notNull(),
+  interestRate: decimal("interest_rate", { precision: 5, scale: 2 }).notNull(),
+  monthlyPayment: decimal("monthly_payment", { precision: 10, scale: 2 }).notNull(),
+  totalWithInterest: decimal("total_with_interest", { precision: 10, scale: 2 }).notNull(),
+  
+  // Status
+  status: text("status").notNull(), // pending, approved, rejected, active, completed, defaulted
+  approvedAt: timestamp("approved_at"),
+  rejectedAt: timestamp("rejected_at"),
+  rejectionReason: text("rejection_reason"),
+  completedAt: timestamp("completed_at"),
+  
+  // Customer credit info
+  monthlyIncome: decimal("monthly_income", { precision: 10, scale: 2 }),
+  employmentStatus: varchar("employment_status", { length: 50 }),
+  employmentYears: integer("employment_years"),
+  currentDebts: decimal("current_debts", { precision: 10, scale: 2 }),
+  creditScore: integer("credit_score"),
+  addressProof: text("address_proof"), // URL to document
+  incomeProof: text("income_proof"), // URL to document
+  identification: text("identification"), // URL to ID document
+  
+  // Notes
+  notes: text("notes"),
+  adminNotes: text("admin_notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const financingPayments = pgTable("financing_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  financingId: varchar("financing_id").notNull().references(() => financingApplications.id),
+  paymentNumber: integer("payment_number").notNull(),
+  dueDate: timestamp("due_date").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }).default("0").notNull(),
+  status: text("status").notNull(), // pending, paid, late, defaulted
+  paidAt: timestamp("paid_at"),
+  lateFee: decimal("late_fee", { precision: 10, scale: 2 }).default("0").notNull(),
+  paymentMethod: varchar("payment_method", { length: 50 }),
+  transactionId: varchar("transaction_id", { length: 200 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for financing
+export const insertFinancingApplicationSchema = createInsertSchema(financingApplications);
+export const insertFinancingPaymentSchema = createInsertSchema(financingPayments);
+
+// Relations for financing
+export const financingApplicationsRelations = relations(financingApplications, ({ one, many }) => ({
+  order: one(orders, {
+    fields: [financingApplications.orderId],
+    references: [orders.id],
+  }),
+  user: one(users, {
+    fields: [financingApplications.userId],
+    references: [users.id],
+  }),
+  payments: many(financingPayments),
+}));
+
+export const financingPaymentsRelations = relations(financingPayments, ({ one }) => ({
+  financing: one(financingApplications, {
+    fields: [financingPayments.financingId],
+    references: [financingApplications.id],
+  }),
+}));
+
+// Export types
+export type FinancingApplication = typeof financingApplications.$inferSelect;
+export type InsertFinancingApplication = z.infer<typeof insertFinancingApplicationSchema>;
+
+export type FinancingPayment = typeof financingPayments.$inferSelect;
+export type InsertFinancingPayment = z.infer<typeof insertFinancingPaymentSchema>;
 
 // Search suggestion types for autocomplete
 export interface SearchSuggestion {

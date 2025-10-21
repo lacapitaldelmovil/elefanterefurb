@@ -9,6 +9,9 @@ import { setupAuth, hashPassword } from "./auth";
 import { StripeService, createPaymentIntentSchema, confirmPaymentSchema } from "./stripe";
 import { NotificationService } from "./notification-service";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { FinancingService } from "./financing-service";
+import { InventoryService } from "./inventory-service";
+import { registerFinancingRoutes } from "./routes-financing";
 
 // Input sanitization and validation helpers
 function sanitizeSearchInput(input: string): string {
@@ -862,69 +865,146 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
   // Calculate trade-in value endpoint
   app.post("/api/trade-ins/calculate", async (req, res) => {
     try {
-      const { deviceModel, deviceStorage, deviceCondition } = req.body;
+      const { 
+        deviceModel, 
+        deviceStorage, 
+        deviceCondition,
+        batteryHealth,
+        screenCondition,
+        bodyCondition,
+        camerasWorking,
+        buttonsWorking,
+        speakersWorking,
+        microphoneWorking,
+        faceIdTouchIdWorking,
+        chargingPortWorking,
+        wifiWorking,
+        bluetoothWorking,
+        hasOriginalBox,
+        hasCharger,
+        hasCable,
+        hasEarphones 
+      } = req.body;
       
       if (!deviceModel || !deviceStorage || !deviceCondition) {
         return sendError(res, 400, "Campos requeridos faltantes", "Debe proporcionar modelo, almacenamiento y condición del dispositivo.");
       }
 
-      // Mock calculation logic based on model, storage, and condition
-      let baseValue = 0;
+      // 1. Obtener configuración de precios del modelo desde la base de datos
+      const pricingConfig = await storage.getPricingConfigByModel(deviceModel);
       
-      switch(deviceModel) {
-        case 'iphone-14-pro':
-          baseValue = 650;
-          break;
-        case 'iphone-14':
-          baseValue = 550;
-          break;
-        case 'iphone-13-pro':
-          baseValue = 500;
-          break;
-        case 'iphone-13':
-          baseValue = 450;
-          break;
-        case 'iphone-12-pro':
-          baseValue = 400;
-          break;
-        case 'iphone-12':
-          baseValue = 350;
-          break;
-        case 'iphone-se':
-          baseValue = 200;
-          break;
-        default:
-          baseValue = 200;
+      if (!pricingConfig) {
+        return sendError(res, 404, "Modelo no encontrado", "No se encontró configuración de precios para este modelo.");
       }
 
-      // Storage multiplier
-      switch(deviceStorage) {
-        case '256GB':
-          baseValue *= 1.2;
-          break;
-        case '512GB':
-          baseValue *= 1.4;
-          break;
-        case '1TB':
-          baseValue *= 1.6;
-          break;
+      // 2. Calcular precio base en EUR
+      let basePrice = parseFloat(pricingConfig.basePriceEur || '0');
+      const originalBasePrice = basePrice;
+
+      // 3. Aplicar multiplicador por almacenamiento
+      const storageMultipliers: Record<string, string | null> = {
+        '64GB': pricingConfig.storage64gbMultiplier,
+        '128GB': pricingConfig.storage128gbMultiplier,
+        '256GB': pricingConfig.storage256gbMultiplier,
+        '512GB': pricingConfig.storage512gbMultiplier,
+        '1TB': pricingConfig.storage1tbMultiplier,
+      };
+      const storageMultiplier = parseFloat(storageMultipliers[deviceStorage] || '1.00');
+      basePrice *= storageMultiplier;
+
+      // 4. Aplicar multiplicador por condición
+      const conditionMultipliers: Record<string, string | null> = {
+        'Excelente': pricingConfig.conditionExcellentMultiplier,
+        'Bueno': pricingConfig.conditionGoodMultiplier,
+        'Aceptable': pricingConfig.conditionAcceptableMultiplier,
+      };
+      const conditionMultiplier = parseFloat(conditionMultipliers[deviceCondition] || '1.00');
+      const basePriceAfterStorage = basePrice;
+      basePrice *= conditionMultiplier;
+
+      // 5. Aplicar penalizaciones
+      let totalPenalties = 0;
+
+      // Batería
+      if (batteryHealth === 'Regular') {
+        totalPenalties += parseFloat(pricingConfig.batteryFairPenalty || '0');
+      } else if (batteryHealth === 'Pobre') {
+        totalPenalties += parseFloat(pricingConfig.batteryPoorPenalty || '0');
+      } else if (batteryHealth === 'Bueno') {
+        totalPenalties += parseFloat(pricingConfig.batteryGoodPenalty || '0');
       }
 
-      // Condition multiplier
-      switch(deviceCondition) {
-        case 'excellent':
-          baseValue *= 0.8;
-          break;
-        case 'good':
-          baseValue *= 0.65;
-          break;
-        case 'fair':
-          baseValue *= 0.5;
-          break;
+      // Pantalla
+      if (screenCondition === 'Rayones Visibles') {
+        totalPenalties += parseFloat(pricingConfig.screenScratchedPenalty || '0');
+      } else if (screenCondition === 'Grietas') {
+        totalPenalties += parseFloat(pricingConfig.screenCrackedPenalty || '0');
       }
 
-      res.json({ estimatedValue: Math.round(baseValue) });
+      // Cuerpo
+      if (bodyCondition === 'Rayones Notorios') {
+        totalPenalties += parseFloat(pricingConfig.bodyScratchedPenalty || '0');
+      } else if (bodyCondition === 'Abolladuras') {
+        totalPenalties += parseFloat(pricingConfig.bodyDentedPenalty || '0');
+      }
+
+      // Funcionalidad
+      if (camerasWorking && camerasWorking !== 'Todas funcionan') {
+        totalPenalties += parseFloat(pricingConfig.cameraDefectPenalty || '0');
+      }
+      if (buttonsWorking && buttonsWorking !== 'Todos') {
+        totalPenalties += parseFloat(pricingConfig.buttonDefectPenalty || '0');
+      }
+      if (speakersWorking && speakersWorking !== 'Perfecto') {
+        totalPenalties += parseFloat(pricingConfig.speakerDefectPenalty || '0');
+      }
+      if (microphoneWorking && microphoneWorking !== 'Perfecto') {
+        totalPenalties += parseFloat(pricingConfig.microphoneDefectPenalty || '0');
+      }
+      if (faceIdTouchIdWorking && faceIdTouchIdWorking === 'No funciona') {
+        totalPenalties += parseFloat(pricingConfig.faceidDefectPenalty || '0');
+      }
+      if (chargingPortWorking && chargingPortWorking !== 'Perfecto') {
+        totalPenalties += parseFloat(pricingConfig.chargingPortDefectPenalty || '0');
+      }
+      if (wifiWorking && wifiWorking !== 'Perfecto') {
+        totalPenalties += parseFloat(pricingConfig.wifiDefectPenalty || '0');
+      }
+      if (bluetoothWorking && bluetoothWorking !== 'Perfecto') {
+        totalPenalties += parseFloat(pricingConfig.bluetoothDefectPenalty || '0');
+      }
+
+      // 6. Aplicar bonificaciones por accesorios
+      let totalBonuses = 0;
+      if (hasOriginalBox) {
+        totalBonuses += parseFloat(pricingConfig.hasBoxBonus || '0');
+      }
+      if (hasCharger) {
+        totalBonuses += parseFloat(pricingConfig.hasChargerBonus || '0');
+      }
+      if (hasCable) {
+        totalBonuses += parseFloat(pricingConfig.hasCableBonus || '0');
+      }
+      if (hasEarphones) {
+        totalBonuses += parseFloat(pricingConfig.hasEarphonesBonus || '0');
+      }
+
+      // 7. Calcular valor final
+      const estimatedValue = Math.max(0, basePrice - totalPenalties + totalBonuses);
+
+      // 8. Retornar con desglose detallado
+      res.json({
+        estimatedValue: Math.round(estimatedValue * 100) / 100,
+        breakdown: {
+          basePrice: Math.round(originalBasePrice * 100) / 100,
+          storageAdjustment: Math.round((basePriceAfterStorage - originalBasePrice) * 100) / 100,
+          conditionAdjustment: Math.round((basePrice - basePriceAfterStorage) * 100) / 100,
+          penalties: Math.round(totalPenalties * 100) / 100,
+          bonuses: Math.round(totalBonuses * 100) / 100,
+        }
+      });
     } catch (error: any) {
+      console.error("Error calculating trade-in value:", error);
       return handleDatabaseError(res, error, "cálculo de valor de intercambio");
     }
   });
@@ -1083,6 +1163,7 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
       }
 
       // SECURITY: Validate trade-in ownership if provided (only for authenticated users)
+      let tradeInDiscount = 0;
       if (tradeInId && userId) {
         const tradeIn = await storage.getTradeIn(tradeInId);
         if (!tradeIn) {
@@ -1091,13 +1172,22 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
         if (tradeIn.userId !== userId) {
           return res.status(403).json({ message: "Trade-in access denied - not your trade-in" });
         }
-        console.log(`Trade-in ${tradeInId} ownership verified for user ${userId}`);
+        // Apply trade-in discount (use approved value if available, otherwise estimated)
+        const approvedVal = typeof tradeIn.approvedValue === 'number' 
+          ? tradeIn.approvedValue 
+          : parseFloat(String(tradeIn.approvedValue || '0'));
+        const estimatedVal = typeof tradeIn.estimatedValue === 'number'
+          ? tradeIn.estimatedValue
+          : parseFloat(String(tradeIn.estimatedValue || '0'));
+        tradeInDiscount = approvedVal || estimatedVal || 0;
+        console.log(`Trade-in ${tradeInId} ownership verified for user ${userId}, discount: ${tradeInDiscount}`);
       }
+
+      // Apply trade-in discount to subtotal
+      const subtotalAfterTradeIn = Math.max(0, calculatedSubtotal - tradeInDiscount);
 
       // SECURITY: Calculate tax and total server-side (region-based IVA)
       const taxRate = normalizedRegion === 'mexico' ? 0.16 : 0.21;
-      const calculatedTax = calculatedSubtotal * taxRate;
-      const calculatedTotal = calculatedSubtotal + calculatedTax;
 
       // Calculate shipping cost if shipping method provided
       let shippingCost = 0;
@@ -1117,12 +1207,12 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
         const paymentMethod = await storage.getPaymentMethod(paymentMethodId);
         if (paymentMethod) {
           const feeRate = parseFloat(paymentMethod.processingFee || '0');
-          paymentFee = calculatedSubtotal * feeRate;
+          paymentFee = subtotalAfterTradeIn * feeRate; // Apply fee to discounted subtotal
         }
       }
 
       // Recalculate total including shipping and payment fees
-      const totalBeforeTax = calculatedSubtotal + paymentFee;
+      const totalBeforeTax = subtotalAfterTradeIn + paymentFee;
       const recalculatedTax = totalBeforeTax * taxRate;
       const recalculatedTotal = totalBeforeTax + recalculatedTax + shippingCost;
 
@@ -1144,7 +1234,7 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
       });
       
       const order = await storage.createOrder(orderData);
-      console.log(`Order created with server-calculated total: €${calculatedTotal.toFixed(2)} ${userId ? `for user ${userId}` : 'as guest'}`);
+      console.log(`Order created with server-calculated total: ${recalculatedTotal.toFixed(2)} ${userId ? `for user ${userId}` : 'as guest'}`);
       
       // Create order confirmation notification (only for registered users)
       if (userId) {
@@ -2571,6 +2661,145 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
     }
   });
 
+  // Trade-In Pricing Configuration endpoints
+  app.get("/api/admin/pricing-configs", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const configs = await storage.getAllPricingConfigs();
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching pricing configs:", error);
+      res.status(500).json({ message: "Failed to fetch pricing configurations" });
+    }
+  });
+
+  app.patch("/api/admin/pricing-configs/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const configId = req.params.id;
+      const updates = req.body;
+
+      // Validate that at least one field is being updated
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ message: "No fields to update" });
+      }
+
+      const updatedConfig = await storage.updatePricingConfig(configId, updates);
+      if (!updatedConfig) {
+        return res.status(404).json({ message: "Pricing configuration not found" });
+      }
+
+      console.log(`Admin ${user.id} updated pricing config ${configId}`);
+      res.json(updatedConfig);
+    } catch (error) {
+      console.error("Error updating pricing config:", error);
+      res.status(500).json({ message: "Failed to update pricing configuration" });
+    }
+  });
+
+  // Image Mappings endpoints
+  app.get("/api/admin/image-mappings", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const mappings = await storage.getAllImageMappings();
+      res.json(mappings);
+    } catch (error) {
+      console.error("Error fetching image mappings:", error);
+      res.status(500).json({ message: "Failed to fetch image mappings" });
+    }
+  });
+
+  app.post("/api/admin/image-mappings", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { model, color, images } = req.body;
+
+      if (!model || !color || !Array.isArray(images) || images.length === 0) {
+        return res.status(400).json({ message: "Model, color, and images array required" });
+      }
+
+      const result = await storage.saveImageMapping(model, color, images);
+      console.log(`Admin ${user.id} saved image mapping for ${model} ${color} - ${result.affectedProducts} products updated`);
+      res.json(result);
+    } catch (error) {
+      console.error("Error saving image mapping:", error);
+      res.status(500).json({ message: "Failed to save image mapping" });
+    }
+  });
+
+  app.delete("/api/admin/image-mappings", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { model, color } = req.body;
+
+      if (!model || !color) {
+        return res.status(400).json({ message: "Model and color required" });
+      }
+
+      await storage.deleteImageMapping(model, color);
+      console.log(`Admin ${user.id} deleted image mapping for ${model} ${color}`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting image mapping:", error);
+      res.status(500).json({ message: "Failed to delete image mapping" });
+    }
+  });
+
   app.put("/api/admin/products/:id", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
@@ -3504,6 +3733,84 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
     }
   });
 
+  // Admin: Trade-ins Management
+  app.get("/api/admin/trade-ins", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const allTradeIns = await storage.getAllTradeIns();
+      res.json(allTradeIns);
+    } catch (error: any) {
+      console.error("Error fetching all trade-ins:", error);
+      return handleDatabaseError(res, error, "consulta de trade-ins");
+    }
+  });
+
+  app.patch("/api/admin/trade-ins/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const updated = await storage.updateTradeIn(req.params.id, req.body);
+      if (!updated) {
+        return sendError(res, 404, "Trade-in no encontrado", "El trade-in solicitado no existe.");
+      }
+
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating trade-in:", error);
+      return handleDatabaseError(res, error, "actualización de trade-in");
+    }
+  });
+
+  // Enterprise Requests routes
+  app.post("/api/enterprise/requests", async (req, res) => {
+    try {
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const requestData = {
+        companyName: req.body.companyName,
+        contactName: req.body.contactName,
+        email: req.body.email,
+        phone: req.body.phone,
+        employeeCount: req.body.employeeCount,
+        interestedDevices: req.body.interestedDevices,
+        estimatedQuantity: req.body.estimatedQuantity,
+        message: req.body.message,
+      };
+
+      const enterpriseRequest = await storage.createEnterpriseRequest(requestData);
+      
+      // TODO: Send notification to admins about new enterprise request
+      
+      res.json(enterpriseRequest);
+    } catch (error: any) {
+      console.error("Error creating enterprise request:", error);
+      return handleDatabaseError(res, error, "creación de solicitud empresarial");
+    }
+  });
+
   app.get("/api/admin/enterprise/requests", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
@@ -3545,6 +3852,141 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
     } catch (error: any) {
       console.error("Error updating enterprise request:", error);
       return handleDatabaseError(res, error, "actualización de solicitud empresarial");
+    }
+  });
+
+  // Enterprise Quotes routes
+  app.get("/api/admin/enterprise/quotes", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const status = req.query.status as string | undefined;
+      const companyName = req.query.companyName as string | undefined;
+      const quotes = await storage.getAllEnterpriseQuotes({ status, companyName });
+      res.json(quotes);
+    } catch (error: any) {
+      console.error("Error fetching enterprise quotes:", error);
+      return handleDatabaseError(res, error, "consulta de cotizaciones empresariales");
+    }
+  });
+
+  app.get("/api/admin/enterprise/quotes/request/:requestId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const quotes = await storage.getEnterpriseQuotesByRequest(req.params.requestId);
+      res.json(quotes);
+    } catch (error: any) {
+      console.error("Error fetching enterprise quotes by request:", error);
+      return handleDatabaseError(res, error, "consulta de cotizaciones empresariales");
+    }
+  });
+
+  app.post("/api/admin/enterprise/quotes", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      // Validate required fields
+      const { enterpriseRequestId, items, subtotal, total, validityDays, companyName, contactName, email, phone } = req.body;
+      
+      if (!enterpriseRequestId || !items || !subtotal || total === undefined || !companyName || !contactName || !email || !phone) {
+        return res.status(400).json({ 
+          message: "Faltan campos requeridos: enterpriseRequestId, items, subtotal, total, companyName, contactName, email, phone" 
+        });
+      }
+
+      // Generate quote number
+      const quoteNumber = await storage.generateQuoteNumber();
+
+      // Calculate validUntil date (default 30 days from now)
+      const daysToAdd = validityDays || 30;
+      const validUntil = new Date();
+      validUntil.setDate(validUntil.getDate() + daysToAdd);
+
+      const quoteData = {
+        enterpriseRequestId,
+        quoteNumber,
+        companyName,
+        contactName,
+        email,
+        phone,
+        items,
+        subtotal,
+        discount: req.body.discount || "0.00",
+        tax: req.body.tax || "0.00",
+        total,
+        validUntil,
+        status: req.body.status || 'draft',
+        terms: req.body.terms || null,
+        notes: req.body.notes || null,
+        createdBy: req.user!.id,
+      };
+
+      const quote = await storage.createEnterpriseQuote(quoteData);
+      
+      // TODO: Send notification email to company with quote details
+      
+      res.json(quote);
+    } catch (error: any) {
+      console.error("Error creating enterprise quote:", error);
+      return handleDatabaseError(res, error, "creación de cotización empresarial");
+    }
+  });
+
+  app.patch("/api/admin/enterprise/quotes/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const updated = await storage.updateEnterpriseQuote(req.params.id, req.body);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Cotización no encontrada" });
+      }
+
+      // TODO: Send notification if status changed to 'sent' or 'accepted'
+      
+      res.json(updated);
+    } catch (error: any) {
+      console.error("Error updating enterprise quote:", error);
+      return handleDatabaseError(res, error, "actualización de cotización empresarial");
     }
   });
 
@@ -3667,6 +4109,11 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // ===================================
+  // FINANCING & INVENTORY ENDPOINTS
+  // ===================================
+  registerFinancingRoutes(app, storage, requireAdmin);
 
   const httpServer = createServer(app);
   return httpServer;

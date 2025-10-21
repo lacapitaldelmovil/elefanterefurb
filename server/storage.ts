@@ -1,5 +1,5 @@
-import { type User, type InsertUser, type Product, type InsertProduct, type ProductAddOn, type InsertProductAddOn, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote, type ShippingMethod, type InsertShippingMethod, type PaymentMethod, type InsertPaymentMethod } from "@shared/schema";
-import { users, products, productAddOns, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes, shippingMethods, paymentMethods } from "@shared/schema";
+import { type User, type InsertUser, type Product, type InsertProduct, type ProductAddOn, type InsertProductAddOn, type TradeIn, type InsertTradeIn, type Order, type InsertOrder, type Review, type InsertReview, type ReviewVote, type InsertReviewVote, type Wishlist, type InsertWishlist, type StockMovement, type InsertStockMovement, type OrderStatusHistory, type InsertOrderStatusHistory, type SearchAnalytics, type InsertSearchAnalytics, type SearchSuggestion, type SearchFilters, type SearchResult, type UserNotificationPreferences, type InsertUserNotificationPreferences, type Notification, type InsertNotification, type NotificationTemplate, type InsertNotificationTemplate, type RentingPlan, type InsertRentingPlan, type Subscription, type InsertSubscription, type EnterpriseRequest, type InsertEnterpriseRequest, type EnterpriseQuote, type InsertEnterpriseQuote, type ShippingMethod, type InsertShippingMethod, type PaymentMethod, type InsertPaymentMethod, type TradeInPricingConfig } from "@shared/schema";
+import { users, products, productAddOns, tradeIns, orders, reviews, reviewVotes, wishlist, stockMovements, orderStatusHistory, searchAnalytics, userNotificationPreferences, notifications, notificationTemplates, rentingPlans, subscriptions, enterpriseRequests, enterpriseQuotes, shippingMethods, paymentMethods, tradeInPricingConfig } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, like, gte, lt, lte, or, ilike, sql, desc, asc } from "drizzle-orm";
@@ -44,6 +44,7 @@ export interface IStorage {
   updateTradeIn(id: string, tradeIn: Partial<TradeIn>): Promise<TradeIn | undefined>;
   getTradeInByEmail(email: string): Promise<TradeIn[]>;
   getTradeInsByUser(userId: string): Promise<TradeIn[]>;
+  getAllTradeIns(): Promise<TradeIn[]>;
 
   // Orders
   getOrder(id: string): Promise<Order | undefined>;
@@ -263,6 +264,17 @@ export interface IStorage {
     productsByCategory: Array<{ category: string; count: number }>;
     ordersByStatus: Array<{ status: string; count: number }>;
   }>;
+
+  // Trade-In Pricing Configuration methods
+  getPricingConfigByModel(deviceModel: string): Promise<any>;
+  getAllPricingConfigs(): Promise<any[]>;
+  updatePricingConfig(id: string, data: any): Promise<any>;
+
+  // Image Mappings methods
+  getAllImageMappings(): Promise<Array<{ model: string; color: string; images: string[]; affectedProducts: number }>>;
+  saveImageMapping(model: string, color: string, images: string[]): Promise<{ affectedProducts: number }>;
+  deleteImageMapping(model: string, color: string): Promise<void>;
+  getImageMapping(model: string, color: string): Promise<string[] | null>;
 }
 
 const PostgresSessionStore = connectPg(session);
@@ -824,6 +836,10 @@ export class DatabaseStorage {
     return await db.select().from(tradeIns).where(eq(tradeIns.userId, userId)).orderBy(desc(tradeIns.createdAt));
   }
 
+  async getAllTradeIns(): Promise<TradeIn[]> {
+    return await db.select().from(tradeIns).orderBy(desc(tradeIns.createdAt));
+  }
+
   async createTradeIn(insertTradeIn: InsertTradeIn): Promise<TradeIn> {
     const [tradeIn] = await db.insert(tradeIns).values(insertTradeIn).returning();
     return tradeIn;
@@ -1114,11 +1130,6 @@ export class DatabaseStorage {
   async getAllOrders(): Promise<Order[]> {
     const allOrders = await db.select().from(orders);
     return allOrders;
-  }
-
-  async getAllTradeIns(): Promise<TradeIn[]> {
-    const allTradeIns = await db.select().from(tradeIns);
-    return allTradeIns;
   }
 
   async deleteProduct(id: string): Promise<boolean> {
@@ -1927,6 +1938,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2032,6 +2044,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2137,6 +2150,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2243,6 +2257,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2335,6 +2350,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2404,6 +2420,7 @@ export class MemStorage {
             isPlatformOwned: true,
             commissionRate: "15.00",
             isActive: true,
+            availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
           });
         });
@@ -2522,6 +2539,7 @@ export class MemStorage {
       isPlatformOwned: insertProduct.isPlatformOwned ?? true,
       commissionRate: insertProduct.commissionRate ?? "15.00",
       isActive: insertProduct.isActive ?? true,
+      availableInRegions: insertProduct.availableInRegions ?? ["EUR", "MXN"],
     };
     this.products.set(id, product);
     return product;
@@ -2552,6 +2570,20 @@ export class MemStorage {
       customerEmail: insertTradeIn.customerEmail ?? null,
       userId: insertTradeIn.userId ?? null,
       notes: insertTradeIn.notes ?? null,
+      batteryHealth: insertTradeIn.batteryHealth ?? null,
+      approvedValue: insertTradeIn.approvedValue ?? null,
+      adminNotes: insertTradeIn.adminNotes ?? null,
+      rejectionReason: insertTradeIn.rejectionReason ?? null,
+      trackingNumber: insertTradeIn.trackingNumber ?? null,
+      screenCondition: insertTradeIn.screenCondition ?? null,
+      hasOriginalBox: insertTradeIn.hasOriginalBox ?? false,
+      hasCharger: insertTradeIn.hasCharger ?? false,
+      hasCable: insertTradeIn.hasCable ?? false,
+      hasEarphones: insertTradeIn.hasEarphones ?? false,
+      imei: insertTradeIn.imei ?? null,
+      additionalNotes: insertTradeIn.additionalNotes ?? null,
+      deviceDeliveredAt: insertTradeIn.deviceDeliveredAt ?? null,
+      completedAt: insertTradeIn.completedAt ?? null,
     };
     this.tradeIns.set(id, tradeIn);
     return tradeIn;
@@ -2625,6 +2657,9 @@ export class MemStorage {
       carrier: insertOrder.carrier ?? null,
       estimatedDeliveryDate: insertOrder.estimatedDeliveryDate ?? null,
       actualDeliveryDate: insertOrder.actualDeliveryDate ?? null,
+      shippingMethodId: insertOrder.shippingMethodId ?? null,
+      paymentMethodId: insertOrder.paymentMethodId ?? null,
+      shippingCost: insertOrder.shippingCost ?? null,
     };
     this.orders.set(id, order);
     return order;
@@ -6320,6 +6355,86 @@ export class DatabaseStorageWithStock extends DatabaseStorage {
     const result = await db.delete(paymentMethods)
       .where(eq(paymentMethods.id, id));
     return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  // Trade-In Pricing Configuration methods
+  async getPricingConfigByModel(deviceModel: string): Promise<TradeInPricingConfig | null> {
+    const [config] = await db.select()
+      .from(tradeInPricingConfig)
+      .where(eq(tradeInPricingConfig.deviceModel, deviceModel))
+      .limit(1);
+    return config || null;
+  }
+
+  async getAllPricingConfigs(): Promise<TradeInPricingConfig[]> {
+    return db.select()
+      .from(tradeInPricingConfig)
+      .where(eq(tradeInPricingConfig.isActive, true))
+      .orderBy(asc(tradeInPricingConfig.displayName));
+  }
+
+  async updatePricingConfig(id: string, data: Partial<TradeInPricingConfig>): Promise<TradeInPricingConfig | undefined> {
+    const [config] = await db.update(tradeInPricingConfig)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(tradeInPricingConfig.id, id))
+      .returning();
+    return config;
+  }
+
+  // Image Mappings for iPhone Models
+  private imageMappings: Map<string, { model: string; color: string; images: string[] }> = new Map();
+
+  private getImageMappingKey(model: string, color: string): string {
+    return `${model}::${color}`.toLowerCase();
+  }
+
+  async getAllImageMappings(): Promise<Array<{ model: string; color: string; images: string[]; affectedProducts: number }>> {
+    const mappingsArray = Array.from(this.imageMappings.values());
+    const result = [];
+
+    for (const mapping of mappingsArray) {
+      // Count products affected by this mapping
+      const products = await this.getProducts();
+      const affectedProducts = products.filter(
+        (p) => p.model === mapping.model && p.color === mapping.color
+      ).length;
+
+      result.push({
+        ...mapping,
+        affectedProducts,
+      });
+    }
+
+    return result;
+  }
+
+  async saveImageMapping(model: string, color: string, images: string[]): Promise<{ affectedProducts: number }> {
+    const key = this.getImageMappingKey(model, color);
+    this.imageMappings.set(key, { model, color, images });
+
+    // Apply to all existing products with this model+color
+    const products = await this.getProducts();
+    let affectedCount = 0;
+
+    for (const product of products) {
+      if (product.model === model && product.color === color) {
+        await this.updateProduct(product.id, { images });
+        affectedCount++;
+      }
+    }
+
+    return { affectedProducts: affectedCount };
+  }
+
+  async deleteImageMapping(model: string, color: string): Promise<void> {
+    const key = this.getImageMappingKey(model, color);
+    this.imageMappings.delete(key);
+  }
+
+  async getImageMapping(model: string, color: string): Promise<string[] | null> {
+    const key = this.getImageMappingKey(model, color);
+    const mapping = this.imageMappings.get(key);
+    return mapping ? mapping.images : null;
   }
 }
 

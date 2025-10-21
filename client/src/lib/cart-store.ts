@@ -5,7 +5,7 @@ import { getPriceForRegion, type Region } from './i18n';
 
 interface CartItem {
   product: Product;
-  addOns: ProductAddOn[];
+  addOns?: ProductAddOn[]; // Optional for backward compatibility
   quantity: number;
   id: string; // Unique ID for cart item (product + addons combination)
 }
@@ -14,6 +14,7 @@ interface CartStore {
   items: CartItem[];
   isOpen: boolean;
   region: Region;
+  selectedTradeInId: string | null;
   setRegion: (region: Region) => void;
   addItem: (product: Product, addOns?: ProductAddOn[]) => void;
   removeItem: (cartItemId: string) => void;
@@ -23,7 +24,14 @@ interface CartStore {
   setCartOpen: (open: boolean) => void;
   getTotal: () => number;
   getItemCount: () => number;
+  setSelectedTradeIn: (tradeInId: string | null) => void;
 }
+
+// Helper function to normalize cart items (ensure addOns is always an array)
+const normalizeCartItem = (item: CartItem): CartItem => ({
+  ...item,
+  addOns: item.addOns || [],
+});
 
 export const useCartStore = create<CartStore>()(
   persist(
@@ -31,9 +39,14 @@ export const useCartStore = create<CartStore>()(
       items: [],
       isOpen: false,
       region: 'spain' as Region,
+      selectedTradeInId: null,
       
       setRegion: (region: Region) => {
         set({ region });
+      },
+
+      setSelectedTradeIn: (tradeInId: string | null) => {
+        set({ selectedTradeInId: tradeInId });
       },
       
       addItem: (product: Product, addOns: ProductAddOn[] = []) => {
@@ -87,7 +100,7 @@ export const useCartStore = create<CartStore>()(
       },
 
       clearCart: () => {
-        set({ items: [] });
+        set({ items: [], selectedTradeInId: null });
       },
 
       toggleCart: () => {
@@ -106,8 +119,8 @@ export const useCartStore = create<CartStore>()(
           const priceMxn = item.product.priceMxn ? parseFloat(item.product.priceMxn) : null;
           const productPrice = getPriceForRegion(priceEur, priceMxn, region);
           
-          // Add-ons price
-          const addOnsPrice = item.addOns.reduce((addOnsTotal, addon) => {
+          // Add-ons price (safely handle undefined or null addOns)
+          const addOnsPrice = (item.addOns || []).reduce((addOnsTotal, addon) => {
             const addonPriceEur = parseFloat(addon.priceEur || '0');
             const addonPriceMxn = addon.priceMxn ? parseFloat(addon.priceMxn) : null;
             const addonPrice = getPriceForRegion(addonPriceEur, addonPriceMxn, region);
@@ -125,6 +138,12 @@ export const useCartStore = create<CartStore>()(
     }),
     {
       name: 'cart-storage',
+      onRehydrateStorage: () => (state) => {
+        // Normalize items when loading from storage to ensure addOns is always an array
+        if (state && state.items) {
+          state.items = state.items.map(normalizeCartItem);
+        }
+      },
     }
   )
 );

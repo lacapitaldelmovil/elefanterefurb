@@ -30,6 +30,8 @@ import { ShippingMethodSelector } from "@/components/cart/shipping-method-select
 import { PaymentMethodSelector } from "@/components/cart/payment-method-selector";
 import { OrderReview } from "@/components/cart/order-review";
 import { PaymentStep } from "@/components/cart/payment-step";
+import { TradeInSelector } from "@/components/cart/trade-in-selector";
+import FinancingOption from "@/components/payment/financing-option";
 
 const shippingSchema = z.object({
   email: z.string().email("Introduce un email válido"),
@@ -61,7 +63,7 @@ export default function Cart() {
   // Scroll to top when cart loads
   useScrollToTop();
 
-  const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount } = useCartStore();
+  const { items, updateQuantity, removeItem, clearCart, getTotal, getItemCount, selectedTradeInId } = useCartStore();
   const { format: formatPrice } = usePrice();
   const { region, currency } = useRegion();
   
@@ -84,7 +86,7 @@ export default function Cart() {
     return Number.isFinite(price) ? price : 0;
   }, [region]);
   
-  const [step, setStep] = useState<'cart' | 'shipping' | 'review' | 'payment' | 'success'>('cart');
+  const [step, setStep] = useState<'cart' | 'shipping' | 'financing' | 'review' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
   const [createAccount, setCreateAccount] = useState(false);
@@ -93,6 +95,7 @@ export default function Cart() {
   const [selectedShippingMethodId, setSelectedShippingMethodId] = useState<string | null>(null);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string | null>(null);
   const [shippingFormData, setShippingFormData] = useState<ShippingFormData | null>(null);
+  const [financingData, setFinancingData] = useState<any>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -118,6 +121,18 @@ export default function Cart() {
       return response.json();
     },
     enabled: !!selectedPaymentMethodId,
+  });
+
+  // Fetch selected trade-in details
+  const { data: selectedTradeIn } = useQuery({
+    queryKey: ["/api/trade-ins", selectedTradeInId],
+    queryFn: async () => {
+      if (!selectedTradeInId) return null;
+      const response = await fetch(`/api/trade-ins/${selectedTradeInId}`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!selectedTradeInId,
   });
 
   // Memoizar función de verificación de stock
@@ -168,7 +183,7 @@ export default function Cart() {
   });
 
   // Memoizar cálculos de precio para evitar recalcular en cada render
-  const { total, subtotal, tax, finalTotal, taxRate, shippingCost, paymentFee } = useMemo(() => {
+  const { total, subtotal, tax, finalTotal, taxRate, shippingCost, paymentFee, tradeInDiscount } = useMemo(() => {
     // Calculate total from items directly to ensure reactivity
     const calculatedTotal = items.reduce((sum, item) => {
       return sum + (getUnitPrice(item.product) * item.quantity);
@@ -176,15 +191,22 @@ export default function Cart() {
     
     const calculatedSubtotal = calculatedTotal;
     
+    // Get trade-in discount
+    const tradeInValue = selectedTradeIn?.approvedValue || selectedTradeIn?.estimatedValue || 0;
+    const calculatedTradeInDiscount = Number.isFinite(tradeInValue) ? tradeInValue : 0;
+    
+    // Apply trade-in discount to subtotal
+    const subtotalAfterTradeIn = Math.max(0, calculatedSubtotal - calculatedTradeInDiscount);
+    
     // Calculate payment processing fee if payment method selected
     let calculatedPaymentFee = 0;
     if (selectedPaymentMethod) {
       const feeRate = parseFloat(selectedPaymentMethod.processingFee || '0');
-      calculatedPaymentFee = calculatedSubtotal * feeRate;
+      calculatedPaymentFee = subtotalAfterTradeIn * feeRate;
     }
     
     // Add payment fee to subtotal before tax
-    const totalBeforeTax = calculatedSubtotal + calculatedPaymentFee;
+    const totalBeforeTax = subtotalAfterTradeIn + calculatedPaymentFee;
     
     const calculatedTaxRate = region === 'spain' ? 0.21 : 0.16; // 21% España, 16% México
     const calculatedTax = totalBeforeTax * calculatedTaxRate;
@@ -207,9 +229,10 @@ export default function Cart() {
       finalTotal: calculatedFinalTotal,
       taxRate: calculatedTaxRate,
       shippingCost: calculatedShippingCost,
-      paymentFee: calculatedPaymentFee
+      paymentFee: calculatedPaymentFee,
+      tradeInDiscount: calculatedTradeInDiscount
     };
-  }, [items, region, getUnitPrice, selectedShippingMethod, selectedPaymentMethod]);
+  }, [items, region, getUnitPrice, selectedShippingMethod, selectedPaymentMethod, selectedTradeIn]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
@@ -372,15 +395,20 @@ export default function Cart() {
       return;
     }
 
-    // Store shipping form data and move to review step
+    // Store shipping form data and move to financing step
     setShippingFormData(data);
     setBillingCountry(data.country);
-    setStep('review');
+    setStep('financing');
   }, [selectedShippingMethodId, selectedPaymentMethodId, toast]);
 
   // New handler for confirming order from review step
   const handleConfirmOrder = useCallback(() => {
     if (!shippingFormData) return;
+    
+    // Si hay financiación, usar el monto del enganche en lugar del total
+    const amountToCharge = financingData 
+      ? financingData.downPayment 
+      : finalTotal;
     
     const orderData = {
       customerEmail: shippingFormData.email,
@@ -410,15 +438,17 @@ export default function Cart() {
       }),
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
-      total: finalTotal.toFixed(2),
-      region: region, // Añadir región para el cálculo correcto de impuestos
-      currency: currency, // Añadir moneda para Stripe
+      total: financingData ? amountToCharge.toFixed(2) : finalTotal.toFixed(2),
+      region: region,
+      currency: currency,
+      tradeInId: selectedTradeInId || undefined,
+      financingId: financingData?.id || undefined, // Añadir ID de financiación si existe
       createAccount: shippingFormData.createAccount,
       password: shippingFormData.password,
     };
 
     createOrderMutation.mutate(orderData);
-  }, [shippingFormData, items, getUnitPrice, region, currency, subtotal, tax, finalTotal, selectedShippingMethodId, selectedPaymentMethodId, createOrderMutation]);
+  }, [shippingFormData, items, getUnitPrice, region, currency, subtotal, tax, finalTotal, selectedShippingMethodId, selectedPaymentMethodId, selectedTradeInId, financingData, createOrderMutation]);
 
   // Handler for editing sections from review
   const handleEditFromReview = useCallback((section: 'cart' | 'shipping' | 'payment') => {
@@ -646,6 +676,11 @@ export default function Cart() {
                   );
                   })}
                   
+                  {/* Trade-In Selector */}
+                  <div className="pt-6 border-t">
+                    <TradeInSelector />
+                  </div>
+                  
                   <div className="pt-6">
                     <Button
                       className="w-full"
@@ -662,84 +697,109 @@ export default function Cart() {
             {step === 'shipping' && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Información de envío</CardTitle>
+                  <CardTitle>Información de contacto y envío</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onShippingSubmit)} className="space-y-6">
-                      <div className="grid md:grid-cols-2 gap-4">
-                        <FormField
-                          control={form.control}
-                          name="firstName"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Nombre *</FormLabel>
-                              <FormControl>
-                                <Input {...field} data-testid="input-first-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                    <form onSubmit={form.handleSubmit(onShippingSubmit)} className="space-y-8">
+                      
+                      {/* Sección: Información de Contacto */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-primary font-semibold text-sm">1</span>
+                          </div>
+                          <h3 className="text-lg font-semibold">Información de contacto</h3>
+                        </div>
                         
-                        <FormField
-                          control={form.control}
-                          name="lastName"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Apellidos *</FormLabel>
-                              <FormControl>
-                                <Input {...field} data-testid="input-last-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                        <div className="grid md:grid-cols-2 gap-4 pl-10">
+                          <FormField
+                            control={form.control}
+                            name="firstName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Nombre *</FormLabel>
+                                <FormControl>
+                                  <Input {...field} data-testid="input-first-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          
+                          <FormField
+                            control={form.control}
+                            name="lastName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Apellidos *</FormLabel>
+                                <FormControl>
+                                  <Input {...field} data-testid="input-last-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <div className="space-y-4 pl-10">
+                          <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Email *</FormLabel>
+                                <FormControl>
+                                  <Input type="email" {...field} data-testid="input-email" placeholder="tu@email.com" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="phone"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Teléfono *</FormLabel>
+                                <FormControl>
+                                  <Input type="tel" {...field} data-testid="input-phone" placeholder="+34 612 345 678" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
                       </div>
 
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email *</FormLabel>
-                            <FormControl>
-                              <Input type="email" {...field} data-testid="input-email" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      <Separator />
 
-                      <FormField
-                        control={form.control}
-                        name="phone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Teléfono *</FormLabel>
-                            <FormControl>
-                              <Input type="tel" {...field} data-testid="input-phone" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      {/* Sección: Dirección de Envío */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-primary font-semibold text-sm">2</span>
+                          </div>
+                          <h3 className="text-lg font-semibold">Dirección de envío</h3>
+                        </div>
 
-                      <FormField
-                        control={form.control}
-                        name="address"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Dirección *</FormLabel>
-                            <FormControl>
-                              <Input {...field} data-testid="input-address" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                        <div className="space-y-4 pl-10">
+                          <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Dirección completa *</FormLabel>
+                                <FormControl>
+                                  <Input {...field} data-testid="input-address" placeholder="Calle, número, piso, puerta" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                      <div className="grid md:grid-cols-2 gap-4">
+                          <div className="grid md:grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
                           name="city"
@@ -813,23 +873,47 @@ export default function Cart() {
                           </FormItem>
                         )}
                       />
+                        </div>
+                      </div>
 
                       <Separator />
 
-                      {/* Shipping Method Selector */}
-                      <ShippingMethodSelector
-                        selectedMethodId={selectedShippingMethodId}
-                        onMethodSelect={setSelectedShippingMethodId}
-                      />
+                      {/* Sección: Método de Envío */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-primary font-semibold text-sm">3</span>
+                          </div>
+                          <h3 className="text-lg font-semibold">Método de envío</h3>
+                        </div>
+                        
+                        <div className="pl-10">
+                          <ShippingMethodSelector
+                            selectedMethodId={selectedShippingMethodId}
+                            onMethodSelect={setSelectedShippingMethodId}
+                          />
+                        </div>
+                      </div>
 
                       <Separator />
 
-                      {/* Payment Method Selector */}
-                      <PaymentMethodSelector
-                        selectedMethodId={selectedPaymentMethodId}
-                        onMethodSelect={setSelectedPaymentMethodId}
-                        subtotal={subtotal}
-                      />
+                      {/* Sección: Método de Pago */}
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-primary font-semibold text-sm">4</span>
+                          </div>
+                          <h3 className="text-lg font-semibold">Método de pago</h3>
+                        </div>
+                        
+                        <div className="pl-10">
+                          <PaymentMethodSelector
+                            selectedMethodId={selectedPaymentMethodId}
+                            onMethodSelect={setSelectedPaymentMethodId}
+                            subtotal={subtotal}
+                          />
+                        </div>
+                      </div>
 
                       {!user && (
                         <>
@@ -911,13 +995,53 @@ export default function Cart() {
               </Card>
             )}
 
+            {step === 'financing' && (
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      onClick={() => setStep('shipping')}
+                      className="w-auto p-2"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                    </Button>
+                    <div>
+                      <CardTitle>Opciones de Financiación</CardTitle>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Elige pagar a plazos o continúa con el pago completo
+                      </p>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <FinancingOption
+                    totalAmount={total}
+                    onFinancingSelected={(data) => {
+                      setFinancingData(data);
+                      setStep('review');
+                      toast({
+                        title: "Financiación Aplicada",
+                        description: `Solo pagarás el enganche de €${data.downPayment.toFixed(2)} ahora.`,
+                      });
+                    }}
+                    onSkip={() => {
+                      setFinancingData(null);
+                      setStep('review');
+                    }}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
             {step === 'review' && shippingFormData && selectedShippingMethod && selectedPaymentMethod && (
               <div className="space-y-6">
                 <div className="flex items-center gap-2 mb-6">
                   <Button 
                     type="button" 
                     variant="ghost" 
-                    onClick={() => setStep('shipping')}
+                    onClick={() => setStep('financing')}
                     className="w-auto"
                   >
                     <ArrowLeft className="w-4 h-4 mr-2" />
@@ -930,6 +1054,21 @@ export default function Cart() {
                     </p>
                   </div>
                 </div>
+
+                {financingData && (
+                  <Alert className="border-blue-200 bg-blue-50">
+                    <CreditCard className="h-4 w-4 text-blue-600" />
+                    <AlertTitle className="text-blue-900">Financiación Activa</AlertTitle>
+                    <AlertDescription className="text-blue-800">
+                      <div className="space-y-1">
+                        <p>Has elegido pagar a plazos en <strong>{financingData.months} meses</strong></p>
+                        <p>• Enganche (ahora): <strong>€{financingData.downPayment.toFixed(2)}</strong></p>
+                        <p>• Cuota mensual: <strong>€{financingData.monthlyPayment.toFixed(2)}</strong></p>
+                        <p>• Total a pagar: €{financingData.totalWithInterest.toFixed(2)}</p>
+                      </div>
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 <OrderReview
                   items={items.map(item => ({
@@ -1043,6 +1182,13 @@ export default function Cart() {
                     <span className="text-muted-foreground">Subtotal</span>
                     <span data-testid="text-subtotal">{formatPrice(subtotal)}</span>
                   </div>
+                  
+                  {tradeInDiscount > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-green-600 font-medium">Descuento Trade-In</span>
+                      <span className="text-green-600 font-medium" data-testid="text-trade-in-discount">-{formatPrice(tradeInDiscount)}</span>
+                    </div>
+                  )}
                   
                   {paymentFee > 0 && (
                     <div className="flex justify-between text-sm">

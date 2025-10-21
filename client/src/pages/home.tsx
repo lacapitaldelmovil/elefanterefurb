@@ -153,6 +153,8 @@ export default function Home() {
     retry: 1,
     retryDelay: 1000,
     staleTime: 5 * 60 * 1000, // Cache por 5 minutos
+    refetchOnWindowFocus: false, // Evitar refetch síncrono al hacer focus
+    refetchOnMount: false, // Usar cache si está disponible
     select: (data) => data.slice(0, 8), // SOLO mostrar 8 productos en home
   });
 
@@ -162,6 +164,8 @@ export default function Home() {
   const { data: reviews = [], isLoading: reviewsLoading } = useQuery<Review[]>({
     queryKey: ["/api/reviews"],
     staleTime: 10 * 60 * 1000, // Cache por 10 minutos
+    refetchOnWindowFocus: false, // Evitar refetch síncrono al hacer focus
+    refetchOnMount: false, // Usar cache si está disponible
     select: (data) => data.slice(0, 6), // SOLO mostrar 6 reviews en home
   });
 
@@ -552,67 +556,105 @@ export default function Home() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="text-center mb-12 sm:mb-16 space-y-4">
-            <div className="inline-flex items-center space-x-2 bg-primary/10 backdrop-blur-sm px-4 py-2 rounded-full border border-primary/20">
-              <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
-              <span className="text-sm font-semibold text-primary">Impacto Sostenible</span>
+            <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-green-500/10 via-emerald-500/10 to-teal-500/10 backdrop-blur-sm px-5 py-2.5 rounded-full border border-green-500/30 shadow-lg">
+              <div className="relative">
+                <div className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse"></div>
+                <div className="absolute inset-0 w-2.5 h-2.5 bg-green-400 rounded-full animate-ping"></div>
+              </div>
+              <span className="text-sm font-bold text-green-600 dark:text-green-400">🌍 Impacto Sostenible</span>
             </div>
-            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black text-foreground">
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
+            <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black text-foreground leading-tight">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-green-600 via-emerald-500 to-teal-500 animate-gradient">
                 Tecnología sostenible
               </span>
               <br />
               <span className="text-foreground">para un futuro mejor</span>
             </h2>
             <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-              En RefurbSwap, cada dispositivo reacondicionado contribuye a un planeta más sostenible
+              En <span className="font-semibold text-foreground">RefurbSwap</span>, cada dispositivo reacondicionado contribuye a un planeta más sostenible. 
+              <span className="text-green-600 dark:text-green-400 font-semibold"> Juntos hacemos la diferencia.</span>
             </p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-12 xl:gap-16 items-center">
             {/* Left Column - Impact Stats */}
-            <div className="space-y-8">
-              <div className="grid gap-6">
-                <div className="group bg-gradient-to-br from-card via-card to-primary/5 p-6 rounded-2xl border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                  <div className="flex items-start space-x-4">
-                    <div className="p-3 bg-gradient-to-br from-primary/10 to-primary/20 rounded-xl group-hover:scale-110 transition-transform">
-                      <svg className="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+            <div className="space-y-6">
+              <div className="grid gap-5">
+                {/* Stat 1: Water Saved */}
+                <div className="group relative overflow-hidden bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100 dark:from-blue-950/30 dark:via-cyan-950/30 dark:to-blue-900/30 p-6 rounded-2xl border-2 border-blue-200/50 dark:border-blue-800/50 shadow-lg hover:shadow-2xl transition-all duration-500 hover:scale-[1.03] hover:-translate-y-1">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-400/20 to-cyan-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+                  <div className="relative flex items-start space-x-4">
+                    <div className="relative p-4 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl shadow-lg group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
+                      <div className="absolute inset-0 bg-white/20 rounded-2xl group-hover:animate-pulse"></div>
+                      <svg className="relative w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
                       </svg>
                     </div>
-                    <div className="flex-1">
-                      <h3 className="text-2xl font-bold text-foreground mb-2">77.000 litros</h3>
-                      <p className="text-lg font-semibold text-primary mb-1">de agua ahorrados</p>
-                      <p className="text-sm text-muted-foreground">Por cada móvil reacondicionado que compras</p>
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-baseline gap-2">
+                        <h3 className="text-3xl font-black text-blue-700 dark:text-blue-300 group-hover:scale-105 transition-transform">77.000</h3>
+                        <span className="text-xl font-bold text-blue-600 dark:text-blue-400">litros</span>
+                      </div>
+                      <p className="text-lg font-bold text-blue-600 dark:text-blue-400">💧 de agua ahorrados</p>
+                      <p className="text-sm text-blue-700/80 dark:text-blue-300/80 font-medium">Por cada móvil reacondicionado que compras</p>
+                      <div className="pt-2 flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-semibold">
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span>Impacto verificado</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="group bg-gradient-to-br from-card via-card to-accent/5 p-6 rounded-2xl border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                  <div className="flex items-start space-x-4">
-                    <div className="p-3 bg-gradient-to-br from-accent/10 to-accent/20 rounded-xl group-hover:scale-110 transition-transform">
-                      <svg className="w-7 h-7 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                {/* Stat 2: Young Preference */}
+                <div className="group relative overflow-hidden bg-gradient-to-br from-purple-50 via-pink-50 to-purple-100 dark:from-purple-950/30 dark:via-pink-950/30 dark:to-purple-900/30 p-6 rounded-2xl border-2 border-purple-200/50 dark:border-purple-800/50 shadow-lg hover:shadow-2xl transition-all duration-500 hover:scale-[1.03] hover:-translate-y-1">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-400/20 to-pink-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+                  <div className="relative flex items-start space-x-4">
+                    <div className="relative p-4 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl shadow-lg group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
+                      <div className="absolute inset-0 bg-white/20 rounded-2xl group-hover:animate-pulse"></div>
+                      <svg className="relative w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                       </svg>
                     </div>
-                    <div className="flex-1">
-                      <h3 className="text-2xl font-bold text-foreground mb-2">66%</h3>
-                      <p className="text-lg font-semibold text-accent mb-1">de los jóvenes</p>
-                      <p className="text-sm text-muted-foreground">Prefieren productos reacondicionados para sus regalos</p>
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-baseline gap-2">
+                        <h3 className="text-3xl font-black text-purple-700 dark:text-purple-300 group-hover:scale-105 transition-transform">66%</h3>
+                      </div>
+                      <p className="text-lg font-bold text-purple-600 dark:text-purple-400">👥 de los jóvenes</p>
+                      <p className="text-sm text-purple-700/80 dark:text-purple-300/80 font-medium">Prefieren productos reacondicionados para sus regalos</p>
+                      <div className="pt-2 flex items-center gap-1.5 text-xs text-purple-600 dark:text-purple-400 font-semibold">
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
+                        </svg>
+                        <span>Tendencia creciente</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="group bg-gradient-to-br from-card via-card to-secondary/5 p-6 rounded-2xl border border-border/50 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                  <div className="flex items-start space-x-4">
-                    <div className="p-3 bg-gradient-to-br from-secondary/10 to-secondary/20 rounded-xl group-hover:scale-110 transition-transform">
-                      <svg className="w-7 h-7 text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                {/* Stat 3: Leadership */}
+                <div className="group relative overflow-hidden bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-100 dark:from-amber-950/30 dark:via-yellow-950/30 dark:to-amber-900/30 p-6 rounded-2xl border-2 border-amber-200/50 dark:border-amber-800/50 shadow-lg hover:shadow-2xl transition-all duration-500 hover:scale-[1.03] hover:-translate-y-1">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-yellow-400/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+                  <div className="relative flex items-start space-x-4">
+                    <div className="relative p-4 bg-gradient-to-br from-amber-500 to-yellow-500 rounded-2xl shadow-lg group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
+                      <div className="absolute inset-0 bg-white/20 rounded-2xl group-hover:animate-pulse"></div>
+                      <svg className="relative w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                       </svg>
                     </div>
-                    <div className="flex-1">
-                      <h3 className="text-2xl font-bold text-foreground mb-2">#1</h3>
-                      <p className="text-lg font-semibold text-secondary mb-1">Líderes en Europa</p>
-                      <p className="text-sm text-muted-foreground">En la industria del reacondicionado tecnológico</p>
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-baseline gap-2">
+                        <h3 className="text-3xl font-black text-amber-700 dark:text-amber-300 group-hover:scale-105 transition-transform">#1</h3>
+                      </div>
+                      <p className="text-lg font-bold text-amber-600 dark:text-amber-400">🏆 Líderes en Europa</p>
+                      <p className="text-sm text-amber-700/80 dark:text-amber-300/80 font-medium">En la industria del reacondicionado tecnológico</p>
+                      <div className="pt-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span>Certificado oficial</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -620,46 +662,64 @@ export default function Home() {
             </div>
 
             {/* Right Column - Trade-in CTA */}
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-secondary/5 rounded-3xl blur-2xl"></div>
-              <div className="relative bg-gradient-to-br from-card via-card to-primary/5 p-8 rounded-3xl border-2 border-primary/10 shadow-2xl backdrop-blur-sm">
+            <div className="relative group">
+              <div className="absolute -inset-1 bg-gradient-to-r from-green-600 via-emerald-500 to-teal-500 rounded-3xl blur-2xl opacity-20 group-hover:opacity-30 transition-opacity duration-500"></div>
+              <div className="relative bg-gradient-to-br from-card via-white/95 to-green-50/50 dark:from-card dark:via-card dark:to-green-950/20 p-8 rounded-3xl border-2 border-green-200/50 dark:border-green-800/30 shadow-2xl backdrop-blur-sm">
                 <div className="space-y-6">
-                  <div className="text-center space-y-3">
-                    <div className="inline-flex p-3 bg-primary/10 rounded-2xl">
-                      <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                      </svg>
+                  {/* Header */}
+                  <div className="text-center space-y-4">
+                    <div className="relative inline-flex">
+                      <div className="absolute inset-0 bg-gradient-to-r from-green-500 to-emerald-500 rounded-2xl blur-xl opacity-50 animate-pulse"></div>
+                      <div className="relative p-4 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl shadow-lg">
+                        <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                      </div>
                     </div>
-                    <h3 className="text-2xl font-bold text-foreground">¿Tienes dispositivos que no usas?</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      No los dejes en un cajón. Véndelos y obtén dinero por ellos mientras ayudas al planeta.
-                    </p>
+                    <div className="space-y-2">
+                      <h3 className="text-2xl font-black text-foreground">¿Tienes dispositivos que no usas?</h3>
+                      <p className="text-base text-muted-foreground leading-relaxed">
+                        <span className="font-semibold text-foreground">No los dejes en un cajón.</span> Véndelos y obtén dinero por ellos mientras <span className="text-green-600 dark:text-green-400 font-semibold">ayudas al planeta 🌍</span>
+                      </p>
+                    </div>
                   </div>
                   
-                  <div className="space-y-4 py-6">
-                    <div className="group flex items-center space-x-4 p-4 bg-gradient-to-br from-accent/5 to-accent/10 rounded-xl border border-accent/20 hover:border-accent/30 transition-all duration-300 hover:shadow-lg">
-                      <div className="p-3 bg-accent/10 rounded-lg group-hover:scale-110 transition-transform">
-                        <svg className="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  {/* Benefits List */}
+                  <div className="space-y-3 py-4">
+                    <div className="group/item flex items-center space-x-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-xl border-2 border-green-200/50 dark:border-green-800/30 hover:border-green-300 dark:hover:border-green-700 hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+                      <div className="flex-shrink-0 p-3 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl shadow-md group-hover/item:scale-110 group-hover/item:rotate-6 transition-all duration-300">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
                         </svg>
                       </div>
-                      <span className="font-semibold text-foreground">Tasación instantánea</span>
+                      <div className="flex-1">
+                        <span className="font-bold text-foreground">⚡ Tasación instantánea</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">Conoce el valor en segundos</p>
+                      </div>
                     </div>
-                    <div className="group flex items-center space-x-4 p-4 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl border border-primary/20 hover:border-primary/30 transition-all duration-300 hover:shadow-lg">
-                      <div className="p-3 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform">
-                        <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    
+                    <div className="group/item flex items-center space-x-4 p-4 bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30 rounded-xl border-2 border-blue-200/50 dark:border-blue-800/30 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+                      <div className="flex-shrink-0 p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl shadow-md group-hover/item:scale-110 group-hover/item:rotate-6 transition-all duration-300">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
                         </svg>
                       </div>
-                      <span className="font-semibold text-foreground">Envío gratuito</span>
+                      <div className="flex-1">
+                        <span className="font-bold text-foreground">📦 Envío gratuito</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">Te enviamos el kit de envío</p>
+                      </div>
                     </div>
-                    <div className="group flex items-center space-x-4 p-4 bg-gradient-to-br from-secondary/5 to-secondary/10 rounded-xl border border-secondary/20 hover:border-secondary/30 transition-all duration-300 hover:shadow-lg">
-                      <div className="p-3 bg-secondary/10 rounded-lg group-hover:scale-110 transition-transform">
-                        <svg className="w-5 h-5 text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    
+                    <div className="group/item flex items-center space-x-4 p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 rounded-xl border-2 border-purple-200/50 dark:border-purple-800/30 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+                      <div className="flex-shrink-0 p-3 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl shadow-md group-hover/item:scale-110 group-hover/item:rotate-6 transition-all duration-300">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                         </svg>
                       </div>
-                      <span className="font-semibold text-foreground">Pago seguro y rápido</span>
+                      <div className="flex-1">
+                        <span className="font-bold text-foreground">💳 Pago seguro y rápido</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">Recibe tu dinero al instante</p>
+                      </div>
                     </div>
                   </div>
 
