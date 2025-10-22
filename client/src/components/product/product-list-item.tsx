@@ -12,6 +12,7 @@ import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
 import { isProductInStock } from "@/lib/product-stock";
+import ProductFinancingBadge from "@/components/product/product-financing-badge";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
@@ -228,16 +229,23 @@ export default function ProductListItem({ product }: ProductListItemProps) {
 
                 {/* Footer */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-4 border-t">
-                  {/* Price */}
-                  <div className="flex items-baseline space-x-2">
-                    <span className="text-xl sm:text-2xl font-bold text-foreground">
-                      {formatPrice(productPrice)}
-                    </span>
-                    {originalPriceFormatted && (
-                      <span className="text-sm sm:text-base text-muted-foreground line-through">
-                        {formatPrice(originalPriceFormatted)}
+                  {/* Price and Financing */}
+                  <div className="flex-1">
+                    <div className="flex items-baseline space-x-2 mb-2">
+                      <span className="text-xl sm:text-2xl font-bold text-foreground">
+                        {formatPrice(productPrice)}
                       </span>
-                    )}
+                      {originalPriceFormatted && (
+                        <span className="text-sm sm:text-base text-muted-foreground line-through">
+                          {formatPrice(originalPriceFormatted)}
+                        </span>
+                      )}
+                    </div>
+                    <ProductFinancingBadge 
+                      price={productPrice} 
+                      variant="inline"
+                      className="text-sm"
+                    />
                   </div>
 
                   {/* Actions */}

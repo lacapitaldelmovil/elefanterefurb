@@ -17,6 +17,7 @@ import { useComparisonStore } from "@/lib/comparison-store";
 import { Product, Review, ProductAddOn } from "@shared/schema";
 import ReviewCard from "@/components/reviews/review-card";
 import ProductImageGallery from "@/components/product/product-image-gallery";
+import ProductFinancingBadge from "@/components/product/product-financing-badge";
 import { cn } from "@/lib/utils";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useScrollToTop } from "@/hooks/use-scroll-to-top";
@@ -727,6 +728,13 @@ export default function ProductDetail() {
                   </Button>
                 </div>
               </div>
+
+              {/* Financiación */}
+              <ProductFinancingBadge 
+                price={totalPrice} 
+                variant="default"
+                className="mb-4"
+              />
 
               {/* Device condition details */}
               <div className="space-y-3">

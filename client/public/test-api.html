@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test API</title>
+</head>
+<body>
+    <h1>Test de Conectividad API</h1>
+    <button onclick="testAPI()">Probar API</button>
+    <div id="result"></div>
+    
+    <script>
+    async function testAPI() {
+        const resultDiv = document.getElementById('result');
+        resultDiv.innerHTML = 'Probando...';
+        
+        try {
+            // Probar la conexión a través del proxy
+            const response = await fetch('/api/products');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const data = await response.json();
+            
+            resultDiv.innerHTML = `
+                <h2>✅ Éxito!</h2>
+                <p><strong>Productos encontrados:</strong> ${data.length}</p>
+                ${data.length > 0 ? `
+                    <p><strong>Primer producto:</strong></p>
+                    <ul>
+                        <li>Modelo: ${data[0].model || 'N/A'}</li>
+                        <li>Precio EUR: €${data[0].priceEur || data[0].price || 'N/A'}</li>
+                        <li>Stock: ${data[0].stockQuantity || 'N/A'}</li>
+                    </ul>
+                ` : ''}
+            `;
+        } catch (error) {
+            resultDiv.innerHTML = `
+                <h2>❌ Error</h2>
+                <p><strong>Error:</strong> ${error.message}</p>
+            `;
+        }
+    }
+    </script>
+</body>
+</html>

@@ -15,6 +15,7 @@ import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
 import ProductImageGallery from "@/components/product/product-image-gallery";
+import ProductFinancingBadge from "@/components/product/product-financing-badge";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
@@ -299,6 +300,15 @@ function ProductCard({ product }: ProductCardProps) {
           <p className="text-xs sm:text-sm text-muted-foreground mb-3 break-words" data-testid={`text-product-specs-${product.id}`}>
             {product.storage} • {product.color}
           </p>
+          
+          {/* Opción de financiación */}
+          <div className="mb-3">
+            <ProductFinancingBadge 
+              price={productPrice} 
+              variant="compact"
+              className="w-fit"
+            />
+          </div>
           
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4">
             <div className="flex items-center">

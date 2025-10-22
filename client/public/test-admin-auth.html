@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Admin Auth</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .step { margin: 15px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .pending { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { margin: 5px; padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        input { margin: 5px; padding: 8px; border: 1px solid #ddd; border-radius: 3px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔐 Test Autenticación Admin</h1>
+    
+    <div class="step">
+        <h3>1. Probar Login Admin</h3>
+        <input type="email" id="email" placeholder="Email admin" value="admin@refurbswap.com">
+        <input type="password" id="password" placeholder="Password" value="admin123">
+        <button onclick="testLogin()">Login como Admin</button>
+    </div>
+    
+    <div class="step">
+        <h3>2. Verificar Sesión</h3>
+        <button onclick="checkAuth()">Verificar Autenticación</button>
+    </div>
+    
+    <div class="step">
+        <h3>3. Probar API Admin</h3>
+        <button onclick="testAdminAPI()">Probar /api/admin/stats</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <script>
+    async function testLogin() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        
+        addResult('🔄 Intentando login...', 'pending');
+        
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ email, password }),
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                addResult('✅ Login exitoso: ' + JSON.stringify(data, null, 2), 'success');
+            } else {
+                const error = await response.text();
+                addResult('❌ Error en login: ' + error, 'error');
+            }
+        } catch (error) {
+            addResult('💥 Error de red: ' + error.message, 'error');
+        }
+    }
+    
+    async function checkAuth() {
+        addResult('🔄 Verificando autenticación...', 'pending');
+        
+        try {
+            const response = await fetch('/api/user', {
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                const user = await response.json();
+                addResult('✅ Usuario autenticado: ' + JSON.stringify(user, null, 2), 'success');
+                
+                if (user.isAdmin) {
+                    addResult('👑 Usuario tiene privilegios de admin', 'success');
+                } else {
+                    addResult('⚠️ Usuario NO tiene privilegios de admin', 'error');
+                }
+            } else {
+                const error = await response.text();
+                addResult('❌ No autenticado: ' + error, 'error');
+            }
+        } catch (error) {
+            addResult('💥 Error verificando auth: ' + error.message, 'error');
+        }
+    }
+    
+    async function testAdminAPI() {
+        addResult('🔄 Probando API admin...', 'pending');
+        
+        try {
+            const response = await fetch('/api/admin/stats', {
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                const stats = await response.json();
+                addResult('✅ API admin funciona: ' + JSON.stringify(stats, null, 2), 'success');
+            } else {
+                const error = await response.text();
+                addResult('❌ Error en API admin: ' + error, 'error');
+            }
+        } catch (error) {
+            addResult('💥 Error en API admin: ' + error.message, 'error');
+        }
+    }
+    
+    function addResult(message, type) {
+        const results = document.getElementById('results');
+        const div = document.createElement('div');
+        div.className = 'step ' + type;
+        div.innerHTML = '<pre>' + message + '</pre>';
+        results.appendChild(div);
+        results.scrollTop = results.scrollHeight;
+    }
+    </script>
+</body>
+</html>

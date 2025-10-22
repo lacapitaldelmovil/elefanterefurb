@@ -61,6 +61,7 @@ import { ShippingMethodsManager } from "@/components/admin/shipping-methods-mana
 import { PaymentMethodsManager } from "@/components/admin/payment-methods-manager";
 import { TradeInPricingConfigManager } from "@/components/admin/tradein-pricing-config";
 import { IPhoneImagesManager } from "@/components/admin/iphone-images-manager";
+import { usePreventScrollOnAction } from "@/hooks/use-preserve-scroll";
 
 const createProductFormSchema = insertProductSchema.extend({
   images: z.string(),
@@ -280,6 +281,7 @@ export default function AdminDashboard() {
     outOfStockCount,
     hasLowStockAlerts
   } = useStockMonitor(true, true); // Enable real-time monitoring for admin
+  const preventScrollOnAction = usePreventScrollOnAction();
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -1806,11 +1808,11 @@ export default function AdminDashboard() {
                                 <Button 
                                   size="sm" 
                                   variant="outline"
-                                  onClick={() => {
+                                  onClick={preventScrollOnAction(() => {
                                     setSelectedProduct(product);
                                     prefillFormForEdit(product);
                                     setIsEditDialogOpen(true);
-                                  }}
+                                  })}
                                   data-testid={`button-edit-product-${product.id}`}
                                 >
                                   <Edit className="w-4 h-4" />
@@ -1818,7 +1820,7 @@ export default function AdminDashboard() {
                                 <Button 
                                   size="sm" 
                                   variant="destructive"
-                                  onClick={() => onDeleteProduct(product.id)}
+                                  onClick={preventScrollOnAction(() => onDeleteProduct(product.id))}
                                   disabled={deleteProductMutation.isPending}
                                   data-testid={`button-delete-product-${product.id}`}
                                 >
@@ -1904,12 +1906,12 @@ export default function AdminDashboard() {
                             <Button 
                               size="sm" 
                               variant="outline" 
-                              onClick={() => {
+                              onClick={preventScrollOnAction(() => {
                                 setSelectedOrder(order);
                                 setTrackingNumber(order.trackingNumber || "");
                                 setOrderStatus(order.status);
                                 setIsOrderDetailOpen(true);
-                              }}
+                              })}
                               data-testid={`button-view-order-${order.id}`}
                             >
                               <Eye className="w-4 h-4" />

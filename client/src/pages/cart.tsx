@@ -89,6 +89,7 @@ export default function Cart() {
   const [step, setStep] = useState<'cart' | 'shipping' | 'financing' | 'review' | 'payment' | 'success'>('cart');
   const [clientSecret, setClientSecret] = useState<string>("");
   const [currentOrderId, setCurrentOrderId] = useState<string>("");
+  const [temporaryOrderId, setTemporaryOrderId] = useState<string>("");
   const [createAccount, setCreateAccount] = useState(false);
   const [billingCountry, setBillingCountry] = useState<string>("");
   const [outOfStockItems, setOutOfStockItems] = useState<Set<string>>(new Set());
@@ -398,6 +399,13 @@ export default function Cart() {
     // Store shipping form data and move to financing step
     setShippingFormData(data);
     setBillingCountry(data.country);
+    
+    // Generate temporary order ID for financing if not already generated
+    if (!temporaryOrderId) {
+      const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      setTemporaryOrderId(tempId);
+    }
+    
     setStep('financing');
   }, [selectedShippingMethodId, selectedPaymentMethodId, toast]);
 
@@ -443,6 +451,7 @@ export default function Cart() {
       currency: currency,
       tradeInId: selectedTradeInId || undefined,
       financingId: financingData?.id || undefined, // Añadir ID de financiación si existe
+      temporaryOrderId: temporaryOrderId || undefined, // Para vincular con financiación existente
       createAccount: shippingFormData.createAccount,
       password: shippingFormData.password,
     };
@@ -1018,6 +1027,7 @@ export default function Cart() {
                 <CardContent>
                   <FinancingOption
                     totalAmount={total}
+                    orderId={temporaryOrderId}
                     onFinancingSelected={(data) => {
                       setFinancingData(data);
                       setStep('review');

@@ -1031,7 +1031,7 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
         return;
       }
 
-      const { items, shippingAddress, tradeInId, customerEmail, customerName, customerPhone, createAccount, password, shippingMethodId, paymentMethodId } = req.body;
+      const { items, shippingAddress, tradeInId, customerEmail, customerName, customerPhone, createAccount, password, shippingMethodId, paymentMethodId, financingId, temporaryOrderId } = req.body;
       
       let userId = null;
       let userEmail = customerEmail;
@@ -1231,10 +1231,23 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
         paymentMethodId: paymentMethodId || null,
         userId: userId,
         tradeInId: tradeInId || null,
+        financingId: financingId || null,
       });
       
       const order = await storage.createOrder(orderData);
       console.log(`Order created with server-calculated total: ${recalculatedTotal.toFixed(2)} ${userId ? `for user ${userId}` : 'as guest'}`);
+      
+      // If there's a temporaryOrderId, update the financing application with the real order ID
+      if (temporaryOrderId && financingId) {
+        try {
+          const financingService = new FinancingService(storage);
+          await financingService.updateFinancingOrderId(financingId, order.id);
+          console.log(`Updated financing ${financingId} with real order ID: ${order.id}`);
+        } catch (error) {
+          console.error(`Failed to update financing ${financingId} with order ID:`, error);
+          // Don't fail the order creation if this fails
+        }
+      }
       
       // Create order confirmation notification (only for registered users)
       if (userId) {

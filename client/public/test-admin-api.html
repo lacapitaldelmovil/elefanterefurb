@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Diagnóstico Admin API</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test { margin: 10px 0; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .pending { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { margin: 5px; padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Diagnóstico Admin API</h1>
+    <button onclick="testAllEndpoints()">Probar Todos los Endpoints</button>
+    <button onclick="clearResults()">Limpiar Resultados</button>
+    
+    <div id="results"></div>
+    
+    <script>
+    const adminEndpoints = [
+        { name: 'Stats generales', url: '/api/admin/stats' },
+        { name: 'Usuarios', url: '/api/admin/users' },
+        { name: 'Órdenes', url: '/api/admin/orders' },
+        { name: 'Productos', url: '/api/products' },
+        { name: 'Trade-ins', url: '/api/admin/trade-ins' },
+        { name: 'Enterprise requests', url: '/api/admin/enterprise/requests' },
+        { name: 'Enterprise quotes', url: '/api/admin/enterprise/quotes' },
+        { name: 'Stock summary', url: '/api/admin/stock/summary' },
+        { name: 'Stock movements', url: '/api/admin/stock/movements' },
+        { name: 'Analytics dashboard', url: '/api/admin/analytics/dashboard' },
+        { name: 'Payment methods', url: '/api/admin/payment-methods' },
+        { name: 'Shipping methods', url: '/api/admin/shipping-methods' },
+        { name: 'Subscriptions', url: '/api/admin/subscriptions' },
+        { name: 'Renting plans', url: '/api/renting/plans' }
+    ];
+
+    async function testEndpoint(endpoint) {
+        const resultDiv = document.getElementById('results');
+        const testDiv = document.createElement('div');
+        testDiv.className = 'test pending';
+        testDiv.innerHTML = `
+            <h3>🔄 ${endpoint.name}</h3>
+            <p><strong>URL:</strong> ${endpoint.url}</p>
+            <p>Probando...</p>
+        `;
+        resultDiv.appendChild(testDiv);
+
+        try {
+            const response = await fetch(endpoint.url);
+            const statusCode = response.status;
+            
+            if (response.ok) {
+                const data = await response.json();
+                testDiv.className = 'test success';
+                testDiv.innerHTML = `
+                    <h3>✅ ${endpoint.name}</h3>
+                    <p><strong>URL:</strong> ${endpoint.url}</p>
+                    <p><strong>Status:</strong> ${statusCode}</p>
+                    <p><strong>Datos:</strong> ${Array.isArray(data) ? data.length + ' elementos' : typeof data === 'object' ? Object.keys(data).length + ' propiedades' : 'OK'}</p>
+                `;
+            } else {
+                const errorText = await response.text();
+                testDiv.className = 'test error';
+                testDiv.innerHTML = `
+                    <h3>❌ ${endpoint.name}</h3>
+                    <p><strong>URL:</strong> ${endpoint.url}</p>
+                    <p><strong>Status:</strong> ${statusCode}</p>
+                    <p><strong>Error:</strong> ${errorText || 'Sin detalles'}</p>
+                `;
+            }
+        } catch (error) {
+            testDiv.className = 'test error';
+            testDiv.innerHTML = `
+                <h3>💥 ${endpoint.name}</h3>
+                <p><strong>URL:</strong> ${endpoint.url}</p>
+                <p><strong>Error de red:</strong> ${error.message}</p>
+            `;
+        }
+    }
+
+    async function testAllEndpoints() {
+        clearResults();
+        document.getElementById('results').innerHTML = '<h2>🚀 Iniciando pruebas...</h2>';
+        
+        for (const endpoint of adminEndpoints) {
+            await testEndpoint(endpoint);
+            // Pequeña pausa entre requests
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        
+        const successCount = document.querySelectorAll('.test.success').length;
+        const errorCount = document.querySelectorAll('.test.error').length;
+        
+        const summaryDiv = document.createElement('div');
+        summaryDiv.style.cssText = 'background: #e7f3ff; border: 2px solid #007bff; padding: 15px; margin: 20px 0; border-radius: 5px;';
+        summaryDiv.innerHTML = `
+            <h2>📊 Resumen Final</h2>
+            <p><strong>✅ Exitosos:</strong> ${successCount}</p>
+            <p><strong>❌ Con errores:</strong> ${errorCount}</p>
+            <p><strong>Total probados:</strong> ${adminEndpoints.length}</p>
+        `;
+        document.getElementById('results').prepend(summaryDiv);
+    }
+
+    function clearResults() {
+        document.getElementById('results').innerHTML = '';
+    }
+    </script>
+</body>
+</html>

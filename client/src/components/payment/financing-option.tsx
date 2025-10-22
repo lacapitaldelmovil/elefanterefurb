@@ -53,12 +53,14 @@ interface FinancingApplication {
 
 interface FinancingOptionProps {
   totalAmount: number;
+  orderId: string;
   onFinancingSelected: (data: any) => void;
   onSkip: () => void;
 }
 
 export default function FinancingOption({ 
   totalAmount, 
+  orderId,
   onFinancingSelected, 
   onSkip 
 }: FinancingOptionProps) {
@@ -78,10 +80,7 @@ export default function FinancingOption({
   const { data: plans = [], isLoading: plansLoading } = useQuery({
     queryKey: [`/api/financing/plans`, totalAmount],
     queryFn: async () => {
-      const response = await fetch(`/api/financing/plans?amount=${totalAmount}`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch plans");
+      const response = await apiRequest("GET", `/api/financing/plans?amount=${totalAmount}`);
       return response.json() as Promise<FinancingPlan[]>;
     },
   });
@@ -136,14 +135,22 @@ export default function FinancingOption({
   });
 
   const handleSubmitApplication = () => {
+    if (!quote) return;
+    
     const application = {
-      totalAmount,
+      orderId,
       planId: selectedPlanId,
-      ...quote,
-      ...formData,
+      totalAmount,
+      downPayment: quote.downPayment,
+      financedAmount: quote.financedAmount,
+      monthlyPayment: quote.monthlyPayment,
+      months: quote.plan.months,
+      interestRate: quote.plan.interestRate,
+      totalWithInterest: quote.totalWithInterest,
       monthlyIncome: parseFloat(formData.monthlyIncome),
-      employmentYears: parseInt(formData.employmentYears),
+      employmentStatus: formData.employmentStatus,
       currentDebts: parseFloat(formData.currentDebts || "0"),
+      creditScore: undefined, // Optional field
     };
 
     applyMutation.mutate(application);

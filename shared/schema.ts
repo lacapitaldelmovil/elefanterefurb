@@ -170,6 +170,7 @@ export const orders = pgTable("orders", {
   shippingMethodId: varchar("shipping_method_id"),
   paymentMethodId: varchar("payment_method_id"),
   shippingCost: decimal("shipping_cost", { precision: 10, scale: 2 }).default("0"),
+  financingId: varchar("financing_id"), // Reference to financing application
   createdAt: timestamp("created_at").defaultNow(),
 });
 
