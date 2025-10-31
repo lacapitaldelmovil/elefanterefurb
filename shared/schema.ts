@@ -42,11 +42,69 @@ export const products = pgTable("products", {
   commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("15.00"),
   vendorSku: varchar("vendor_sku", { length: 100 }),
   isActive: boolean("is_active").default(true).notNull(),
+  isFeatured: boolean("is_featured").default(false).notNull(), // Mark product as featured/favorite
   availableInRegions: text("available_in_regions").array().default(sql`ARRAY['spain', 'mexico']::text[]`).notNull(), // regions where product is available
+  
+  // Financing options
+  financingEnabled: boolean("financing_enabled").default(true).notNull(),
+  financingMonths: integer("financing_months").default(6), // Default installments (3, 6, 12, 24)
+  financingInterestRate: decimal("financing_interest_rate", { precision: 5, scale: 2 }).default("9.00"), // TAE %
+  minFinancingAmount: decimal("min_financing_amount", { precision: 10, scale: 2 }).default("100.00"), // Minimum amount for financing
+  
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   vendorSkuUnique: unique().on(table.vendorId, table.vendorSku),
 }));
+
+// Individual inventory units - each physical device has its own record with unique SKU
+export const inventoryUnits = pgTable("inventory_units", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => products.id),
+  sku: varchar("sku", { length: 50 }).notNull().unique(), // Unique SKU for this specific unit (e.g., "IP14PRO-256-BLK-001")
+  imei: varchar("imei", { length: 20 }), // IMEI number for the device
+  serialNumber: varchar("serial_number", { length: 50 }), // Serial number
+  
+  // Pricing with taxes
+  costPrice: decimal("cost_price", { precision: 10, scale: 2 }), // What we paid for it
+  sellingPriceWithoutTax: decimal("selling_price_without_tax", { precision: 10, scale: 2 }).notNull(), // Base price
+  taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("21.00"), // IVA% (21% Spain, 16% Mexico)
+  sellingPriceWithTax: decimal("selling_price_with_tax", { precision: 10, scale: 2 }).notNull(), // Final price with IVA
+  
+  // Unit specific details
+  condition: text("condition").notNull(), // A, B, C
+  batteryHealth: integer("battery_health"), // 0-100
+  hasOriginalBox: boolean("has_original_box").default(false),
+  hasCharger: boolean("has_charger").default(false),
+  hasCable: boolean("has_cable").default(false),
+  hasEarphones: boolean("has_earphones").default(false),
+  
+  // Status
+  status: text("status").default("available").notNull(), // available, reserved, sold, returned, defective
+  location: text("location"), // Warehouse location
+  
+  // Tracking
+  acquiredFrom: text("acquired_from"), // trade-in, supplier, etc
+  acquiredDate: timestamp("acquired_date"),
+  soldDate: timestamp("sold_date"),
+  orderId: varchar("order_id"), // References orders table when sold
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Inventory unit history - track all changes to a unit
+export const inventoryUnitHistory = pgTable("inventory_unit_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  unitId: varchar("unit_id").notNull().references(() => inventoryUnits.id),
+  action: text("action").notNull(), // received, status_change, sold, returned, repaired, etc
+  previousStatus: text("previous_status"),
+  newStatus: text("new_status"),
+  performedBy: varchar("performed_by"), // admin user id
+  orderId: varchar("order_id"), // if related to an order
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
 
 // Product Add-ons table - For additional options like new battery, screen protectors, etc.
 export const productAddOns = pgTable("product_add_ons", {

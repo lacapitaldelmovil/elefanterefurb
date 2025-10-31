@@ -1,13 +1,53 @@
+import { useMemo } from "react";
 import { Link } from "wouter";
 import EnhancedValuationForm from "@/components/trade-in/enhanced-valuation-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle, ArrowLeft, Smartphone, DollarSign, Zap, Package, Shield, Clock } from "lucide-react";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
+import { generateFAQSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function TradeIn() {
   // SEO optimization for trade-in page
   useSEO(SEOTemplates.tradeIn());
+
+  // Schema.org para SEO
+  const faqSchema = useMemo(() => {
+    return generateFAQSchema([
+      {
+        question: "¿Cómo funciona el programa de intercambio (trade-in)?",
+        answer: "Selecciona tu modelo de iPhone, evalúa su condición respondiendo unas preguntas simples, y recibe una valoración instantánea. Si aceptas, envías tu dispositivo de forma gratuita y recibes el pago al confirmar su recepción."
+      },
+      {
+        question: "¿Cuánto tiempo tarda el proceso de valoración?",
+        answer: "La valoración online es instantánea, en menos de 2 minutos. Una vez recibimos tu dispositivo, verificamos su estado en 24-48 horas y procesamos el pago inmediatamente."
+      },
+      {
+        question: "¿Qué modelos de iPhone aceptan?",
+        answer: "Aceptamos iPhone desde el modelo 8 en adelante (iPhone 8, 8 Plus, X, XR, XS, 11, 12, 13, 14, 15, etc.). El valor depende del modelo, capacidad, condición y año."
+      },
+      {
+        question: "¿El envío es gratuito?",
+        answer: "Sí, proporcionamos una etiqueta de envío prepagada totalmente gratuita. Solo tienes que empaquetar bien tu iPhone y enviarlo."
+      },
+      {
+        question: "¿Qué pasa si mi iPhone está dañado?",
+        answer: "Aceptamos iPhones en diferentes condiciones, incluso con daños. La valoración será proporcional al estado del dispositivo. Si tiene daños graves, la oferta será menor pero seguimos interesados."
+      },
+      {
+        question: "¿Cómo se determina el valor de mi iPhone?",
+        answer: "El valor se basa en: modelo, capacidad de almacenamiento, año, condición física, estado de la batería y funcionalidad. Usamos precios de mercado actuales para ofrecer valoraciones justas."
+      }
+    ]);
+  }, []);
+
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Trade-in', url: `${window.location.origin}/trade-in` }
+    ]);
+  }, []);
 
   const steps = [
     {
@@ -65,6 +105,10 @@ export default function TradeIn() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={faqSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Back button */}
         <Link href="/">
@@ -101,7 +145,7 @@ export default function TradeIn() {
                   const Icon = step.icon;
                   return (
                     <Card key={step.number} className="border-0 shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group" data-testid={`step-${step.number}`}>
-                      <div className="absolute inset-0 bg-gradient-to-r from-secondary/5 to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                      <div className="absolute inset-0 bg-gradient-to-r from-secondary/5 to-accent/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
                       <CardContent className="p-6 relative">
                         <div className="flex items-start space-x-4">
                           <div className="flex-shrink-0">
@@ -141,7 +185,7 @@ export default function TradeIn() {
                   const Icon = benefit.icon;
                   return (
                     <Card key={index} className="border-0 shadow-md hover:shadow-lg transition-all duration-300 group overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-br from-secondary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                      <div className="absolute inset-0 bg-gradient-to-br from-secondary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
                       <CardContent className="p-5 relative">
                         <div className="flex items-start space-x-3">
                           <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-secondary/10 to-accent/10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
@@ -166,8 +210,8 @@ export default function TradeIn() {
             {/* Help Section */}
             <Card className="border-0 shadow-lg bg-gradient-to-br from-secondary/10 via-background to-accent/10 overflow-hidden">
               <CardContent className="p-8 relative">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/10 rounded-full blur-3xl"></div>
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-accent/10 rounded-full blur-3xl"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute bottom-0 left-0 w-32 h-32 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
                 <div className="relative">
                   <div className="flex items-center space-x-3 mb-4">
                     <div className="w-12 h-12 bg-gradient-to-br from-secondary to-accent rounded-2xl flex items-center justify-center shadow-lg">

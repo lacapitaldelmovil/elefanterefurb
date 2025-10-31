@@ -13,12 +13,17 @@ import { getPriceForRegion } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useMemo } from "react";
 import "@/styles/home.css";
+import { generateOrganizationSchema, generateProductListSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function Home() {
   // SEO optimization for homepage
   useSEO(SEOTemplates.home());
   const { format: formatPrice } = usePrice();
   const { region } = useRegion();
+
+  // Schema.org para la organización
+  const organizationSchema = useMemo(() => generateOrganizationSchema(), []);
 
   // Productos de muestra como fallback
   const sampleProducts: Product[] = [
@@ -52,6 +57,11 @@ export default function Home() {
       isActive: true,
       availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
+      isFeatured: true,
+      financingEnabled: true,
+      financingMonths: 6,
+      financingInterestRate: "9.00",
+      minFinancingAmount: "250.00",
     },
     {
       id: "2", 
@@ -83,6 +93,11 @@ export default function Home() {
       isActive: true,
       availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
+      isFeatured: true,
+      financingEnabled: true,
+      financingMonths: 6,
+      financingInterestRate: "9.00",
+      minFinancingAmount: "250.00",
     },
     {
       id: "3",
@@ -114,6 +129,11 @@ export default function Home() {
       isActive: true,
       availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
+      isFeatured: false,
+      financingEnabled: true,
+      financingMonths: 6,
+      financingInterestRate: "9.00",
+      minFinancingAmount: "250.00",
     },
     {
       id: "4",
@@ -145,6 +165,11 @@ export default function Home() {
       isActive: true,
       availableInRegions: ['spain', 'mexico'],
       createdAt: new Date(),
+      isFeatured: false,
+      financingEnabled: true,
+      financingMonths: 6,
+      financingInterestRate: "9.00",
+      minFinancingAmount: "250.00",
     }
   ];
 
@@ -168,6 +193,12 @@ export default function Home() {
     refetchOnMount: false, // Usar cache si está disponible
     select: (data) => data.slice(0, 6), // SOLO mostrar 6 reviews en home
   });
+
+  // Schema.org para lista de productos
+  const productListSchema = useMemo(() => {
+    const productsToShow = apiProducts.length > 0 ? apiProducts : sampleProducts;
+    return generateProductListSchema(productsToShow, 'iPhone Reacondicionados', window.location.origin);
+  }, [apiProducts]);
 
   // Memoizar datos estáticos para evitar recrear en cada render
   const popularModels = useMemo(() => [
@@ -222,6 +253,10 @@ export default function Home() {
     },
   ], []);  return (
     <div className="bg-background">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={organizationSchema} />
+      <SchemaOrg schema={productListSchema} />
+      
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-background via-muted/20 to-background">
         {/* Animated background elements */}

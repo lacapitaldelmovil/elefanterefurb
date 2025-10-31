@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,8 @@ import { Check, Smartphone, Shield, RefreshCw, Headphones } from "lucide-react";
 import { useSEO } from "@/hooks/use-seo";
 import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { SubscriptionModal } from "@/components/renting/subscription-modal";
+import { generateFAQSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 import type { RentingPlan } from "@shared/schema";
 
 export default function Renting() {
@@ -19,6 +21,43 @@ export default function Renting() {
     description: "Alquila el último iPhone con nuestra modalidad de renting flexible. Cambio de dispositivo, seguro incluido y sin permanencia.",
     keywords: "renting iphone, alquiler iphone, suscripción iphone, iphone mensual",
   });
+
+  // Schema.org para SEO
+  const faqSchema = useMemo(() => {
+    return generateFAQSchema([
+      {
+        question: "¿Cómo funciona el renting de iPhones?",
+        answer: "El renting te permite usar un iPhone pagando una cuota mensual fija. Incluye seguro contra daños, actualizaciones periódicas del dispositivo y asistencia técnica. No hay permanencia y puedes cancelar cuando quieras."
+      },
+      {
+        question: "¿Qué incluye la cuota mensual?",
+        answer: "La cuota incluye: uso del iPhone seleccionado, seguro contra daños y pérdida, soporte técnico prioritario, derecho a cambiar de modelo cada 12-24 meses (según plan), y mantenimiento del dispositivo."
+      },
+      {
+        question: "¿Puedo cambiar de iPhone durante el contrato?",
+        answer: "Sí, dependiendo del plan elegido, puedes cambiar de modelo cada 12 o 24 meses. Los planes Premium permiten actualizaciones más frecuentes."
+      },
+      {
+        question: "¿Hay permanencia mínima?",
+        answer: "Nuestros planes tienen una permanencia mínima de 3 meses. Después, puedes cancelar cuando quieras con 30 días de antelación, sin penalizaciones."
+      },
+      {
+        question: "¿Qué pasa si el iPhone se daña?",
+        answer: "Todos los planes incluyen seguro contra daños. En caso de rotura o avería, reparamos o reemplazamos el dispositivo sin coste adicional (sujeto a términos del seguro)."
+      },
+      {
+        question: "¿Puedo comprar el iPhone al final del contrato?",
+        answer: "Sí, al finalizar el periodo de renting tienes la opción de comprar el dispositivo a un precio residual competitivo, devolverlo, o renovar por un modelo más nuevo."
+      }
+    ]);
+  }, []);
+
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Renting', url: `${window.location.origin}/renting` }
+    ]);
+  }, []);
 
   const { data: plans, isLoading } = useQuery<RentingPlan[]>({
     queryKey: ["/api/renting/plans"],
@@ -37,6 +76,10 @@ export default function Renting() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={faqSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
+      
       {/* Hero Section */}
       <div className="bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">

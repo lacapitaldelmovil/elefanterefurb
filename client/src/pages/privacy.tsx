@@ -1,8 +1,11 @@
 import { Link } from "wouter";
+import { useMemo } from "react";
 import { useSEO } from "@/hooks/use-seo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Eye, Lock, UserCheck, Mail, AlertTriangle } from "lucide-react";
+import { generateOrganizationSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function Privacy() {
   useSEO({
@@ -11,8 +14,18 @@ export default function Privacy() {
     keywords: "privacidad, protección de datos, RGPD, LOPDGDD, cookies, RefurbSwap",
   });
 
+  // Schema.org
+  const organizationSchema = useMemo(() => generateOrganizationSchema(window.location.origin), []);
+  const breadcrumbSchema = useMemo(() => generateBreadcrumbSchema([
+    { name: 'Inicio', url: window.location.origin },
+    { name: 'Política de Privacidad', url: `${window.location.origin}/privacy` }
+  ]), []);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={organizationSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
       {/* Hero */}
       <section className="relative py-16 sm:py-20 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-transparent to-blue-500/5" />

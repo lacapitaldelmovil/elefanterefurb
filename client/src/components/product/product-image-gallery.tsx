@@ -37,7 +37,10 @@ export default function ProductImageGallery({
   
   // Función para verificar si una URL es válida
   const isValidImageUrl = (url: string): boolean => {
-    if (!url || url.trim() === '') return false;
+    if (!url || url.trim() === '') {
+      console.log('🚫 URL vacía o inválida');
+      return false;
+    }
     
     // URLs que empiezan con http/https
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -54,11 +57,12 @@ export default function ProductImageGallery({
       return true;
     }
     
+    console.log('🚫 URL no válida:', url.substring(0, 50));
     return false;
   };
   
   // Filtrar y validar imágenes, usar fallback si todas fallan
-  const validImages = images.filter(img => isValidImageUrl(img));
+  const validImages = images && images.length > 0 ? images.filter(img => isValidImageUrl(img)) : [];
   
   // Si no hay imágenes válidas o todas son de Apple Store, usar fallback de Unsplash
   const displayImages = validImages.length > 0 ? validImages : [defaultImage];
@@ -227,8 +231,8 @@ export default function ProductImageGallery({
           />
 
           {/* Zoom indicator */}
-          <div className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-            <ZoomIn className="w-4 h-4" />
+          <div className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-black/50 text-white p-1.5 sm:p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+            <ZoomIn className="w-3 h-3 sm:w-4 sm:h-4" />
           </div>
 
           {/* Navigation arrows - solo si hay múltiples imágenes */}
@@ -237,39 +241,39 @@ export default function ProductImageGallery({
               <Button
                 variant="secondary"
                 size="sm"
-                className="absolute left-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-full bg-white/80 hover:bg-white"
+                className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 sm:p-2 rounded-full bg-white/80 hover:bg-white"
                 onClick={(e) => {
                   e.stopPropagation();
                   prevImage();
                 }}
                 data-testid={`prev-image-${productId}`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3 h-3 sm:w-4 sm:h-4" />
               </Button>
 
               <Button
                 variant="secondary"
                 size="sm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-full bg-white/80 hover:bg-white"
+                className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 sm:p-2 rounded-full bg-white/80 hover:bg-white"
                 onClick={(e) => {
                   e.stopPropagation();
                   nextImage();
                 }}
                 data-testid={`next-image-${productId}`}
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4" />
               </Button>
             </>
           )}
 
           {/* Indicadores de imagen */}
           {displayImages.length > 1 && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
+            <div className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 flex space-x-1.5 sm:space-x-2">
               {displayImages.map((_, index) => (
                 <button
                   key={index}
                   className={cn(
-                    "w-2 h-2 rounded-full transition-all duration-200",
+                    "w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full transition-all duration-200",
                     index === currentImageIndex 
                       ? "bg-white" 
                       : "bg-white/50"
@@ -297,7 +301,7 @@ export default function ProductImageGallery({
             <button
               key={index}
               className={cn(
-                "relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all duration-200 bg-white",
+                "relative flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition-all duration-200 bg-white",
                 index === currentImageIndex 
                   ? "border-primary shadow-lg scale-105 ring-2 ring-primary/30" 
                   : "border-gray-200 hover:border-gray-300 hover:scale-105"
@@ -312,7 +316,7 @@ export default function ProductImageGallery({
               <img
                 src={getImageUrl(image)}
                 alt={`${productName} - Miniatura ${index + 1}`}
-                className="w-full h-full object-contain p-2"
+                className="w-full h-full object-contain p-1 sm:p-2"
                 style={{
                   objectFit: 'contain'
                 }}

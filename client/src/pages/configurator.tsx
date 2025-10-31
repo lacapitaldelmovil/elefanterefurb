@@ -15,6 +15,10 @@ import ProductImageGallery from "@/components/product/product-image-gallery";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
 import { useProductStockUpdates } from "@/hooks/use-stock-monitor";
+import FinancingCalculator from "@/components/product/financing-calculator";
+import { generateFAQSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
+import "./configurator.css";
 
 const formatSpecValue = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -226,6 +230,39 @@ export default function Configurator() {
   // Auto-seleccionar primera opción disponible
   const currentGroup = modelGroups.find((g) => g.model === selectedModel);
 
+  // Schema.org para SEO
+  const faqSchema = useMemo(() => {
+    return generateFAQSchema([
+      {
+        question: "¿Cómo funciona el configurador de iPhone?",
+        answer: "El configurador te permite personalizar tu iPhone ideal seleccionando el modelo, capacidad de almacenamiento, color y condición (estado). Puedes ver en tiempo real el precio y disponibilidad de cada combinación."
+      },
+      {
+        question: "¿Qué significan las condiciones A, B, C y D?",
+        answer: "Grado A: Excelente estado, sin marcas visibles. Grado B: Muy buen estado, pequeñas marcas imperceptibles. Grado C: Buen estado, marcas leves de uso. Grado D: Estado aceptable, marcas visibles pero 100% funcional."
+      },
+      {
+        question: "¿Puedo cambiar mi selección después de añadir al carrito?",
+        answer: "Sí, puedes modificar las cantidades o eliminar productos desde el carrito de compra en cualquier momento antes de finalizar la compra."
+      },
+      {
+        question: "¿Los precios incluyen IVA?",
+        answer: "Sí, todos los precios mostrados incluyen IVA. El precio final que ves es el precio que pagas, sin cargos adicionales ocultos."
+      },
+      {
+        question: "¿Qué incluye el producto?",
+        answer: "Cada iPhone reacondicionado incluye: el dispositivo completamente funcional, cable de carga, garantía de 12 meses y embalaje seguro. El estado de la batería se indica en las especificaciones."
+      }
+    ]);
+  }, []);
+
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Configurador', url: `${window.location.origin}/configurator` }
+    ]);
+  }, []);
+
   // Handler para cambio de almacenamiento con auto-selección de color
   const handleStorageChange = (storage: string) => {
     setSelectedStorage(storage);
@@ -344,27 +381,27 @@ export default function Configurator() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="space-y-6">
+      <div className="container mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8">
+        <div className="space-y-4 sm:space-y-6">
           {/* Header skeleton */}
-          <div className="animate-pulse space-y-3">
-            <div className="h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-1/2"></div>
-            <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-2/3"></div>
+          <div className="animate-pulse space-y-2 sm:space-y-3">
+            <div className="h-8 sm:h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-3/4 sm:w-1/2"></div>
+            <div className="h-5 sm:h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg w-full sm:w-2/3"></div>
           </div>
           
           {/* Grid skeleton */}
-          <div className="grid lg:grid-cols-2 gap-8">
+          <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
             {/* Left panel */}
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
               {[1, 2, 3].map((i) => (
                 <Card key={i} className="animate-pulse">
-                  <CardHeader>
-                    <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/3"></div>
+                  <CardHeader className="pb-3 sm:pb-4">
+                    <div className="h-5 sm:h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/3"></div>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
                       {[1, 2, 3, 4].map((j) => (
-                        <div key={j} className="h-20 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
+                        <div key={j} className="h-16 sm:h-20 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
                       ))}
                     </div>
                   </CardContent>
@@ -374,14 +411,14 @@ export default function Configurator() {
             
             {/* Right panel */}
             <Card className="animate-pulse">
-              <CardHeader>
-                <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/4"></div>
+              <CardHeader className="pb-3 sm:pb-4">
+                <div className="h-5 sm:h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/4"></div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  <div className="h-64 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
-                  <div className="h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/2"></div>
-                  <div className="h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-3/4"></div>
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="h-48 sm:h-64 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded-lg"></div>
+                  <div className="h-8 sm:h-10 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-1/2"></div>
+                  <div className="h-5 sm:h-6 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-600 rounded w-3/4"></div>
                 </div>
               </CardContent>
             </Card>
@@ -392,35 +429,46 @@ export default function Configurator() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold mb-2">Configurador de Productos</h1>
-        <p className="text-muted-foreground">
+    <div className="configurator-container w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 lg:py-8">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={faqSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
+      
+      <div className="mb-4 sm:mb-6 lg:mb-8">
+        <h1 className="configurator-title text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold mb-2">
+          Configurador de Productos
+        </h1>
+        <p className="text-xs sm:text-sm md:text-base text-muted-foreground">
           Personaliza tu iPhone ideal seleccionando el modelo, almacenamiento, color y condición
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-8">
+      <div className="configurator-grid grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
         {/* Panel de Configuración */}
-        <div className="space-y-6">
+        <div className="w-full space-y-4 sm:space-y-6">
           {/* Selección de Modelo */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Package className="w-5 h-5" />
-                1. Selecciona tu Modelo
+          <Card className="configurator-card w-full">
+            <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
+              <CardTitle className="flex items-center gap-2 text-base sm:text-lg md:text-xl">
+                <Package className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+                <span className="truncate">1. Selecciona tu Modelo</span>
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CardContent className="px-3 sm:px-6">
+              <div className="grid grid-cols-1 gap-2 sm:gap-3">
                 {modelGroups.map((group) => {
-                  const modelImage = MODEL_IMAGES[group.model] || MODEL_IMAGES["iPhone 15"];
+                  // Usar la primera imagen del primer producto del grupo si existe
+                  const firstProduct = group.products[0];
+                  const modelImage = (firstProduct?.images && firstProduct.images.length > 0) 
+                    ? firstProduct.images[0]
+                    : MODEL_IMAGES[group.name] || MODEL_IMAGES["iPhone 15"];
+                  
                   return (
                     <button
                       key={group.model}
                       onClick={() => handleModelChange(group.model)}
                       className={cn(
-                        "p-4 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-lg flex items-center gap-3",
+                        "p-3 sm:p-4 rounded-lg border-2 transition-all duration-200 text-left hover:shadow-lg flex items-center gap-2 sm:gap-3",
                         selectedModel === group.model
                           ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
                           : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
@@ -431,17 +479,22 @@ export default function Configurator() {
                         <img 
                           src={modelImage} 
                           alt={group.name}
-                          className="w-16 h-16 object-cover rounded-md"
+                          className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-md"
                           loading="lazy"
+                          onError={(e) => {
+                            // Fallback a imagen por defecto si falla la carga
+                            const target = e.target as HTMLImageElement;
+                            target.src = MODEL_IMAGES["iPhone 15"] || "https://images.unsplash.com/photo-1695653422844-4bc40bf54440?w=200&h=200&fit=crop&auto=format";
+                          }}
                         />
                       </div>
                       {/* Información del modelo */}
-                      <div className="flex-1">
-                        <div className="font-semibold text-sm">{group.name}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-xs sm:text-sm truncate">{group.name}</div>
                         <div className="text-xs text-muted-foreground mt-1">
                           {group.products.length} configuraciones
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-xs text-muted-foreground truncate">
                           Desde {formatPrice(
                             Math.min(...group.products.map(p => {
                               const priceEur = typeof p.priceEur === 'number' 
@@ -460,7 +513,7 @@ export default function Configurator() {
                       {/* Checkmark si está seleccionado */}
                       {selectedModel === group.model && (
                         <div className="flex-shrink-0">
-                          <Check className="w-5 h-5 text-primary" />
+                          <Check className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                         </div>
                       )}
                     </button>
@@ -472,29 +525,29 @@ export default function Configurator() {
 
           {/* Selección de Almacenamiento */}
           {currentGroup && (
-            <Card ref={storageRef}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="w-5 h-5" />
-                  2. Elige el Almacenamiento
+            <Card ref={storageRef} className="w-full">
+              <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
+                <CardTitle className="flex items-center gap-2 text-base sm:text-lg md:text-xl">
+                  <Package className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+                  <span className="truncate">2. Elige el Almacenamiento</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <CardContent className="px-3 sm:px-6">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                   {currentGroup.storageOptions.map((storage) => (
                     <button
                       key={storage}
                       onClick={() => handleStorageChange(storage)}
                       className={cn(
-                        "p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative",
+                        "p-3 sm:p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative min-h-[60px] sm:min-h-[80px]",
                         selectedStorage === storage
                           ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
                           : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
                       )}
                     >
-                      <div className="text-lg font-bold">{storage}</div>
+                      <div className="text-sm sm:text-base md:text-lg font-bold">{storage}</div>
                       {selectedStorage === storage && (
-                        <Check className="w-4 h-4 text-primary absolute top-2 right-2" />
+                        <Check className="w-3 h-3 sm:w-4 sm:h-4 text-primary absolute top-2 right-2" />
                       )}
                     </button>
                   ))}
@@ -505,15 +558,15 @@ export default function Configurator() {
 
           {/* Selección de Color */}
           {currentGroup && selectedStorage && (
-            <Card ref={colorRef}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Star className="w-5 h-5" />
-                  3. Selecciona el Color
+            <Card ref={colorRef} className="w-full">
+              <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
+                <CardTitle className="flex items-center gap-2 text-base sm:text-lg md:text-xl">
+                  <Star className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+                  <span className="truncate">3. Selecciona el Color</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <CardContent className="px-3 sm:px-6">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                   {currentGroup.colorOptions.map((color) => {
                     // Verificar disponibilidad real con la condición y almacenamiento seleccionados
                     const variant = currentGroup.products.find(
@@ -531,14 +584,14 @@ export default function Configurator() {
                         onClick={() => isAvailable && handleColorChange(color)}
                         disabled={!isAvailable}
                         className={cn(
-                          "p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative",
+                          "p-3 sm:p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md relative min-h-[70px] sm:min-h-[80px] w-full",
                           selectedColor === color
                             ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
                             : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50",
                           !isAvailable && "opacity-50 cursor-not-allowed bg-gray-50 dark:bg-gray-900"
                         )}
                       >
-                        <div className="font-medium text-sm">{color}</div>
+                        <div className="font-medium text-xs sm:text-sm break-words">{color}</div>
                         {!isAvailable && (
                           <div className="text-xs text-red-600 mt-1 font-medium">Agotado</div>
                         )}
@@ -562,15 +615,15 @@ export default function Configurator() {
 
           {/* Selección de Condición */}
           {currentGroup && selectedStorage && selectedColor && (
-            <Card ref={conditionRef}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Shield className="w-5 h-5" />
-                  4. Elige la Condición
+            <Card ref={conditionRef} className="w-full">
+              <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
+                <CardTitle className="flex items-center gap-2 text-base sm:text-lg md:text-xl">
+                  <Shield className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
+                  <span className="truncate">4. Elige la Condición</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
+              <CardContent className="px-3 sm:px-6">
+                <div className="space-y-2 sm:space-y-3">
                   {currentGroup.conditionOptions.map((condition) => {
                     const product = currentGroup.products.find(
                       (p) =>
@@ -596,22 +649,22 @@ export default function Configurator() {
                         key={condition}
                         onClick={() => handleConditionChange(condition)}
                         className={cn(
-                          "w-full p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md text-left",
+                          "w-full p-3 sm:p-4 rounded-lg border-2 transition-all duration-200 hover:shadow-md text-left",
                           selectedCondition === condition
                             ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
                             : "border-gray-200 dark:border-gray-700 hover:border-primary/50 dark:hover:border-primary/50"
                         )}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 gap-2">
                           <Badge className={cn("text-xs font-medium", getConditionBadgeClass(condition))}>
                             {getConditionText(condition)}
                           </Badge>
-                          <span className="text-xl font-bold">{formatPrice(price)}</span>
+                          <span className="text-lg sm:text-xl font-bold">{formatPrice(price)}</span>
                         </div>
-                        <div className="text-sm text-muted-foreground mb-2">
+                        <div className="text-xs sm:text-sm text-muted-foreground mb-2">
                           {getConditionDescription(condition)}
                         </div>
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-muted-foreground">
                           <div className="flex items-center gap-1">
                             <Battery className="w-3 h-3" />
                             Batería {product.batteryHealth}%
@@ -631,16 +684,16 @@ export default function Configurator() {
         </div>
 
         {/* Panel de Vista Previa */}
-        <div className="lg:sticky lg:top-4 lg:self-start" ref={previewRef}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Vista Previa</CardTitle>
+        <div className="configurator-preview w-full lg:sticky lg:top-20 lg:self-start" ref={previewRef}>
+          <Card className="configurator-card w-full">
+            <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
+              <CardTitle className="text-base sm:text-lg md:text-xl">Vista Previa</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 sm:p-4 lg:p-6">
               {currentProduct ? (
-                <div className="space-y-6">
+                <div className="space-y-4 sm:space-y-6">
                   {/* Galería de Imágenes */}
-                  <div className="bg-white rounded-lg p-4">
+                  <div className="bg-white rounded-lg p-2 sm:p-4">
                     <ProductImageGallery
                       images={currentProduct.images || []}
                       productName={currentProduct.name}
@@ -649,9 +702,9 @@ export default function Configurator() {
                   </div>
 
                   {/* Información del Producto */}
-                  <div>
-                    <h2 className="text-2xl font-bold mb-2">{currentProduct.name}</h2>
-                    <p className="text-muted-foreground mb-4">
+                  <div className="w-full">
+                    <h2 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 break-words">{currentProduct.name}</h2>
+                    <p className="text-xs sm:text-sm md:text-base text-muted-foreground mb-4">
                       {currentProduct.storage} • {currentProduct.color}
                     </p>
 
@@ -711,11 +764,11 @@ export default function Configurator() {
                     <Separator className="my-4" />
 
                     {/* Precio y CTA */}
-                    <div className="space-y-4">
-                      <div className="flex items-end justify-between">
-                        <div>
-                          <div className="text-sm text-muted-foreground mb-1">Precio</div>
-                          <div className="text-3xl font-bold">
+                    <div className="space-y-3 sm:space-y-4 w-full">
+                      <div className="flex items-end justify-between flex-wrap gap-2 w-full">
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm text-muted-foreground mb-1">Precio</div>
+                          <div className="text-xl sm:text-2xl md:text-3xl font-bold break-words">
                             {(() => {
                               const priceEur = typeof currentProduct.priceEur === 'number' 
                                 ? currentProduct.priceEur 
@@ -731,9 +784,9 @@ export default function Configurator() {
                           </div>
                         </div>
                         {(currentProduct.originalPriceEur || currentProduct.originalPrice) && (
-                          <div className="text-right">
-                            <div className="text-sm text-muted-foreground mb-1">Antes</div>
-                            <div className="text-lg line-through text-muted-foreground">
+                          <div className="text-right min-w-0">
+                            <div className="text-xs sm:text-sm text-muted-foreground mb-1">Antes</div>
+                            <div className="text-sm sm:text-base md:text-lg line-through text-muted-foreground break-words">
                               {(() => {
                                 const origPriceEur = typeof currentProduct.originalPriceEur === 'number'
                                   ? currentProduct.originalPriceEur
@@ -751,9 +804,32 @@ export default function Configurator() {
                         )}
                       </div>
 
-                      <div className="space-y-3">
+                      {/* Financing Calculator */}
+                      <FinancingCalculator
+                        totalPrice={(() => {
+                          const priceEur = typeof currentProduct.priceEur === 'number' 
+                            ? currentProduct.priceEur 
+                            : parseFloat(String(currentProduct.priceEur || currentProduct.price || '0'));
+                          const priceMxn = currentProduct.priceMxn 
+                            ? (typeof currentProduct.priceMxn === 'number' 
+                                ? currentProduct.priceMxn 
+                                : parseFloat(String(currentProduct.priceMxn)))
+                            : null;
+                          return region === 'mexico' && priceMxn !== null ? priceMxn : priceEur;
+                        })()}
+                        financingEnabled={currentProduct.financingEnabled ?? true}
+                        financingMonths={currentProduct.financingMonths ?? 6}
+                        financingInterestRate={typeof currentProduct.financingInterestRate === 'number' 
+                          ? currentProduct.financingInterestRate 
+                          : parseFloat(String(currentProduct.financingInterestRate || '9.00'))}
+                        minFinancingAmount={typeof currentProduct.minFinancingAmount === 'number'
+                          ? currentProduct.minFinancingAmount
+                          : parseFloat(String(currentProduct.minFinancingAmount || '100.00'))}
+                      />
+
+                      <div className="space-y-2 sm:space-y-3 w-full">
                         <Button
-                          className="w-full py-6 text-lg"
+                          className="w-full py-3 sm:py-4 md:py-6 text-sm sm:text-base md:text-lg"
                           size="lg"
                           onClick={handleAddToCart}
                           disabled={(currentProduct.stockQuantity || 0) <= 0}
@@ -762,61 +838,65 @@ export default function Configurator() {
                             "Agotado"
                           ) : (
                             <>
-                              <ShoppingCart className="w-5 h-5 mr-2" />
-                              Añadir al Carrito
+                              <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 mr-2 flex-shrink-0" />
+                              <span className="truncate">Añadir al Carrito</span>
                             </>
                           )}
                         </Button>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2 w-full">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => goToCatalogFiltered(selectedModel ?? undefined)}
-                            className="text-sm"
+                            className="text-xs sm:text-sm w-full truncate"
                           >
-                            <Search className="w-4 h-4 mr-1" />
-                            Ver en Catálogo
+                            <Search className="w-3 h-3 sm:w-4 sm:h-4 mr-1 flex-shrink-0" />
+                            <span className="truncate">
+                              <span className="hidden sm:inline">Ver en </span>Catálogo
+                            </span>
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => setLocation(`/product/${currentProduct.id}`)}
-                            className="text-sm"
+                            className="text-xs sm:text-sm w-full truncate"
                           >
-                            <Eye className="w-4 h-4 mr-1" />
-                            Ver Detalle
+                            <Eye className="w-3 h-3 sm:w-4 sm:h-4 mr-1 flex-shrink-0" />
+                            <span className="truncate">
+                              <span className="hidden sm:inline">Ver </span>Detalle
+                            </span>
                           </Button>
                         </div>
                       </div>
 
                       {/* Características */}
-                      <div className="grid grid-cols-2 gap-4 pt-4">
-                        <div className="flex items-center gap-2 text-sm">
-                          <Shield className="w-4 h-4 text-secondary" />
-                          <span>Garantía 12 meses</span>
+                      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:gap-4 pt-3 sm:pt-4 w-full">
+                        <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm min-w-0">
+                          <Shield className="w-3 h-3 sm:w-4 sm:h-4 text-secondary flex-shrink-0" />
+                          <span className="truncate">Garantía 12m</span>
                         </div>
-                        <div className="flex items-center gap-2 text-sm">
-                          <Check className="w-4 h-4 text-accent" />
-                          <span>Envío gratis</span>
+                        <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm min-w-0">
+                          <Check className="w-3 h-3 sm:w-4 sm:h-4 text-accent flex-shrink-0" />
+                          <span className="truncate">Envío gratis</span>
                         </div>
-                        <div className="flex items-center gap-2 text-sm">
-                          <Battery className="w-4 h-4 text-secondary" />
-                          <span>Batería {currentProduct.batteryHealth}%</span>
+                        <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm min-w-0">
+                          <Battery className="w-3 h-3 sm:w-4 sm:h-4 text-secondary flex-shrink-0" />
+                          <span className="truncate">Batería {currentProduct.batteryHealth}%</span>
                         </div>
-                        <div className="flex items-center gap-2 text-sm">
-                          <Package className="w-4 h-4 text-accent" />
-                          <span>Entrega 2-3 días</span>
+                        <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm min-w-0">
+                          <Package className="w-3 h-3 sm:w-4 sm:h-4 text-accent flex-shrink-0" />
+                          <span className="truncate">2-3 días</span>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Package className="w-16 h-16 mx-auto mb-4 opacity-20" />
-                  <p>Selecciona un modelo para comenzar</p>
-                  <p className="text-sm mt-2">
+                <div className="text-center py-8 sm:py-12 text-muted-foreground">
+                  <Package className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-4 opacity-20" />
+                  <p className="text-sm sm:text-base">Selecciona un modelo para comenzar</p>
+                  <p className="text-xs sm:text-sm mt-2">
                     Configura tu iPhone ideal eligiendo las opciones que más te gusten
                   </p>
                 </div>
@@ -826,15 +906,15 @@ export default function Configurator() {
 
           {/* Productos Recomendados */}
           {getRecommendedProducts.length > 0 && selectedProduct && (
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Zap className="w-5 h-5" />
+            <Card className="mt-4 sm:mt-6">
+              <CardHeader className="pb-3 sm:pb-4">
+                <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5" />
                   Otras Configuraciones Disponibles
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
+                <div className="space-y-2 sm:space-y-3">
                   {getRecommendedProducts.map((product) => {
                     const priceEur = typeof product.priceEur === 'number'
                       ? product.priceEur
@@ -849,21 +929,21 @@ export default function Configurator() {
                     return (
                       <div
                         key={product.id}
-                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                        className="flex items-center justify-between p-2 sm:p-3 rounded-lg border hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors gap-2"
                       >
-                        <div className="flex-1">
-                          <div className="font-medium text-sm">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-xs sm:text-sm truncate">
                             {product.storage} • {product.color}
                           </div>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 flex-wrap">
                             <Badge className={getConditionBadgeClass(product.condition)}>
                               Grado {product.condition}
                             </Badge>
-                            <span>Batería {product.batteryHealth}%</span>
+                            <span className="whitespace-nowrap">Batería {product.batteryHealth}%</span>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <div className="font-bold text-lg">{formatPrice(price)}</div>
+                        <div className="text-right flex-shrink-0">
+                          <div className="font-bold text-base sm:text-lg">{formatPrice(price)}</div>
                           <Button
                             size="sm"
                             variant="outline"
@@ -872,7 +952,7 @@ export default function Configurator() {
                               setSelectedColor(product.color);
                               setSelectedCondition(product.condition);
                             }}
-                            className="mt-1 text-xs px-3 py-1"
+                            className="mt-1 text-xs px-2 sm:px-3 py-1"
                           >
                             Seleccionar
                           </Button>
@@ -882,15 +962,15 @@ export default function Configurator() {
                   })}
                 </div>
                 
-                <Separator className="my-4" />
+                <Separator className="my-3 sm:my-4" />
                 
                 <div className="text-center">
                   <Button
                     variant="outline"
                     onClick={() => goToCatalogFiltered(selectedModel ?? undefined)}
-                    className="w-full"
+                    className="w-full text-xs sm:text-sm"
                   >
-                    <Search className="w-4 h-4 mr-2" />
+                    <Search className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
                     Ver Todas las Opciones en el Catálogo
                   </Button>
                 </div>
@@ -901,13 +981,13 @@ export default function Configurator() {
       </div>
 
       {/* Sección de Ayuda/Información */}
-      <div className="mt-12 grid md:grid-cols-3 gap-6">
+      <div className="mt-8 sm:mt-12 grid sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-4 sm:pt-6">
             <div className="text-center">
-              <Shield className="w-12 h-12 mx-auto mb-4 text-secondary" />
-              <h3 className="font-semibold mb-2">Garantía Completa</h3>
-              <p className="text-sm text-muted-foreground">
+              <Shield className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-secondary" />
+              <h3 className="font-semibold mb-2 text-sm sm:text-base">Garantía Completa</h3>
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Todos nuestros productos incluyen garantía de 12 meses para tu tranquilidad
               </p>
             </div>
@@ -915,11 +995,11 @@ export default function Configurator() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-4 sm:pt-6">
             <div className="text-center">
-              <Package className="w-12 h-12 mx-auto mb-4 text-accent" />
-              <h3 className="font-semibold mb-2">Envío Gratis</h3>
-              <p className="text-sm text-muted-foreground">
+              <Package className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-accent" />
+              <h3 className="font-semibold mb-2 text-sm sm:text-base">Envío Gratis</h3>
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 {region === 'spain' 
                   ? 'Envío gratuito en 2-3 días hábiles a toda España'
                   : 'Envío gratuito en 2-3 días hábiles a todo México'
@@ -929,12 +1009,12 @@ export default function Configurator() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
+        <Card className="sm:col-span-2 md:col-span-1">
+          <CardContent className="pt-4 sm:pt-6">
             <div className="text-center">
-              <Check className="w-12 h-12 mx-auto mb-4 text-green-600" />
-              <h3 className="font-semibold mb-2">Calidad Verificada</h3>
-              <p className="text-sm text-muted-foreground">
+              <Check className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 sm:mb-4 text-green-600" />
+              <h3 className="font-semibold mb-2 text-sm sm:text-base">Calidad Verificada</h3>
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Cada dispositivo pasa por un proceso de verificación de 32 puntos
               </p>
             </div>

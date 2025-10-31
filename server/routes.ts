@@ -12,6 +12,7 @@ import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { FinancingService } from "./financing-service";
 import { InventoryService } from "./inventory-service";
 import { registerFinancingRoutes } from "./routes-financing";
+import feedRoutes from "./routes/feed";
 
 // Input sanitization and validation helpers
 function sanitizeSearchInput(input: string): string {
@@ -266,6 +267,9 @@ function validateOrigin(req: any, res: any): boolean {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes - from javascript_auth_all_persistance integration
   setupAuth(app);
+
+  // Register Google Shopping Feed routes
+  app.use('/feed', feedRoutes);
 
   // User profile update route
   app.patch("/api/user/profile", async (req, res) => {
@@ -2848,6 +2852,39 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
     }
   });
 
+  // PATCH endpoint for partial updates (like toggling isFeatured)
+  app.patch("/api/admin/products/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+
+      const user = await storage.getUserById(req.user!.id);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      // CSRF Protection
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const productId = req.params.id;
+      const updates = req.body;
+
+      const updatedProduct = await storage.updateProduct(productId, updates);
+      if (!updatedProduct) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+
+      console.log(`Admin ${user.id} patched product ${productId}`, updates);
+      res.json(updatedProduct);
+    } catch (error) {
+      console.error("Error patching product:", error);
+      res.status(500).json({ message: "Failed to update product" });
+    }
+  });
+
   app.delete("/api/admin/products/:id", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
@@ -4127,6 +4164,143 @@ app.delete("/api/products/:productId/add-ons/:addOnId", requireAdmin, async (req
   // FINANCING & INVENTORY ENDPOINTS
   // ===================================
   registerFinancingRoutes(app, storage, requireAdmin);
+
+  // POS - Get inventory units with available stock
+  app.get("/api/pos/inventory-units", requireAdmin, async (req, res) => {
+    try {
+      const { productId, status = 'available' } = req.query;
+      
+      const inventoryService = new InventoryService(storage);
+      const units = await inventoryService.getInventoryUnits({
+        productId: productId as string,
+        status: status as string,
+      });
+      
+      res.json(units);
+    } catch (error) {
+      console.error("Error fetching inventory units:", error);
+      res.status(500).json({ message: "Failed to fetch inventory units" });
+    }
+  });
+
+  // POS - Create sale and update inventory
+  app.post("/api/pos/sales", requireAdmin, async (req, res) => {
+    try {
+      if (!validateOrigin(req, res)) {
+        return;
+      }
+
+      const { 
+        unitId, 
+        customerName, 
+        customerEmail, 
+        customerPhone,
+        paymentMethod,
+        notes,
+        repairId // ID de reparación de ElefanteRepair (opcional)
+      } = req.body;
+
+      if (!unitId) {
+        return res.status(400).json({ message: "Unit ID is required" });
+      }
+
+      const inventoryService = new InventoryService(storage);
+      
+      // Get the unit
+      const unit = await inventoryService.getInventoryUnitById(unitId);
+      if (!unit) {
+        return res.status(404).json({ message: "Inventory unit not found" });
+      }
+
+      if (unit.status !== 'available') {
+        return res.status(400).json({ message: "Unit is not available for sale" });
+      }
+
+      // Generate ticket number (formato: CAP-XXXXXX)
+      const ticketNumber = `CAP-${Date.now().toString().slice(-6)}`;
+
+      // Create order
+      const order = await storage.createOrder({
+        customerEmail: customerEmail || 'pos@refurbswap.com',
+        customerName: customerName || 'Cliente POS',
+        customerPhone: customerPhone || '',
+        shippingAddress: {
+          street: 'Venta en tienda',
+          city: 'POS',
+          postalCode: '00000',
+          country: 'ES'
+        },
+        items: [{
+          productId: unit.productId,
+          quantity: 1,
+          price: unit.sellingPriceWithTax,
+          sku: unit.sku,
+        }],
+        subtotal: unit.sellingPriceWithoutTax,
+        tax: (parseFloat(unit.sellingPriceWithTax) - parseFloat(unit.sellingPriceWithoutTax)).toFixed(2),
+        total: unit.sellingPriceWithTax,
+        paymentMethodId: paymentMethod || 'cash',
+      });
+
+      // Update order status to delivered and paid (POS sales are instant)
+      await storage.updateOrder(order.id, {
+        status: 'delivered',
+        paymentStatus: 'paid',
+      });
+
+      // Update unit status to sold
+      await inventoryService.updateInventoryUnit(unitId, {
+        status: 'sold',
+        soldDate: new Date(),
+        orderId: order.id,
+      });
+
+      // Add history entry
+      await inventoryService.addInventoryHistory({
+        unitId,
+        action: 'sold',
+        previousStatus: 'available',
+        newStatus: 'sold',
+        performedBy: req.user!.id,
+        orderId: order.id,
+        notes: notes || 'Venta POS',
+      });
+
+      // Update product stock
+      await storage.updateStock(unit.productId, -1, 'sale', order.id, 'Venta POS');
+
+      res.json({
+        success: true,
+        order,
+        unit,
+        ticketNumber,
+        repairId: repairId || null, // Incluir repairId si está disponible
+        customerName: customerName || 'Cliente POS',
+        customerEmail: customerEmail || 'pos@refurbswap.com',
+        customerPhone: customerPhone || '',
+        sellingPriceWithTax: unit.sellingPriceWithTax,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("Error creating POS sale:", error);
+      res.status(500).json({ message: "Failed to create sale" });
+    }
+  });
+
+  // POS - Get inventory unit history
+  app.get("/api/pos/inventory-units/:unitId/history", requireAdmin, async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      
+      const inventoryService = new InventoryService(storage);
+      const history = await inventoryService.getInventoryHistory(unitId);
+      
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching inventory history:", error);
+      res.status(500).json({ message: "Failed to fetch inventory history" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

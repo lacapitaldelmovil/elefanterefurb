@@ -3,7 +3,13 @@ import { drizzle } from 'drizzle-orm/neon-serverless';
 import ws from "ws";
 import * as schema from "@shared/schema";
 
+// Configure WebSocket for Neon serverless
 neonConfig.webSocketConstructor = ws;
+
+// Use fetch-based connection instead of WebSocket for better reliability
+neonConfig.fetchConnectionCache = true;
+neonConfig.useSecureWebSocket = true;
+neonConfig.pipelineConnect = false;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(

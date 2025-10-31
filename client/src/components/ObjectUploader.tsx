@@ -6,6 +6,10 @@ import AwsS3 from "@uppy/aws-s3";
 import type { UploadResult } from "@uppy/core";
 import { Button } from "@/components/ui/button";
 
+// Uppy styles are imported via CDN in index.css
+// import "@uppy/core/dist/style.css";
+// import "@uppy/dashboard/dist/style.css";
+
 interface ObjectUploaderProps {
   maxNumberOfFiles?: number;
   maxFileSize?: number;
@@ -44,11 +48,35 @@ export function ObjectUploader({
     })
       .use(AwsS3, {
         shouldUseMultipart: false,
-        getUploadParameters: onGetUploadParameters,
+        getUploadParameters: async (file) => {
+          try {
+            console.log('📤 Obteniendo parámetros de subida para:', file.name);
+            const params = await onGetUploadParameters();
+            console.log('✅ Parámetros obtenidos, subiendo archivo...');
+            return params;
+          } catch (error) {
+            console.error('❌ Error obteniendo parámetros de subida:', error);
+            throw error;
+          }
+        },
+      })
+      .on("upload", () => {
+        console.log('📤 Iniciando subida...');
+      })
+      .on("upload-success", (file, response) => {
+        console.log('✅ Archivo subido exitosamente:', file?.name);
+        console.log('   Response:', response);
+      })
+      .on("upload-error", (file, error) => {
+        console.error('❌ Error subiendo archivo:', file?.name, error);
       })
       .on("complete", (result) => {
+        console.log('🎉 Subida completa. Exitosos:', result.successful?.length, 'Fallidos:', result.failed?.length);
         onComplete?.(result);
         setShowModal(false);
+      })
+      .on("error", (error) => {
+        console.error('❌ Error general de Uppy:', error);
       })
   );
 

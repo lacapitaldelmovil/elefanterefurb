@@ -15,6 +15,8 @@ import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
+import { generateProductListSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function Catalog() {
   const [location] = useLocation();
@@ -49,6 +51,19 @@ export default function Catalog() {
     resultsCount,
     isFiltering
   } = useAdvancedFilters({ products });
+
+  // Schema.org for product list
+  const productListSchema = useMemo(() => {
+    return generateProductListSchema(filteredProducts, 'Catálogo de iPhones Reacondicionados', window.location.origin);
+  }, [filteredProducts]);
+
+  // Schema.org breadcrumbs
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Catálogo', url: `${window.location.origin}/catalog` }
+    ]);
+  }, []);
 
   // Handle pull to refresh
   const handleRefresh = useCallback(async () => {
@@ -98,6 +113,10 @@ export default function Catalog() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div className="min-h-screen bg-background">
+        {/* Schema.org JSON-LD */}
+        <SchemaOrg schema={productListSchema} />
+        <SchemaOrg schema={breadcrumbSchema} />
+        
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Page header */}
           <div className="mb-8">

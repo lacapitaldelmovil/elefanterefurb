@@ -1940,6 +1940,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2046,6 +2051,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2152,6 +2162,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2259,6 +2274,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2352,6 +2372,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2422,6 +2447,11 @@ export class MemStorage {
             isActive: true,
             availableInRegions: ["EUR", "MXN"],
             createdAt: new Date(),
+            isFeatured: false,
+            financingEnabled: true,
+            financingMonths: 6,
+            financingInterestRate: "9.00",
+            minFinancingAmount: "250.00",
           });
         });
       });
@@ -2540,6 +2570,11 @@ export class MemStorage {
       commissionRate: insertProduct.commissionRate ?? "15.00",
       isActive: insertProduct.isActive ?? true,
       availableInRegions: insertProduct.availableInRegions ?? ["EUR", "MXN"],
+      isFeatured: insertProduct.isFeatured ?? false,
+      financingEnabled: insertProduct.financingEnabled ?? true,
+      financingMonths: insertProduct.financingMonths ?? 6,
+      financingInterestRate: insertProduct.financingInterestRate ?? "9.00",
+      minFinancingAmount: insertProduct.minFinancingAmount ?? "250.00",
     };
     this.products.set(id, product);
     return product;
@@ -2660,6 +2695,7 @@ export class MemStorage {
       shippingMethodId: insertOrder.shippingMethodId ?? null,
       paymentMethodId: insertOrder.paymentMethodId ?? null,
       shippingCost: insertOrder.shippingCost ?? null,
+      financingId: insertOrder.financingId ?? null,
     };
     this.orders.set(id, order);
     return order;

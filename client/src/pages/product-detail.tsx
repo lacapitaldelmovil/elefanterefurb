@@ -24,6 +24,8 @@ import { useScrollToTop } from "@/hooks/use-scroll-to-top";
 import { usePrice } from "@/hooks/use-price";
 import { useRegion } from "@/hooks/use-region";
 import { getPriceForRegion } from "@/lib/i18n";
+import { generateProductSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -540,8 +542,28 @@ export default function ProductDetail() {
     })
     .filter((entry): entry is { key: string; value: string; rawKey: string } => entry !== null);
 
+  // Generar Schema.org para el producto
+  const productSchema = useMemo(() => {
+    if (!product) return null;
+    return generateProductSchema(product, window.location.origin);
+  }, [product]);
+
+  // Generar breadcrumbs Schema.org
+  const breadcrumbSchema = useMemo(() => {
+    if (!product) return null;
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: `${window.location.origin}/` },
+      { name: 'Catálogo', url: `${window.location.origin}/catalog` },
+      { name: product.name, url: `${window.location.origin}/products/${product.id}` }
+    ]);
+  }, [product]);
+
   return (
     <div className="min-h-screen bg-background">
+      {/* Schema.org JSON-LD */}
+      {productSchema && <SchemaOrg schema={productSchema} />}
+      {breadcrumbSchema && <SchemaOrg schema={breadcrumbSchema} />}
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
         {/* Back button */}
         <Link href="/catalog">

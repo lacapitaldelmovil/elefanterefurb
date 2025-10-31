@@ -1,9 +1,12 @@
 import { Link } from "wouter";
+import { useMemo } from "react";
 import { useSEO } from "@/hooks/use-seo";
 import { useRegion } from "@/hooks/use-region";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText, Shield, Package, CreditCard, Truck, RotateCcw, AlertCircle, Mail } from "lucide-react";
+import { generateOrganizationSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function LegalTerms() {
   const { region } = useRegion();
@@ -14,8 +17,18 @@ export default function LegalTerms() {
     keywords: "términos y condiciones, legal, LSSI, comercio electrónico, RefurbSwap",
   });
 
+  // Schema.org
+  const organizationSchema = useMemo(() => generateOrganizationSchema(window.location.origin), []);
+  const breadcrumbSchema = useMemo(() => generateBreadcrumbSchema([
+    { name: 'Inicio', url: window.location.origin },
+    { name: 'Términos y Condiciones', url: `${window.location.origin}/legal-terms` }
+  ]), []);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={organizationSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
       {/* Hero Section */}
       <section className="relative py-16 sm:py-20 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/5" />

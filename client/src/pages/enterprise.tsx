@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +14,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/use-seo";
 import { useScrollToTop } from "@/hooks/use-scroll-to-top";
+import { generateOrganizationSchema, generateFAQSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 const enterpriseSchema = z.object({
   companyName: z.string().min(2, "El nombre de la empresa debe tener al menos 2 caracteres"),
@@ -80,8 +82,50 @@ export default function Enterprise() {
     submitMutation.mutate(data);
   };
 
+  // Schema.org para SEO
+  const organizationSchema = useMemo(() => {
+    return generateOrganizationSchema(window.location.origin);
+  }, []);
+
+  const faqSchema = useMemo(() => {
+    return generateFAQSchema([
+      {
+        question: "¿Qué beneficios ofrecen para empresas?",
+        answer: "Ofrecemos descuentos por volumen, gestión centralizada de dispositivos, garantía extendida, soporte técnico dedicado y opciones de financiación flexibles para empresas."
+      },
+      {
+        question: "¿Cuál es el pedido mínimo para empresas?",
+        answer: "No tenemos un pedido mínimo estricto, pero los mejores descuentos comienzan a partir de 10 dispositivos. Contacta con nuestro equipo para una cotización personalizada."
+      },
+      {
+        question: "¿Ofrecen garantía para pedidos corporativos?",
+        answer: "Sí, todos nuestros dispositivos incluyen 12 meses de garantía estándar, con opción a extenderla hasta 24 meses para pedidos empresariales."
+      },
+      {
+        question: "¿Tienen opciones de financiación?",
+        answer: "Sí, ofrecemos planes de financiación flexibles adaptados a las necesidades de tu empresa, incluyendo opciones de pago a plazos y leasing."
+      },
+      {
+        question: "¿Cuánto tiempo tarda el procesamiento de pedidos grandes?",
+        answer: "Los pedidos de 10-50 dispositivos se procesan en 3-5 días laborables. Para cantidades mayores, te proporcionaremos un cronograma personalizado."
+      }
+    ]);
+  }, []);
+
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Empresas', url: `${window.location.origin}/enterprise` }
+    ]);
+  }, []);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={organizationSchema} />
+      <SchemaOrg schema={faqSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
+      
       {/* Hero Section */}
       <div className="bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">

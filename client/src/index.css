@@ -79,6 +79,7 @@
     width: 100%;
     min-height: 100%;
     overflow-x: hidden;
+    max-width: 100vw;
   }
 
   body {
@@ -89,8 +90,22 @@
   #root {
     min-height: 100%;
     width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
+  }
+
+  /* Force all direct children to respect container width */
+  * {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Prevent images from overflowing */
+  img {
+    max-width: 100%;
+    height: auto;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -105,6 +120,21 @@
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.04em;
+  }
+
+  /* Responsive typography adjustments */
+  @media (max-width: 640px) {
+    h1 {
+      font-size: 1.75rem;
+    }
+    
+    h2 {
+      font-size: 1.5rem;
+    }
+    
+    h3 {
+      font-size: 1.25rem;
+    }
   }
 
   h2 {
@@ -414,6 +444,68 @@
       max-width: 95vw;
       max-height: 85vh;
     }
+  }
+
+  /* ===== RESPONSIVE UTILITIES ===== */
+  /* Prevent horizontal scroll on small screens */
+  @media (max-width: 768px) {
+    .container {
+      max-width: 100%;
+      padding-left: 0.75rem;
+      padding-right: 0.75rem;
+    }
+    
+    /* Ensure all cards and content respect viewport width */
+    .card, [class*="Card"] {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+  }
+
+  /* Additional responsive fixes for tablets */
+  @media (min-width: 768px) and (max-width: 1024px) {
+    .container {
+      max-width: 100%;
+      padding-left: 1rem;
+      padding-right: 1rem;
+    }
+  }
+
+  /* Sticky positioning adjustments for smaller screens */
+  @media (max-width: 1023px) {
+    .lg\:sticky {
+      position: relative !important;
+      top: auto !important;
+    }
+  }
+
+  /* Better touch targets on mobile */
+  @media (max-width: 640px) {
+    button, 
+    a,
+    [role="button"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /* Improve readability on small screens */
+  @media (max-width: 640px) {
+    .text-sm {
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+    
+    .text-xs {
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+  }
+
+  /* Prevent text overflow everywhere */
+  h1, h2, h3, h4, h5, h6, p, span, div {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
   }
 
   /* ===== NOTIFICATION ANIMATIONS ===== */

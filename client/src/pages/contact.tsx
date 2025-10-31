@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,8 @@ import { Mail, Phone, MapPin, Clock, MessageCircle, Send, CheckCircle } from "lu
 import { useRegion } from "@/hooks/use-region";
 import { useSEO, SEOTemplates } from "@/hooks/use-seo";
 import { useToast } from "@/hooks/use-toast";
+import { generateOrganizationSchema, generateFAQSchema, generateBreadcrumbSchema } from "@/lib/schema-org";
+import { SchemaOrg } from "@/components/seo/schema-org";
 
 export default function Contact() {
   const { region } = useRegion();
@@ -38,6 +40,43 @@ export default function Contact() {
   };
 
   const currentContact = region === "mexico" ? contactInfo.mexico : contactInfo.spain;
+
+  // Schema.org para SEO
+  const organizationSchema = useMemo(() => {
+    return generateOrganizationSchema(window.location.origin);
+  }, []);
+
+  const faqSchema = useMemo(() => {
+    return generateFAQSchema([
+      {
+        question: "¿Cómo puedo contactar con RefurbSwap?",
+        answer: `Puedes contactarnos por teléfono al ${currentContact.phone}, por email a ${currentContact.email}, o a través de WhatsApp. También puedes usar nuestro formulario de contacto en esta página.`
+      },
+      {
+        question: "¿Cuál es el horario de atención al cliente?",
+        answer: `Nuestro horario de atención es ${currentContact.hours}. Fuera de este horario, puedes enviarnos un mensaje y te responderemos lo antes posible.`
+      },
+      {
+        question: "¿Cuánto tardan en responder?",
+        answer: "Generalmente respondemos en menos de 24 horas laborables. Para consultas urgentes, recomendamos contactar por WhatsApp."
+      },
+      {
+        question: "¿Tienen tienda física?",
+        answer: "Somos una tienda online, pero ofrecemos envío rápido a toda España y México. También disponemos de servicio de recogida en algunas ciudades."
+      },
+      {
+        question: "¿Puedo hacer una consulta antes de comprar?",
+        answer: "¡Por supuesto! Estamos aquí para ayudarte. Puedes preguntarnos sobre cualquier producto, garantías, envíos o financiación antes de realizar tu compra."
+      }
+    ]);
+  }, [currentContact]);
+
+  const breadcrumbSchema = useMemo(() => {
+    return generateBreadcrumbSchema([
+      { name: 'Inicio', url: window.location.origin },
+      { name: 'Contacto', url: `${window.location.origin}/contact` }
+    ]);
+  }, []);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -85,6 +124,11 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      {/* Schema.org JSON-LD */}
+      <SchemaOrg schema={organizationSchema} />
+      <SchemaOrg schema={faqSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="text-center mb-12">

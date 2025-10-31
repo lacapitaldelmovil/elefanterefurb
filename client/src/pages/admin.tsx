@@ -27,6 +27,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertProductSchema, type Product, type Order, type User, type TradeIn, type StockMovement, type EnterpriseRequest, type EnterpriseQuote, type Subscription, type RentingPlan } from "@shared/schema";
@@ -51,6 +52,7 @@ import {
   Image as ImageIcon,
   Truck,
   CreditCard,
+  Star,
   Settings
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -74,6 +76,10 @@ const createProductFormSchema = insertProductSchema.extend({
   originalPriceMxn: z.string().optional(),
   batteryHealth: z.number().min(0).max(100),
   availableInRegions: z.array(z.enum(['spain', 'mexico'])).default(['spain', 'mexico']),
+  financingEnabled: z.boolean().default(true),
+  financingMonths: z.number().optional(),
+  financingInterestRate: z.string().optional(),
+  minFinancingAmount: z.string().optional(),
 });
 
 const createProductSchema = createProductFormSchema.extend({
@@ -91,6 +97,8 @@ const createProductSchema = createProductFormSchema.extend({
   originalPrice: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
   originalPriceEur: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
   originalPriceMxn: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
+  financingInterestRate: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
+  minFinancingAmount: z.string().optional().transform((val) => val ? parseFloat(val) : undefined),
 });
 
 type CreateProductFormData = z.infer<typeof createProductFormSchema>;
@@ -157,19 +165,40 @@ const createImageUploadHandler = (
   registerUploadedImage: (url: string) => Promise<string>
 ) => {
   return async (result: any) => {
+    console.log('📤 Procesando resultado de subida:', result);
+    
     const successful = Array.isArray(result?.successful) ? result.successful : [];
+    const failed = Array.isArray(result?.failed) ? result.failed : [];
+    
+    if (failed.length > 0) {
+      console.error('❌ Archivos que fallaron:', failed);
+      toast({ 
+        variant: 'destructive', 
+        title: 'Error en subida',
+        description: `${failed.length} archivo(s) fallaron al subir`,
+      });
+    }
+    
     if (!successful.length) {
+      console.error('❌ No hay archivos exitosos');
       toast({ variant: 'destructive', description: ERROR_MESSAGES.NO_FILES });
       return;
     }
 
+    console.log(`✅ ${successful.length} archivo(s) subidos, registrando...`);
+    
     const uploadedPaths = await Promise.all(
       successful.map(async (file: any) => {
         const uploadUrl = typeof (file as any).uploadURL === 'string' ? (file as any).uploadURL : '';
-        if (!uploadUrl) return null;
+        if (!uploadUrl) {
+          console.warn('⚠️ Archivo sin uploadURL:', file);
+          return null;
+        }
 
         try {
-          return await registerUploadedImage(uploadUrl);
+          const path = await registerUploadedImage(uploadUrl);
+          console.log('✅ Ruta registrada:', path);
+          return path;
         } catch (error) {
           console.error(ERROR_MESSAGES.IMAGE_REGISTER, error);
           return null;
@@ -290,6 +319,7 @@ export default function AdminDashboard() {
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [trackingNumber, setTrackingNumber] = useState<string>("");
   const [orderStatus, setOrderStatus] = useState<string>("");
+  const [showOnlyFeatured, setShowOnlyFeatured] = useState(false);
 
   // Enterprise filters state
   const [enterpriseStatusFilter, setEnterpriseStatusFilter] = useState<string>("all");
@@ -452,28 +482,66 @@ export default function AdminDashboard() {
   });
 
   const requestUploadParameters = async () => {
-    const res = await apiRequest('POST', '/api/objects/upload');
-    const data = (await res.json()) as UploadUrlResponse;
+    try {
+      const res = await apiRequest('POST', '/api/objects/upload');
+      
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Error getting upload URL:', errorData);
+        throw new Error(errorData.message || `Error del servidor: ${res.status}`);
+      }
+      
+      const data = (await res.json()) as UploadUrlResponse;
 
-    if (!data?.uploadURL) {
-      throw new Error('No se pudo obtener la URL de subida');
+      if (!data?.uploadURL) {
+        throw new Error('No se pudo obtener la URL de subida del servidor');
+      }
+
+      console.log('✅ URL de subida obtenida correctamente');
+      return {
+        method: 'PUT' as const,
+        url: data.uploadURL,
+      };
+    } catch (error) {
+      console.error('❌ Error en requestUploadParameters:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al preparar subida',
+        description: error instanceof Error ? error.message : 'No se pudo obtener la URL de subida',
+      });
+      throw error;
     }
-
-    return {
-      method: 'PUT' as const,
-      url: data.uploadURL,
-    };
   };
 
   const registerUploadedImage = async (uploadUrl: string) => {
-    const res = await apiRequest('PUT', '/api/product-images', { imageURL: uploadUrl });
-    const data = (await res.json()) as ImageRegistrationResponse;
+    try {
+      console.log('📝 Registrando imagen:', uploadUrl.substring(0, 50) + '...');
+      
+      const res = await apiRequest('PUT', '/api/product-images', { imageURL: uploadUrl });
+      
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Error registrando imagen:', errorData);
+        throw new Error(errorData.error || `Error del servidor: ${res.status}`);
+      }
+      
+      const data = (await res.json()) as ImageRegistrationResponse;
 
-    if (!data?.objectPath) {
-      throw new Error('No se pudo registrar la imagen subida');
+      if (!data?.objectPath) {
+        throw new Error('No se pudo registrar la imagen - respuesta inválida del servidor');
+      }
+
+      console.log('✅ Imagen registrada:', data.objectPath);
+      return data.objectPath;
+    } catch (error) {
+      console.error('❌ Error en registerUploadedImage:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al registrar imagen',
+        description: error instanceof Error ? error.message : 'No se pudo registrar la imagen',
+      });
+      throw error;
     }
-
-    return data.objectPath;
   };
 
   // Product form
@@ -495,6 +563,10 @@ export default function AdminDashboard() {
       specs: "",
       category: "flagship",
       availableInRegions: ['spain', 'mexico'] as ('spain' | 'mexico')[],
+      financingEnabled: true,
+      financingMonths: 6,
+      financingInterestRate: "9.00",
+      minFinancingAmount: "100.00",
     },
   });
 
@@ -524,6 +596,19 @@ export default function AdminDashboard() {
     },
     onError: () => {
       toast({ variant: "destructive", description: "Error al eliminar producto" });
+    },
+  });
+
+  // Toggle featured/favorite product
+  const toggleFeaturedMutation = useMutation({
+    mutationFn: ({ productId, isFeatured }: { productId: string; isFeatured: boolean }) => 
+      apiRequest('PATCH', `/api/admin/products/${productId}`, { isFeatured }),
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ['/api/products'] });
+      toast({ description: "Estado de destacado actualizado" });
+    },
+    onError: () => {
+      toast({ variant: "destructive", description: "Error al actualizar producto" });
     },
   });
 
@@ -825,8 +910,19 @@ export default function AdminDashboard() {
 
           {/* Products Tab */}
           <TabsContent value="products" className="space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
-              <h2 className="text-lg sm:text-xl font-semibold">Gestión de Productos</h2>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-1">
+                <h2 className="text-lg sm:text-xl font-semibold">Gestión de Productos</h2>
+                <Button
+                  variant={showOnlyFeatured ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowOnlyFeatured(!showOnlyFeatured)}
+                  className="gap-2"
+                >
+                  <Star className={`h-4 w-4 ${showOnlyFeatured ? 'fill-white' : ''}`} />
+                  {showOnlyFeatured ? 'Mostrando Destacados' : 'Mostrar Destacados'}
+                </Button>
+              </div>
               <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
                 setIsCreateDialogOpen(open);
                 if (!open) {
@@ -839,62 +935,69 @@ export default function AdminDashboard() {
                     Crear Producto
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>Crear Nuevo Producto</DialogTitle>
+                    <DialogTitle className="text-xl font-bold">Crear Nuevo Producto</DialogTitle>
                     <DialogDescription>
                       Agrega un nuevo iPhone reacondicionado al catálogo
                     </DialogDescription>
                   </DialogHeader>
                   <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onCreateProduct)} className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={form.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Nombre</FormLabel>
-                              <FormControl>
-                                <Input placeholder="iPhone 14 Pro" {...field} data-testid="input-product-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="model"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Modelo</FormLabel>
-                              <FormControl>
-                                <Select value={field.value || undefined} onValueChange={field.onChange}>
-                                  <SelectTrigger data-testid="select-product-model">
-                                    <SelectValue placeholder="Seleccionar modelo" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {MODEL_OPTIONS.map((option) => (
-                                      <SelectItem key={option.value} value={option.value}>
-                                        {option.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                    <form onSubmit={form.handleSubmit(onCreateProduct)} className="space-y-6">
+                      {/* Información Básica */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Información Básica</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Nombre *</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="iPhone 14 Pro" {...field} data-testid="input-product-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name="model"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Modelo *</FormLabel>
+                                <FormControl>
+                                  <Select value={field.value || undefined} onValueChange={field.onChange}>
+                                    <SelectTrigger data-testid="select-product-model">
+                                      <SelectValue placeholder="Seleccionar modelo" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {MODEL_OPTIONS.map((option) => (
+                                        <SelectItem key={option.value} value={option.value}>
+                                          {option.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
                       </div>
                       
-                      <div className="grid grid-cols-3 gap-4">
+                      {/* Especificaciones Técnicas */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Especificaciones Técnicas</h3>
+                        <div className="grid grid-cols-3 gap-4">
                         <FormField
                           control={form.control}
                           name="storage"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Almacenamiento</FormLabel>
+                              <FormLabel>Almacenamiento *</FormLabel>
                               <FormControl>
                                 <Select value={field.value || undefined} onValueChange={field.onChange}>
                                   <SelectTrigger data-testid="select-product-storage">
@@ -918,7 +1021,7 @@ export default function AdminDashboard() {
                           name="color"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Color</FormLabel>
+                              <FormLabel>Color *</FormLabel>
                               <FormControl>
                                 <Select value={field.value || undefined} onValueChange={field.onChange}>
                                   <SelectTrigger data-testid="select-product-color">
@@ -960,14 +1063,18 @@ export default function AdminDashboard() {
                           )}
                         />
                       </div>
+                      </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      {/* Precios y Stock */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Precios y Stock</h3>
+                        <div className="grid grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
                           name="priceEur"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Precio España (EUR €)</FormLabel>
+                              <FormLabel>Precio España (EUR €) *</FormLabel>
                               <FormControl>
                                 <Input placeholder="649.00" {...field} data-testid="input-product-price-eur" />
                               </FormControl>
@@ -993,7 +1100,7 @@ export default function AdminDashboard() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-3 gap-4">
                         <FormField
                           control={form.control}
                           name="price"
@@ -1015,7 +1122,7 @@ export default function AdminDashboard() {
                           name="originalPriceEur"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Precio Original EUR (€) - Opcional</FormLabel>
+                              <FormLabel>Precio Original EUR (€)</FormLabel>
                               <FormControl>
                                 <Input placeholder="999.00" {...field} value={field.value || ""} data-testid="input-product-original-price-eur" />
                               </FormControl>
@@ -1038,7 +1145,7 @@ export default function AdminDashboard() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                         <FormField
                           control={form.control}
                           name="batteryHealth"
@@ -1064,13 +1171,13 @@ export default function AdminDashboard() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
                           name="stockQuantity"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Cantidad en Stock</FormLabel>
+                              <FormLabel>Cantidad en Stock *</FormLabel>
                               <FormControl>
                                 <Input
                                   type="number"
@@ -1112,13 +1219,130 @@ export default function AdminDashboard() {
                           )}
                         />
                       </div>
+                      </div>
 
+                      {/* Financiación */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
+                          <CreditCard className="w-4 h-4" />
+                          Opciones de Financiación
+                        </h3>
+                        
+                        <FormField
+                          control={form.control}
+                          name="financingEnabled"
+                          render={({ field }) => (
+                            <FormItem className="flex items-center justify-between rounded-lg border p-4">
+                              <div className="space-y-0.5">
+                                <FormLabel className="text-base">
+                                  Habilitar Financiación
+                                </FormLabel>
+                                <p className="text-sm text-muted-foreground">
+                                  Permitir compra a plazos para este producto
+                                </p>
+                              </div>
+                              <FormControl>
+                                <Switch
+                                  checked={field.value ?? true}
+                                  onCheckedChange={field.onChange}
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+
+                        <div className="grid grid-cols-3 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="financingMonths"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Plazos por Defecto</FormLabel>
+                                <FormControl>
+                                  <Select 
+                                    value={field.value?.toString() || "6"} 
+                                    onValueChange={(val) => field.onChange(parseInt(val))}
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="6 meses" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="3">3 meses</SelectItem>
+                                      <SelectItem value="6">6 meses</SelectItem>
+                                      <SelectItem value="12">12 meses</SelectItem>
+                                      <SelectItem value="24">24 meses</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="financingInterestRate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>TAE (%)</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="9.00"
+                                    {...field}
+                                    value={field.value || ""}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                                <p className="text-xs text-muted-foreground">
+                                  Tasa anual equivalente
+                                </p>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="minFinancingAmount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Importe Mínimo (€)</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="100.00"
+                                    {...field}
+                                    value={field.value || ""}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                                <p className="text-xs text-muted-foreground">
+                                  Precio mínimo para financiar
+                                </p>
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <Alert>
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertDescription className="text-xs">
+                            La financiación se mostrará automáticamente en la página del producto si el precio supera el importe mínimo configurado.
+                          </AlertDescription>
+                        </Alert>
+                      </div>
+
+                      {/* Categoría */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Categoría</h3>
                       <FormField
                         control={form.control}
                         name="category"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Categoría</FormLabel>
+                            <FormLabel>Categoría *</FormLabel>
                             <FormControl>
                               <Select value={field.value || undefined} onValueChange={field.onChange}>
                                 <SelectTrigger data-testid="select-product-category">
@@ -1137,13 +1361,17 @@ export default function AdminDashboard() {
                           </FormItem>
                         )}
                       />
+                      </div>
 
+                      {/* Imágenes */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Imágenes del Producto</h3>
                       <FormField
                         control={form.control}
                         name="images"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Imágenes del Producto</FormLabel>
+                            <FormLabel>Cargar Imágenes</FormLabel>
                             <div className="space-y-2">
                               <ObjectUploader
                                 maxNumberOfFiles={5}
@@ -1185,13 +1413,17 @@ export default function AdminDashboard() {
                           </FormItem>
                         )}
                       />
+                      </div>
 
+                      {/* Descripción y Especificaciones */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Descripción y Especificaciones</h3>
                       <FormField
                         control={form.control}
                         name="description"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Descripción</FormLabel>
+                            <FormLabel>Descripción *</FormLabel>
                             <FormControl>
                               <Textarea placeholder="Descripción del producto..." {...field} value={field.value || ""} data-testid="textarea-product-description" />
                             </FormControl>
@@ -1217,13 +1449,17 @@ export default function AdminDashboard() {
                           </FormItem>
                         )}
                       />
+                      </div>
 
+                      {/* Disponibilidad por Región */}
+                      <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Disponibilidad</h3>
                       <FormField
                         control={form.control}
                         name="availableInRegions"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Disponibilidad por Región</FormLabel>
+                            <FormLabel>Regiones Disponibles *</FormLabel>
                             <FormControl>
                               <div className="space-y-2">
                                 <div className="flex items-center space-x-4">
@@ -1272,8 +1508,10 @@ export default function AdminDashboard() {
                           </FormItem>
                         )}
                       />
+                      </div>
 
-                      <div className="flex justify-end space-x-2">
+                      {/* Botones de Acción */}
+                      <div className="flex justify-end space-x-2 pt-4 border-t">
                         <Button 
                           type="button" 
                           variant="outline" 
@@ -1304,22 +1542,22 @@ export default function AdminDashboard() {
                 setUploadedImages([]);
               }
             }}>
-              <DialogContent className="max-w-2xl">
+              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Editar Producto</DialogTitle>
+                  <DialogTitle className="text-xl font-bold">Editar Producto</DialogTitle>
                   <DialogDescription>
                     Actualiza la información del producto
                   </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onUpdateProduct)} className="space-y-4">
+                  <form onSubmit={form.handleSubmit(onUpdateProduct)} className="space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
                         name="name"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Nombre</FormLabel>
+                            <FormLabel>Nombre *</FormLabel>
                             <FormControl>
                               <Input placeholder="iPhone 14 Pro" {...field} data-testid="input-edit-product-name" />
                             </FormControl>
@@ -1730,8 +1968,9 @@ export default function AdminDashboard() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="min-w-[150px]">Producto</TableHead>
-                        <TableHead className="min-w-[120px]">Modelo</TableHead>
+                        <TableHead className="w-[50px]">★</TableHead>
+                        <TableHead className="min-w-[200px]">Producto</TableHead>
+                        <TableHead className="min-w-[100px]">Modelo</TableHead>
                         <TableHead className="min-w-[100px]">Variantes</TableHead>
                         <TableHead className="min-w-[120px]">Precio EUR</TableHead>
                         <TableHead className="min-w-[120px]">Precio MXN</TableHead>
@@ -1743,64 +1982,108 @@ export default function AdminDashboard() {
                   <TableBody>
                     {productsLoading ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center">Cargando productos...</TableCell>
+                        <TableCell colSpan={9} className="text-center">Cargando productos...</TableCell>
                       </TableRow>
                     ) : (
-                      (products as any[]).map((product: any) => {
+                      (products as any[])
+                        .filter(product => !showOnlyFeatured || product.isFeatured)
+                        .map((product: any) => {
                         // Count variants with same model
                         const variantCount = (products as any[]).filter((p: any) => p.model === product.model).length;
                         
                         return (
-                          <TableRow key={product.id} data-testid={`product-row-${product.id}`}>
+                          <TableRow key={product.id} data-testid={`product-row-${product.id}`} className={product.isFeatured ? "bg-yellow-50/50 dark:bg-yellow-950/20" : ""}>
+                            <TableCell>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={() => toggleFeaturedMutation.mutate({ 
+                                  productId: product.id, 
+                                  isFeatured: !product.isFeatured 
+                                })}
+                                disabled={toggleFeaturedMutation.isPending}
+                              >
+                                <Star 
+                                  className={`h-5 w-5 ${product.isFeatured ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                                />
+                              </Button>
+                            </TableCell>
                             <TableCell>
                               <div className="flex items-center space-x-3">
-                                <img 
-                                  src={product.images[0]} 
-                                  alt={product.name}
-                                  className="w-10 h-10 rounded object-cover"
-                                />
+                                <div className="relative">
+                                  <img 
+                                    src={product.images[0]} 
+                                    alt={product.name}
+                                    className="w-12 h-12 rounded-lg object-cover border-2 border-border"
+                                  />
+                                  {product.isFeatured && (
+                                    <div className="absolute -top-1 -right-1 bg-yellow-400 rounded-full p-0.5">
+                                      <Star className="h-3 w-3 fill-white text-white" />
+                                    </div>
+                                  )}
+                                </div>
                                 <div>
                                   <div className="font-medium">{product.name}</div>
-                                  <div className="text-sm text-muted-foreground">{product.storage} • {product.color}</div>
+                                  <div className="text-sm text-muted-foreground flex items-center gap-1">
+                                    <span>{product.storage}</span>
+                                    <span>•</span>
+                                    <span>{product.color}</span>
+                                  </div>
                                 </div>
                               </div>
                             </TableCell>
                             <TableCell>{product.model}</TableCell>
                             <TableCell>
-                              <Badge variant="outline">{variantCount} variante(s)</Badge>
+                              <Badge variant="secondary" className="font-mono">{variantCount} var.</Badge>
                             </TableCell>
                             <TableCell>
-                              <div>
-                                <div className="font-medium">€{product.priceEur || product.price}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {product.originalPriceEur && (
-                                    <span className="line-through">€{product.originalPriceEur}</span>
-                                  )}
-                                </div>
+                              <div className="space-y-1">
+                                <div className="font-semibold text-lg">€{product.priceEur || product.price}</div>
+                                {product.originalPriceEur && (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-xs text-muted-foreground line-through">€{product.originalPriceEur}</span>
+                                    <Badge variant="destructive" className="text-[10px] px-1 py-0">
+                                      -{Math.round((1 - parseFloat(product.priceEur || product.price) / parseFloat(product.originalPriceEur)) * 100)}%
+                                    </Badge>
+                                  </div>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div>
-                                <div className="font-medium">
-                                  {product.priceMxn ? `$${product.priceMxn} MXN` : '-'}
+                              <div className="space-y-1">
+                                <div className="font-semibold">
+                                  {product.priceMxn ? `$${product.priceMxn}` : '-'}
                                 </div>
-                                <div className="text-xs text-muted-foreground">
-                                  {product.originalPriceMxn && (
-                                    <span className="line-through">${product.originalPriceMxn}</span>
-                                  )}
-                                </div>
+                                {product.originalPriceMxn && product.priceMxn && (
+                                  <div className="text-xs text-muted-foreground line-through">
+                                    ${product.originalPriceMxn}
+                                  </div>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>
-                              <Badge variant={product.condition === 'A' ? 'default' : product.condition === 'B' ? 'secondary' : 'outline'}>
-                                {product.condition}
+                              <Badge 
+                                variant={product.condition === 'A' ? 'default' : product.condition === 'B' ? 'secondary' : 'outline'}
+                                className="font-semibold"
+                              >
+                                Grado {product.condition}
                               </Badge>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-col gap-1">
-                                <Badge variant={product.stockQuantity > 0 ? 'default' : 'destructive'}>
+                                <Badge 
+                                  variant={product.stockQuantity > product.lowStockThreshold ? 'default' : product.stockQuantity > 0 ? 'secondary' : 'destructive'}
+                                  className="justify-center font-semibold"
+                                >
                                   {product.stockQuantity} uds
                                 </Badge>
+                                {product.stockQuantity <= product.lowStockThreshold && product.stockQuantity > 0 && (
+                                  <span className="text-[10px] text-orange-600 dark:text-orange-400 flex items-center gap-1">
+                                    <AlertCircle className="h-3 w-3" />
+                                    Stock bajo
+                                  </span>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>
@@ -3495,7 +3778,7 @@ export default function AdminDashboard() {
                                       <Eye className="w-3 h-3" />
                                     </Button>
                                   </DialogTrigger>
-                                  <DialogContent className="max-w-2xl">
+                                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
                                       <DialogTitle>Detalles del Trade-in</DialogTitle>
                                       <DialogDescription>

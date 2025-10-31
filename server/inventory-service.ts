@@ -6,9 +6,13 @@
  * - Validación de disponibilidad
  * - Liberación automática de reservas expiradas
  * - Sistema de reconciliación
+ * - Gestión de unidades individuales de inventario
  */
 
 import type { IStorage } from "./storage";
+import { db } from "./db";
+import { inventoryUnits, inventoryUnitHistory, products } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 
 export interface StockReservation {
   id: string;
@@ -331,5 +335,143 @@ export class InventoryService {
     }
 
     return { success: true, reconciled };
+  }
+
+  // ==========================================
+  // INVENTORY UNITS MANAGEMENT (for POS)
+  // ==========================================
+
+  /**
+   * Obtiene unidades de inventario con filtros
+   */
+  async getInventoryUnits(filters: {
+    productId?: string;
+    status?: string;
+    sku?: string;
+  } = {}): Promise<any[]> {
+    try {
+      let query = db
+        .select({
+          id: inventoryUnits.id,
+          productId: inventoryUnits.productId,
+          sku: inventoryUnits.sku,
+          imei: inventoryUnits.imei,
+          serialNumber: inventoryUnits.serialNumber,
+          costPrice: inventoryUnits.costPrice,
+          sellingPriceWithoutTax: inventoryUnits.sellingPriceWithoutTax,
+          taxRate: inventoryUnits.taxRate,
+          sellingPriceWithTax: inventoryUnits.sellingPriceWithTax,
+          condition: inventoryUnits.condition,
+          batteryHealth: inventoryUnits.batteryHealth,
+          status: inventoryUnits.status,
+          location: inventoryUnits.location,
+          hasOriginalBox: inventoryUnits.hasOriginalBox,
+          hasCharger: inventoryUnits.hasCharger,
+          hasCable: inventoryUnits.hasCable,
+          hasEarphones: inventoryUnits.hasEarphones,
+          productName: products.name,
+          productModel: products.model,
+          productStorage: products.storage,
+          productColor: products.color,
+          productImages: products.images,
+        })
+        .from(inventoryUnits)
+        .leftJoin(products, eq(inventoryUnits.productId, products.id));
+
+      if (filters.productId) {
+        query = query.where(eq(inventoryUnits.productId, filters.productId)) as any;
+      }
+      if (filters.status) {
+        query = query.where(eq(inventoryUnits.status, filters.status)) as any;
+      }
+      if (filters.sku) {
+        query = query.where(eq(inventoryUnits.sku, filters.sku)) as any;
+      }
+
+      return await query;
+    } catch (error) {
+      console.error('Error fetching inventory units:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Obtiene una unidad de inventario por ID
+   */
+  async getInventoryUnitById(unitId: string): Promise<any | null> {
+    try {
+      const [unit] = await db
+        .select()
+        .from(inventoryUnits)
+        .where(eq(inventoryUnits.id, unitId))
+        .limit(1);
+
+      return unit || null;
+    } catch (error) {
+      console.error('Error fetching inventory unit:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Actualiza una unidad de inventario
+   */
+  async updateInventoryUnit(unitId: string, data: Partial<any>): Promise<any | null> {
+    try {
+      const [updated] = await db
+        .update(inventoryUnits)
+        .set({
+          ...data,
+          updatedAt: new Date(),
+        })
+        .where(eq(inventoryUnits.id, unitId))
+        .returning();
+
+      return updated || null;
+    } catch (error) {
+      console.error('Error updating inventory unit:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Añade una entrada al historial de una unidad
+   */
+  async addInventoryHistory(data: {
+    unitId: string;
+    action: string;
+    previousStatus?: string;
+    newStatus?: string;
+    performedBy?: string;
+    orderId?: string;
+    notes?: string;
+  }): Promise<any | null> {
+    try {
+      const [history] = await db
+        .insert(inventoryUnitHistory)
+        .values(data as any)
+        .returning();
+
+      return history || null;
+    } catch (error) {
+      console.error('Error adding inventory history:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Obtiene el historial de una unidad de inventario
+   */
+  async getInventoryHistory(unitId: string): Promise<any[]> {
+    try {
+      return await db
+        .select()
+        .from(inventoryUnitHistory)
+        .where(eq(inventoryUnitHistory.unitId, unitId))
+        .orderBy(inventoryUnitHistory.createdAt);
+    } catch (error) {
+      console.error('Error fetching inventory history:', error);
+      return [];
+    }
   }
 }
